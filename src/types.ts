@@ -1,0 +1,64 @@
+export type UserRole = "student" | "professor" | "admin";
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  role: UserRole;
+  displayName: string;
+  photoURL: string;
+  sections?: string[]; // Students now have multiple section IDs
+  assignedSections?: string[]; // For professors (section IDs)
+  allowedAdminUids?: string[]; // Admins who can manage this user
+  createdAt?: number;
+}
+
+export interface Section {
+  id: string; // Usually used as name
+  name: string;
+  adminUid: string; // The admin who created this section
+  createdAt: number;
+}
+
+export type QuestionType = "mcq" | "text" | "code";
+
+export interface Question {
+  id: string;
+  text: string;
+  type: QuestionType;
+  options?: string[]; // For MCQ
+  correctAnswer?: string;
+  correctOption?: number; // Zero-based index of correct option for MCQs
+  language?: string; // For code (e.g., 'javascript', 'python', 'cpp')
+}
+
+export interface Quiz {
+  id: string;
+  title: string;
+  description: string;
+  professorId: string;
+  questions: Question[];
+  startTime: number; // Date.now()
+  durationMinutes: number;
+  isActive: boolean;
+  targetSection?: string; // The section this quiz is assigned to ("All" if empty)
+  accessCode?: string; // Access key to start the quiz
+  createdAt: number;
+}
+
+export interface Submission {
+  id: string;
+  quizId: string;
+  professorId: string; // Ensure we can query by professor directly
+  studentId: string;
+  studentEmail: string;
+  answers: Record<string, string>;
+  submittedAt: number;
+  score?: number; // Calculated MCQ score
+  totalMCQs?: number; // Total possible MCQ marks
+  gradedScore?: number; // Mutated/Edited total score assigned by professor
+  gradedFeedback?: string; // Optional feedback message from professor
+  violations: {
+    type: string;
+    timestamp: number;
+  }[];
+}

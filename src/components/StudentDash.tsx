@@ -1,0 +1,365 @@
+import { useState, useEffect } from "react";
+import { api } from "../lib/api";
+import { UserProfile, Quiz, Section } from "../types";
+import { 
+  Clock, 
+  FileText, 
+  PlayCircle, 
+  CheckCircle2, 
+  AlertCircle,
+  Lock,
+  Loader2
+} from "lucide-react";
+import { motion } from "motion/react";
+
+interface Props {
+  user: UserProfile;
+  onStartQuiz: (quizId: string) => void;
+}
+
+export default function StudentDash({ user, onStartQuiz }: Props) {
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [submissions, setSubmissions] = useState<Record<string, {
+    submitted: boolean;
+    score?: number;
+    total?: number;
+    gradedScore?: number;
+    gradedFeedback?: string;
+  }>>({});
+  const [verifyingQuiz, setVerifyingQuiz] = useState<Quiz | null>(null);
+  const [accessCodeInput, setAccessCodeInput] = useState("");
+  const [accessError, setAccessError] = useState(false);
+  const [accessErrorMessage, setAccessErrorMessage] = useState("");
+  const [timeLeft, setTimeLeft] = useState<number>(60);
+  const [verifyingQuizLoading, setVerifyingQuizLoading] = useState(false);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const [qData, sList, subData] = await Promise.all([
+        api.getQuizzes(),
+        api.getSections(),
+        api.getSubmissions({ studentId: user.uid })
+      ]);
+      
+      setQuizzes(qData);
+      setSections(sList);
+
+      const subMap: Record<string, {
+        submitted: boolean;
+        score?: number;
+        total?: number;
+        gradedScore?: number;
+        gradedFeedback?: string;
+      }> = {};
+      subData.forEach(s => {
+        subMap[s.quizId] = {
+          submitted: true,
+          score: s.score,
+          total: s.totalMCQs,
+          gradedScore: s.gradedScore,
+          gradedFeedback: s.gradedFeedback
+        };
+      });
+      setSubmissions(subMap);
+    };
+
+    fetchData();
+  }, [user.uid]);
+
+  useEffect(() => {
+    if (!verifyingQuiz) {
+      setTimeLeft(60);
+      return;
+    }
+
+    setTimeLeft(60);
+    const interval = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [verifyingQuiz]);
+
+  const handleStart = (quiz: Quiz) => {
+    if (quiz.accessCode && quiz.accessCode.trim() !== "") {
+      setVerifyingQuiz(quiz);
+      setAccessCodeInput("");
+      setAccessError(false);
+      setAccessErrorMessage("");
+    } else {
+      onStartQuiz(quiz.id);
+    }
+  };
+
+  const confirmAccessCode = async () => {
+    if (!verifyingQuiz) return;
+
+    setVerifyingQuizLoading(true);
+    try {
+      const latestQuiz = await api.getQuiz(verifyingQuiz.id);
+      if (!latestQuiz) {
+        setAccessError(true);
+        setAccessErrorMessage("Assessment Protocol not found on the secure network.");
+        return;
+      }
+
+      const entered = accessCodeInput.trim().toUpperCase();
+      const originalCode = (verifyingQuiz.accessCode || "").trim().toUpperCase();
+      const currentCode = (latestQuiz.accessCode || "").trim().toUpperCase();
+
+      const isTimeUp = timeLeft <= 0;
+
+      if (isTimeUp) {
+        // Must be the changed key (and must be different from original!)
+        if (entered === currentCode && currentCode !== originalCode) {
+          onStartQuiz(verifyingQuiz.id);
+          setVerifyingQuiz(null);
+        } else {
+          setAccessError(true);
+          setAccessErrorMessage("Verification window expired (1 min). The original key is revoked. You must enter the newly updated key issued by your professor.");
+        }
+      } else {
+        // Within 1 minute, original key or current code is valid
+        if (entered === originalCode || entered === currentCode) {
+          onStartQuiz(verifyingQuiz.id);
+          setVerifyingQuiz(null);
+        } else {
+          setAccessError(true);
+          setAccessErrorMessage("Invalid Security Key.");
+        }
+      }
+    } catch (e) {
+      console.error(e);
+      setAccessError(true);
+      setAccessErrorMessage("Network integrity error. Failed to verify protocol.");
+    } finally {
+      setVerifyingQuizLoading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-12">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-slate-800">
+        <div>
+          <h2 className="text-4xl font-bold text-slate-100 tracking-tight mb-2">Available Sessions</h2>
+          <div className="flex items-center gap-3">
+            <p className="text-slate-500 font-mono text-[10px] uppercase tracking-[0.2em] font-bold">Select an assessment protocol to begin</p>
+            <div className="h-1 w-1 rounded-full bg-slate-700"></div>
+            <p className="text-indigo-400 font-mono text-[10px] uppercase tracking-[0.2em] font-bold">{quizzes.length} SIGNALS DETECTED</p>
+          </div>
+        </div>
+      </div>
+
+      {quizzes.length === 0 ? (
+        <div className="bg-slate-900/50 border-2 border-dashed border-slate-800 rounded-3xl p-16 text-center">
+          <AlertCircle className="w-12 h-12 text-slate-800 mx-auto mb-4" />
+          <h3 className="text-xl font-bold text-slate-500 tracking-tight">No Active Protocols</h3>
+          <p className="text-slate-600 text-sm mt-1">Contact your professor to release assessment signals.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {quizzes
+            .filter(q => (
+              !q.targetSection || 
+              q.targetSection === "All" || 
+              (user.sections && user.sections.includes(q.targetSection))
+            ))
+            .map((quiz) => {
+              const subData = submissions[quiz.id];
+              const hasSubmitted = subData?.submitted;
+              return (
+              <motion.div
+                key={quiz.id}
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="group relative bg-slate-900 rounded-3xl p-8 border border-slate-800 hover:border-slate-700 transition-all shadow-xl hover:shadow-indigo-500/5 flex flex-col min-h-[340px] overflow-hidden"
+              >
+                <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 blur-3xl -mr-16 -mt-16 rounded-full group-hover:bg-indigo-600/10 transition-colors"></div>
+
+                <div className="flex justify-between items-start mb-6 relative z-10">
+                  <div className="flex flex-col gap-2">
+                    <div className="bg-indigo-600/10 p-3 rounded-2xl border border-indigo-500/20 w-fit">
+                      <FileText className="w-6 h-6 text-indigo-400" />
+                    </div>
+                    {quiz.targetSection && quiz.targetSection !== "All" && (
+                      <span className="text-[9px] font-black uppercase tracking-widest text-indigo-300 px-2 py-0.5 bg-indigo-500/10 rounded border border-indigo-500/20">
+                        {sections.find(s => s.id === quiz.targetSection)?.name || "Restricted Section"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    {quiz.accessCode && !hasSubmitted && (
+                      <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-800 text-slate-500 text-[9px] font-bold uppercase tracking-widest rounded border border-slate-700">
+                        <Lock className="w-3 h-3" />
+                        Keyed
+                      </div>
+                    )}
+                    {hasSubmitted && (
+                      <>
+                        <div className="flex items-center gap-2 px-3 py-1 bg-emerald-500/10 text-emerald-500 text-[10px] font-bold uppercase tracking-widest border border-emerald-500/20 rounded-full">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Finalized
+                        </div>
+                        {subData.gradedScore !== undefined ? (
+                          <div className="bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20 flex flex-col items-center gap-0.5">
+                            <span className="text-[8px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1">
+                              <span className="w-1 h-1 rounded-full bg-emerald-400 animate-pulse" />
+                              Final Grade
+                            </span>
+                            <span className="text-xs font-black text-emerald-400">{subData.gradedScore} marks</span>
+                          </div>
+                        ) : subData.score !== undefined ? (
+                          <div className="bg-slate-800 px-3 py-1 rounded-lg border border-slate-700 flex items-center gap-2">
+                             <span className="text-[9px] font-bold text-slate-500 uppercase">Score:</span>
+                             <span className="text-xs font-black text-indigo-400">{subData.score}/{subData.total}</span>
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <h3 className="text-xl font-semibold text-slate-100 mb-2 line-clamp-1 group-hover:text-indigo-300 transition-colors relative z-10">{quiz.title}</h3>
+                <p className="text-sm text-slate-400 line-clamp-2 mb-8 h-10 leading-relaxed text-[13px] relative z-10">{quiz.description}</p>
+
+                <div className="mt-auto space-y-6 relative z-10">
+                  <div className="flex gap-4">
+                    <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
+                      <Clock className="w-3.5 h-3.5 text-slate-600" />
+                      <span>{quiz.durationMinutes}m</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
+                      <FileText className="w-3.5 h-3.5 text-slate-600" />
+                      <span>{quiz.questions.length}Q</span>
+                    </div>
+                  </div>
+
+                  <button
+                    disabled={hasSubmitted}
+                    onClick={() => handleStart(quiz)}
+                    className={`w-full py-4 rounded-xl font-bold text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-3 transition-all border ${
+                      hasSubmitted 
+                        ? "bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed" 
+                        : "bg-indigo-600 text-white hover:bg-indigo-500 shadow-xl shadow-indigo-600/10 border-indigo-500 active:scale-[0.98]"
+                    }`}
+                  >
+                    {hasSubmitted ? "EXAM COMPLETED" : (
+                      <>
+                        <PlayCircle className="w-5 h-5" />
+                        Start Protocol
+                      </>
+                    )}
+                  </button>
+
+                  {hasSubmitted && subData.gradedFeedback && (
+                    <div className="mt-4 p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-xl relative z-10 text-left">
+                      <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-widest block mb-1">Assessor Feedback</span>
+                      <p className="text-[11px] text-slate-300 italic leading-relaxed">"{subData.gradedFeedback}"</p>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+              );
+            })}
+        </div>
+      )}
+
+      {/* Access Code verification Modal */}
+      {verifyingQuiz && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-slate-900 border border-slate-800 p-10 rounded-3xl max-w-md w-full shadow-2xl"
+          >
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-indigo-600/10 border border-indigo-500/20 rounded-2xl">
+                  <Lock className="w-6 h-6 text-indigo-400" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-slate-100 tracking-tight">Access Verification</h3>
+                  <p className="text-[10px] text-slate-500 uppercase tracking-widest font-black">Security Protocol Active</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Countdown timer feedback */}
+            <div className="flex items-center justify-between border border-slate-800 bg-slate-950/50 p-4 rounded-2xl mb-6">
+              <div className="flex items-center gap-2">
+                <Clock className={`w-4 h-4 ${timeLeft > 0 ? 'text-indigo-400 animate-spin-slow' : 'text-red-500 animate-pulse'}`} />
+                <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">Verification Window</span>
+              </div>
+              <div className="font-mono text-sm font-black">
+                {timeLeft > 0 ? (
+                  <span className="text-emerald-400">00:{timeLeft < 10 ? `0${timeLeft}` : timeLeft}</span>
+                ) : (
+                  <span className="text-red-400 uppercase text-[10px] tracking-wider font-extrabold animate-pulse">Expired (1 min)</span>
+                )}
+              </div>
+            </div>
+
+            <p className="text-slate-400 text-sm mb-6 leading-relaxed">
+              This session is restricted. Please enter the <span className="text-indigo-400 font-bold">Assign Key</span> provided by your professor to initiate the assessment.
+            </p>
+
+            <div className="space-y-6">
+              <div className="relative">
+                <input
+                  type="text"
+                  autoFocus
+                  disabled={verifyingQuizLoading}
+                  placeholder="ENTER ACCESS CODE"
+                  value={accessCodeInput}
+                  onChange={(e) => {
+                    setAccessCodeInput(e.target.value.toUpperCase());
+                    setAccessError(false);
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && confirmAccessCode()}
+                  className={`w-full bg-slate-950 px-6 py-5 rounded-2xl border transition-all text-center font-mono text-lg tracking-[0.3em] font-black outline-none placeholder:text-slate-800 placeholder:tracking-normal placeholder:font-bold ${
+                    accessError 
+                      ? 'border-red-500/50 text-red-400 shadow-lg shadow-red-500/10' 
+                      : 'border-slate-800 text-slate-100 focus:border-indigo-500'
+                  } ${verifyingQuizLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+                />
+                {accessError && (
+                  <p className="text-[10px] text-red-400 font-extrabold uppercase tracking-wider mt-3 text-center leading-normal max-w-sm mx-auto">
+                    {accessErrorMessage || "Invalid Security Key"}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex gap-4">
+                <button
+                  disabled={verifyingQuizLoading}
+                  onClick={() => setVerifyingQuiz(null)}
+                  className="flex-grow py-4 rounded-xl text-xs font-black uppercase tracking-widest bg-slate-800 border border-slate-700 text-slate-500 hover:bg-slate-755 transition-all font-mono disabled:opacity-50"
+                >
+                  Abort
+                </button>
+                <button
+                  disabled={verifyingQuizLoading}
+                  onClick={confirmAccessCode}
+                  className="flex-grow py-4 rounded-xl text-xs font-black uppercase tracking-widest bg-indigo-600 text-white hover:bg-indigo-500 transition-all shadow-xl shadow-indigo-600/10 border border-indigo-500/30 font-mono flex items-center justify-center gap-2 min-w-[120px] disabled:opacity-50"
+                >
+                  {verifyingQuizLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    "Verify Key"
+                  )}
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </div>
+  );
+}

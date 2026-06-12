@@ -1,0 +1,6 @@
+{
+  "name": "Quiz App",
+  "description": "A quiz application with Firebase Auth and Cloudflare database integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
