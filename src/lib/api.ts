@@ -1,104 +1,262 @@
-import { UserProfile, Quiz, Submission, UserRole, Section } from "../types";
+import { UserProfile, Quiz, Submission, Section } from "../types";
+import { 
+  collection, 
+  doc, 
+  getDoc, 
+  setDoc, 
+  getDocs, 
+  deleteDoc, 
+  query, 
+  where 
+} from "firebase/firestore";
+import { db, auth } from "./firebase";
 
-const API_BASE = "/api";
+enum OperationType {
+  CREATE = "create",
+  UPDATE = "update",
+  DELETE = "delete",
+  LIST = "list",
+  GET = "get",
+  WRITE = "write",
+}
+
+interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo: auth.currentUser?.providerData?.map(provider => ({
+        providerId: provider.providerId,
+        email: provider.email,
+      })) || []
+    },
+    operationType,
+    path
+  };
+  console.error("Firestore Error: ", JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
 
 export const api = {
   // Users
   async getUser(uid: string): Promise<UserProfile | null> {
+    const path = `users/${uid}`;
     try {
-      const res = await fetch(`${API_BASE}/users/${uid}`);
-      if (!res.ok) return null;
-      return await res.json();
+      const snap = await getDoc(doc(db, "users", uid));
+      if (!snap.exists()) return null;
+      return snap.data() as UserProfile;
     } catch (e) {
-      console.error("API error:", e);
-      return null;
+      handleFirestoreError(e, OperationType.GET, path);
+    }
+  },
+
+  async getUserByEmail(email: string): Promise<UserProfile | null> {
+    const path = "users";
+    try {
+      const q = query(collection(db, "users"), where("email", "==", email.trim().toLowerCase()));
+      const snap = await getDocs(q);
+      let found: UserProfile | null = null;
+      snap.forEach((docSnap) => {
+        found = docSnap.data() as UserProfile;
+      });
+      return found;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, path);
     }
   },
 
   async saveUser(profile: UserProfile): Promise<void> {
-    await fetch(`${API_BASE}/users`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(profile),
-    });
+    const path = `users/${profile.uid}`;
+    try {
+      await setDoc(doc(db, "users", profile.uid), profile, { merge: true });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, path);
+    }
   },
 
   // Quizzes
   async getQuizzes(professorId?: string): Promise<Quiz[]> {
-    const url = professorId ? `${API_BASE}/quizzes?professorId=${professorId}` : `${API_BASE}/quizzes`;
-    const res = await fetch(url);
-    if (!res.ok) return [];
-    return await res.json();
+    const path = "quizzes";
+    try {
+      let q;
+      if (professorId) {
+        q = query(collection(db, "quizzes"), where("professorId", "==", professorId));
+      } else {
+        q = collection(db, "quizzes");
+      }
+      const snap = await getDocs(q);
+      const quizzes: Quiz[] = [];
+      snap.forEach((docSnap) => {
+        quizzes.push(docSnap.data() as Quiz);
+      });
+      return quizzes;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, path);
+    }
   },
 
   async getQuiz(id: string): Promise<Quiz | null> {
-    const res = await fetch(`${API_BASE}/quizzes/${id}`);
-    if (!res.ok) return null;
-    return await res.json();
+    const path = `quizzes/${id}`;
+    try {
+      const snap = await getDoc(doc(db, "quizzes", id));
+      if (!snap.exists()) return null;
+      return snap.data() as Quiz;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.GET, path);
+    }
   },
 
   async saveQuiz(quiz: Quiz): Promise<void> {
-    await fetch(`${API_BASE}/quizzes`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(quiz),
-    });
+    const path = `quizzes/${quiz.id}`;
+    try {
+      await setDoc(doc(db, "quizzes", quiz.id), quiz, { merge: true });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, path);
+    }
   },
 
   async deleteQuiz(id: string): Promise<void> {
-    await fetch(`${API_BASE}/quizzes/${id}`, { method: "DELETE" });
+    const path = `quizzes/${id}`;
+    try {
+      await deleteDoc(doc(db, "quizzes", id));
+      // Clean up related submissions in Firestore to mirror cascade delete
+      const submissionsQuery = query(collection(db, "submissions"), where("quizId", "==", id));
+      const subsSnap = await getDocs(submissionsQuery);
+      for (const subDoc of subsSnap.docs) {
+        await deleteDoc(doc(db, "submissions", subDoc.id));
+      }
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, path);
+    }
   },
 
   // Submissions
   async getSubmissions(filters: { quizId?: string; studentId?: string; professorId?: string }): Promise<Submission[]> {
-    const params = new URLSearchParams();
-    if (filters.quizId) params.append("quizId", filters.quizId);
-    if (filters.studentId) params.append("studentId", filters.studentId);
-    if (filters.professorId) params.append("professorId", filters.professorId);
-    
-    const res = await fetch(`${API_BASE}/submissions?${params.toString()}`);
-    if (!res.ok) return [];
-    return await res.json();
+    const path = "submissions";
+    try {
+      const collRef = collection(db, "submissions");
+      let snap;
+      // Fetch using the most specific filter to reduce data loading, then filter rest in browser.
+      // This protects us from missing compound indexes in Firestore.
+      if (filters.studentId) {
+        snap = await getDocs(query(collRef, where("studentId", "==", filters.studentId)));
+      } else if (filters.quizId) {
+        snap = await getDocs(query(collRef, where("quizId", "==", filters.quizId)));
+      } else if (filters.professorId) {
+        snap = await getDocs(query(collRef, where("professorId", "==", filters.professorId)));
+      } else {
+        snap = await getDocs(collRef);
+      }
+      
+      const submissions: Submission[] = [];
+      snap.forEach((docSnap) => {
+        const data = docSnap.data() as Submission;
+        let match = true;
+        if (filters.studentId && data.studentId !== filters.studentId) match = false;
+        if (filters.quizId && data.quizId !== filters.quizId) match = false;
+        if (filters.professorId && data.professorId !== filters.professorId) match = false;
+        if (match) {
+          submissions.push(data);
+        }
+      });
+      return submissions;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, path);
+    }
   },
 
   async saveSubmission(submission: Submission): Promise<void> {
-    await fetch(`${API_BASE}/submissions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(submission),
-    });
+    const path = `submissions/${submission.id}`;
+    try {
+      await setDoc(doc(db, "submissions", submission.id), submission, { merge: true });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, path);
+    }
   },
 
   async deleteSubmission(id: string): Promise<void> {
-    await fetch(`${API_BASE}/submissions/${id}`, { method: "DELETE" });
+    const path = `submissions/${id}`;
+    try {
+      await deleteDoc(doc(db, "submissions", id));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, path);
+    }
   },
 
   // Admin / Sections
   async getUsers(): Promise<UserProfile[]> {
-    const res = await fetch(`${API_BASE}/users`);
-    if (!res.ok) return [];
-    return await res.json();
+    const path = "users";
+    try {
+      const snap = await getDocs(collection(db, "users"));
+      const users: UserProfile[] = [];
+      snap.forEach((docSnap) => {
+        users.push(docSnap.data() as UserProfile);
+      });
+      return users;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, path);
+    }
   },
 
   async deleteUser(uid: string): Promise<void> {
-    await fetch(`${API_BASE}/users/${uid}`, { method: "DELETE" });
+    const path = `users/${uid}`;
+    try {
+      await deleteDoc(doc(db, "users", uid));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, path);
+    }
   },
 
   async getSections(): Promise<Section[]> {
-    const res = await fetch(`${API_BASE}/sections`);
-    if (!res.ok) return [];
-    return await res.json();
+    const path = "academic_sections";
+    try {
+      const snap = await getDocs(collection(db, "academic_sections"));
+      const sections: Section[] = [];
+      snap.forEach((docSnap) => {
+        sections.push(docSnap.data() as Section);
+      });
+      return sections;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, path);
+    }
   },
 
   async saveSection(section: Section): Promise<void> {
-    await fetch(`${API_BASE}/sections`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(section),
-    });
+    const path = `academic_sections/${section.id}`;
+    try {
+      await setDoc(doc(db, "academic_sections", section.id), section, { merge: true });
+    } catch (e) {
+      handleFirestoreError(e, OperationType.WRITE, path);
+    }
   },
 
   async deleteSection(id: string): Promise<void> {
-    await fetch(`${API_BASE}/sections/${id}`, { method: "DELETE" });
+    const path = `academic_sections/${id}`;
+    try {
+      await deleteDoc(doc(db, "academic_sections", id));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, path);
+    }
   }
 };

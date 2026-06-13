@@ -2,8 +2,10 @@ import { useState, useEffect, FormEvent, useRef, ChangeEvent } from "react";
 import * as XLSX from "xlsx";
 import { 
   getSecondaryAuth, 
-  createUserWithEmailAndPassword
+  createUserWithEmailAndPassword,
+  db
 } from "../lib/firebase";
+import { doc, getDocFromServer } from "firebase/firestore";
 import { api } from "../lib/api";
 import { UserProfile, UserRole, Section } from "../types";
 import { 
@@ -59,7 +61,7 @@ export default function AdminDash({ user }: Props) {
   const [bulkUploadProgress, setBulkUploadProgress] = useState({ current: 0, total: 0 });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Cloudflare D1 Database Connection Diagnostic State
+  // Google Firestore Database Connection Diagnostic State
   const [d1Status, setD1Status] = useState<{
     database: string;
     d1: {
@@ -72,16 +74,37 @@ export default function AdminDash({ user }: Props) {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [uList, sList, healthRes] = await Promise.all([
+      const [uList, sList] = await Promise.all([
         api.getUsers(),
-        api.getSections(),
-        fetch("/api/health").then(r => r.json()).catch(() => null)
+        api.getSections()
       ]);
       setUsers(uList);
       setSections(sList);
-      if (healthRes) {
-        setD1Status(healthRes);
+
+      // Verify connection to Google Firestore
+      const firestoreStatus = {
+        database: "Google Firestore",
+        d1: {
+          configured: true,
+          status: "connected",
+          error: null as string | null
+        }
+      };
+
+      try {
+        await getDocFromServer(doc(db, "test", "connection"));
+      } catch (error: any) {
+        const errMsg = error?.message || String(error);
+        if (errMsg.includes("client is offline") || errMsg.includes("failed-precondition")) {
+          firestoreStatus.d1.status = "error";
+          firestoreStatus.d1.error = errMsg;
+        } else {
+          // If Firestore responds (even with permission-denied), we are connected!
+          firestoreStatus.d1.status = "connected";
+        }
       }
+
+      setD1Status(firestoreStatus);
     } catch (err) {
       console.error("Failed to load admin data:", err);
     } finally {
@@ -454,8 +477,8 @@ export default function AdminDash({ user }: Props) {
         </div>
       </div>
 
-      {/* Cloudflare D1 Connection Diagnostic Banner */}
-      {d1Status && d1Status.d1.configured && (
+      {/* Google Firestore Connection Diagnostic Banner */}
+      {d1Status && (
         <div className={`p-6 rounded-[2rem] border relative overflow-hidden shadow-xl ${
           d1Status.d1.status === "connected" 
             ? "bg-emerald-950/10 border-emerald-500/20" 
@@ -470,57 +493,36 @@ export default function AdminDash({ user }: Props) {
                     : "bg-amber-500 animate-pulse shadow-[0_0_8px_rgba(245,158,11,0.5)]"
                 }`} />
                 <h3 className="text-xs font-bold tracking-wider uppercase text-slate-200">
-                  Cloudflare D1 Connection Diagnostic: <span className={d1Status.d1.status === "connected" ? "text-emerald-400" : "text-amber-400"}>
-                    {d1Status.d1.status === "connected" ? "CONNECTED & SYNCED" : "OFFLINE (SQLite Fallback)"}
+                  Google Firestore Connection Diagnostic: <span className={d1Status.d1.status === "connected" ? "text-emerald-400" : "text-amber-400"}>
+                    {d1Status.d1.status === "connected" ? "CONNECTED & SYNCED" : "OFFLINE / DISCONNECTED"}
                   </span>
                 </h3>
               </div>
 
               {d1Status.d1.status === "connected" ? (
                 <p className="text-slate-300 text-sm max-w-3xl leading-relaxed">
-                  Excellent! The portal is fully connected to your remote Cloudflare D1 database. All tables, quizzes, users, and submissions are synchronizing automatically to your Cloudflare account.
+                  Excellent! The portal is fully connected to your remote Google Firestore database. All sections, quiz metadata, user profiles, and active student submissions are synchronizing securely in the cloud.
                 </p>
               ) : (
                 <div className="space-y-4">
                   <p className="text-slate-300 text-sm max-w-3xl leading-relaxed">
-                    D1 queries failed with an authorization code 403 error. To maintain operational continuity, the application has <strong className="text-slate-100">gracefully fallen back to a local SQLite database file</strong>. All student logins, quiz taking, and admin activities will function normally, but they are stored locally on the server instead of your Cloudflare D1 instance.
+                    Firestore failed to fetch the required test connection endpoint. Kindly check your network connectivity, and confirm that your rules config matches your security targets.
                   </p>
                   
                   {d1Status.d1.error && (
                     <div className="p-4 bg-slate-950/80 rounded-2xl border border-slate-800 font-mono text-xs text-rose-400">
-                      <p className="font-bold text-rose-300 mb-1">Live Error Output from Cloudflare:</p>
+                      <p className="font-bold text-rose-300 mb-1">Live Error Output from Firestore:</p>
                       {d1Status.d1.error}
                     </div>
                   )}
-
-                  <div className="bg-slate-950/40 p-5 rounded-2xl border border-slate-800 space-y-3">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-400">How to authorize your Cloudflare D1 API Token:</h4>
-                    <ol className="list-decimal list-inside text-xs text-slate-400 space-y-2 leading-relaxed">
-                      <li>Go to your <a href="https://dash.cloudflare.com/ffda8dfe1c5a23fb676bb2c53b390e27" target="_blank" rel="noreferrer" className="text-indigo-400 hover:text-indigo-300 underline font-bold">Cloudflare API Tokens Panel</a>.</li>
-                      <li>Click <strong className="text-slate-300">Create Token</strong> &rarr; Select <strong className="text-slate-300">Create Custom Token</strong>.</li>
-                      <li>Set <strong className="text-indigo-400">Permissions</strong> to:
-                        <ul className="list-disc list-inside ml-6 mt-1 text-slate-400 space-y-1">
-                          <li>Account &rarr; D1 &rarr; Edit</li>
-                          <li>Account &rarr; D1 &rarr; Read</li>
-                        </ul>
-                      </li>
-                      <li>Set <strong className="text-indigo-400">Account Resources</strong> to:
-                        <ul className="list-disc list-inside ml-6 mt-1 text-slate-400">
-                          <li>Include &rarr; All Accounts (recommended to prevent scoping mismatch), or choose specific account <code className="bg-slate-900 px-1 py-0.5 rounded text-white font-serif">ffda8dfe1c5a23fb676bb2c53b390e27</code>.</li>
-                        </ul>
-                      </li>
-                      <li>Click <strong className="text-slate-300">Continue to summary</strong> &rarr; <strong className="text-slate-300">Create Token</strong>.</li>
-                      <li>Copy the generated Token (starts with <strong className="text-emerald-400">cfat_...</strong>) and save it in your settings!</li>
-                    </ol>
-                  </div>
                 </div>
               )}
             </div>
             
-            <div className="px-5 py-3 bg-slate-950/50 rounded-2xl border border-slate-800 text-center uppercase tracking-widest font-mono text-[10px] text-slate-400 min-w-[210px]">
+            <div className="px-5 py-3 bg-slate-950/50 rounded-2xl border border-slate-800 text-center uppercase tracking-widest font-mono text-[10px] text-slate-400 min-w-[210px] self-center">
               <div className="text-slate-500 text-[8px] font-bold mb-1">ACTIVE REGISTRY STORAGE</div>
-              <div className={`font-bold mt-1 text-xs ${d1Status.database === "cloudflare_d1" ? "text-emerald-400" : "text-amber-400"}`}>
-                {d1Status.database === "cloudflare_d1" ? "Cloudflare D1" : "Local SQLite"}
+              <div className={`font-bold mt-1 text-xs text-emerald-400`}>
+                Google Firestore
               </div>
             </div>
           </div>

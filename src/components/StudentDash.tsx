@@ -41,13 +41,30 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
 
   useEffect(() => {
     const fetchData = async () => {
-      const [qData, sList, subData, uList, allSubList] = await Promise.all([
+      // 1. Fetch mandatory student-specific records securely
+      const [qData, sList, subData] = await Promise.all([
         api.getQuizzes(),
         api.getSections(),
         api.getSubmissions({ studentId: user.uid }),
-        api.getUsers(),
-        api.getSubmissions({})
       ]);
+
+      // 2. Safely attempt to fetch general profiles (limited/warn on restricted access)
+      let uList: UserProfile[] = [];
+      try {
+        const retrievedUsers = await api.getUsers();
+        if (retrievedUsers) uList = retrievedUsers;
+      } catch (err) {
+        console.warn("StudentDash: getUsers list query limited or unauthorized: ", err);
+      }
+
+      // 3. Safely attempt to fetch all submissions for grade comparison statistics
+      let allSubList: Submission[] = [];
+      try {
+        const retrievedSubs = await api.getSubmissions({});
+        if (retrievedSubs) allSubList = retrievedSubs;
+      } catch (err) {
+        console.warn("StudentDash: allSubmissions query limited or unauthorized: ", err);
+      }
       
       const quizIds = new Set(qData.map(q => q.id));
       const filteredAllSubList = allSubList.filter(sub => quizIds.has(sub.quizId));

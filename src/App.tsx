@@ -34,8 +34,7 @@ export default function App() {
             // Attempt email-based lookup to support accounts created via dashboard with synthetic UIDs (already in database, but with mismatching/temporary UID)
             try {
               const emailLower = (firebaseUser.email || "").trim().toLowerCase();
-              const allUsers = await api.getUsers();
-              const matchingEmailProfile = allUsers.find(u => u.email.trim().toLowerCase() === emailLower);
+              const matchingEmailProfile = await api.getUserByEmail(emailLower);
               
               if (matchingEmailProfile) {
                 console.log("App.tsx: Migrating profile with synthetic UID to real Firebase Auth UID:", firebaseUser.uid);

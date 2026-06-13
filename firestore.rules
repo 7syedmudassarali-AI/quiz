@@ -11,37 +11,41 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid != null;
     }
     
+    function getUserEmail() {
+      return isSignedIn() && 'email' in request.auth.token ? request.auth.token.email.toLower() : '';
+    }
+
     function isMasterAdmin() {
       return isSignedIn() && (
-             request.auth.token.get('email', '').lower() == 'syed.mudassaralishah13@gmail.com'.lower() ||
-             request.auth.token.get('email', '').lower() == '7syedmudassarali@gmail.com'.lower()
+        getUserEmail() == 'syed.mudassaralishah13@gmail.com' ||
+        getUserEmail() == '7syedmudassarali@gmail.com'
       );
     }
     
     function isAdmin() {
-      let email = request.auth.token.get('email', '').lower();
-      return isMasterAdmin() || 
-             (isSignedIn() && (
-               exists(/databases/$(database)/documents/whitelisted_admins/$(email)) ||
-               (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-                get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin')
-             ));
+      return isMasterAdmin() || (
+        isSignedIn() && (
+          exists(/databases/$(database)/documents/whitelisted_admins/$(getUserEmail())) ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'student') == 'admin')
+        )
+      );
     }
 
     function isProfessor() {
-      let email = request.auth.token.get('email', '').lower();
-      return isSignedIn() && 
-             (exists(/databases/$(database)/documents/whitelisted_professors/$(email)) ||
-              (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'professor'));
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/whitelisted_professors/$(getUserEmail())) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'student') == 'professor')
+      );
     }
     
     function isStudent() {
-      let email = request.auth.token.get('email', '').lower();
       return isSignedIn() && (
-        email.endsWith('@student.uet.edu.pk') ||
+        getUserEmail().endsWith('@student.uet.edu.pk') ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'student'));
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'student') == 'student')
+      );
     }
 
     // Users collection
@@ -56,8 +60,8 @@ service cloud.firestore {
       allow list: if isSignedIn() && (
         isAdmin() || 
         isProfessor() || 
-        resource.data.get('email', '').lower() == request.auth.token.get('email', '').lower() ||
-        request.auth.token.get('email', '').lower().endsWith('@student.uet.edu.pk')
+        resource.data.get('email', '').toLower() == getUserEmail() ||
+        getUserEmail().endsWith('@student.uet.edu.pk')
       ); 
       
       allow create: if isSignedIn() && (
@@ -67,7 +71,7 @@ service cloud.firestore {
         // Prevent self-escalation unless whitelisted or master
         request.resource.data.get('role', 'student') != 'admin' || 
         isMasterAdmin() ||
-        exists(/databases/$(database)/documents/whitelisted_admins/$(request.auth.token.get('email', '').lower()))
+        exists(/databases/$(database)/documents/whitelisted_admins/$(getUserEmail()))
       );
       
       allow update: if isSignedIn() && (
@@ -76,12 +80,12 @@ service cloud.firestore {
           request.resource.data.get('role', resource.data.get('role', 'student')) != 'admin' ||
           resource.data.get('role', 'student') == 'admin' || // Already an admin in Firestore
           isMasterAdmin() ||
-          exists(/databases/$(database)/documents/whitelisted_admins/$(request.auth.token.get('email', '').lower()))
+          exists(/databases/$(database)/documents/whitelisted_admins/$(getUserEmail()))
         )) || 
         isAdmin()
       );
       
-      allow delete: if isAdmin() || (isSignedIn() && resource.data.get('email', '').lower() == request.auth.token.get('email', '').lower());
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.get('email', '').toLower() == getUserEmail());
     }
 
     // Registry for password reset verification
