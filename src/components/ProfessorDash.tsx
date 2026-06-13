@@ -18,6 +18,10 @@ import {
   Lock,
   Edit3,
   BookOpen,
+  ShieldAlert,
+  BarChart3,
+  Shield,
+  Activity,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -65,6 +69,12 @@ export default function ProfessorDash({ user }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   // Form State
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+  const [allSubmissions, setAllSubmissions] = useState<Submission[]>([]);
+  const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
+  const [selectedAnalyticsQuizId, setSelectedAnalyticsQuizId] = useState<string>("");
+  const [isDeletingUserUid, setIsDeletingUserUid] = useState<string | null>(null);
+  const [isDeletingSubmissionId, setIsDeletingSubmissionId] = useState<string | null>(null);
   const [newQuiz, setNewQuiz] = useState<Partial<Quiz>>({
     title: "",
     description: "",
@@ -77,11 +87,29 @@ export default function ProfessorDash({ user }: Props) {
 
   const loadData = useCallback(async () => {
     try {
-      const [qData, sList] = await Promise.all([
+      const [qData, sList, uList, subList] = await Promise.all([
         api.getQuizzes(isAdmin ? undefined : user.uid),
         api.getSections(),
+        api.getUsers(),
+        api.getSubmissions({ professorId: isAdmin ? undefined : user.uid })
       ]);
+      
+      const quizIds = new Set(qData.map(q => q.id));
+      const filteredSubList = subList.filter(sub => quizIds.has(sub.quizId));
+      
       setQuizzes(qData);
+      setAllUsers(uList);
+      setAllSubmissions(filteredSubList);
+      
+      if (qData.length > 0) {
+        setSelectedAnalyticsQuizId(prev => {
+          if (!prev || prev === "all") return "all";
+          const exists = qData.some(q => q.id === prev);
+          return exists ? prev : "all";
+        });
+      } else {
+        setSelectedAnalyticsQuizId("");
+      }
       
       if (isAdmin) {
         setSections(sList);
@@ -94,6 +122,171 @@ export default function ProfessorDash({ user }: Props) {
       console.error("Failed to load academic sections and quizzes:", err);
     }
   }, [user.uid, isAdmin, user.assignedSections]);
+
+  const handleDeleteUser = async (uid: string) => {
+    if (!uid) return;
+    try {
+      await api.deleteUser(uid);
+      await loadData();
+      setIsDeletingUserUid(null);
+    } catch (err) {
+      console.error("Failed to delete student profile:", err);
+    }
+  };
+
+  const handleDeleteSubmission = async (subId: string) => {
+    if (!subId) return;
+    try {
+      await api.deleteSubmission(subId);
+      await loadData();
+      setIsDeletingSubmissionId(null);
+    } catch (err) {
+      console.error("Failed to delete exam submission:", err);
+    }
+  };
+
+  // Find breaches and group them by section ID
+  const getBreachesBySection = () => {
+    const breaches = allSubmissions.filter(s => 
+      s.violations && 
+      s.violations.length > 0 &&
+      (!selectedAnalyticsQuizId || selectedAnalyticsQuizId === "all" || s.quizId === selectedAnalyticsQuizId)
+    );
+    
+    // Group them
+    // We will have a map: string (section ID or "Unassigned") -> list of { studentId, submissionId, studentName, studentEmail, quizTitle, violationCount, violations, submittedAt }
+    const grouped: Record<string, { studentId: string; submissionId: string; studentName: string; studentEmail: string; quizTitle: string; violationCount: number; violations: any[]; submittedAt: number }[]> = {};
+    
+    // Initialise keys for all of our professor's sections so they always appear in order
+    sections.forEach(sec => {
+      grouped[sec.id] = [];
+    });
+    grouped["Unassigned"] = [];
+    
+    breaches.forEach(sub => {
+      const student = allUsers.find(u => u.uid === sub.studentId || u.email.trim().toLowerCase() === (sub.studentEmail || "").trim().toLowerCase());
+      const quiz = quizzes.find(q => q.id === sub.quizId);
+      
+      const studentName = student?.displayName || "Student";
+      const studentEmail = sub.studentEmail || student?.email || "unknown@domain.com";
+      const quizTitle = quiz?.title || "Unknown Assessment";
+      
+      const breachObj = {
+        studentId: sub.studentId || student?.uid || "",
+        submissionId: sub.id,
+        studentName,
+        studentEmail,
+        quizTitle,
+        violationCount: sub.violations.length,
+        violations: sub.violations,
+        submittedAt: sub.submittedAt
+      };
+      
+      if (student && student.sections && student.sections.length > 0) {
+        student.sections.forEach(secId => {
+          if (!grouped[secId]) {
+            grouped[secId] = [];
+          }
+          grouped[secId].push(breachObj);
+        });
+      } else {
+        // Look at quiz targetSection as fallback, or use "Unassigned"
+        const quizSec = quiz?.targetSection;
+        if (quizSec && quizSec !== "All" && quizSec !== "unassigned") {
+          if (!grouped[quizSec]) {
+            grouped[quizSec] = [];
+          }
+          grouped[quizSec].push(breachObj);
+        } else {
+          grouped["Unassigned"].push(breachObj);
+        }
+      }
+    });
+
+    // Remove unassigned if empty
+    if (grouped["Unassigned"] && grouped["Unassigned"].length === 0) {
+      delete grouped["Unassigned"];
+    }
+    
+    return grouped;
+  };
+
+  // Calculate Average Marks of Each Section
+  const getSectionAverages = () => {
+    return sections.map(sec => {
+      // Find students in this section
+      const sectionStudents = allUsers.filter(u => u.sections?.includes(sec.id));
+      
+      const studentUids = new Set(sectionStudents.map(u => u.uid));
+      const studentEmails = new Set(sectionStudents.map(u => u.email.trim().toLowerCase()));
+      
+      // Get all submissions from these students
+      const secSubmissions = allSubmissions.filter(sub => 
+        (studentUids.has(sub.studentId) || 
+         (sub.studentEmail && studentEmails.has(sub.studentEmail.trim().toLowerCase()))) &&
+        (!selectedAnalyticsQuizId || selectedAnalyticsQuizId === "all" || sub.quizId === selectedAnalyticsQuizId)
+      );
+      
+      if (secSubmissions.length === 0) {
+        return {
+          sectionId: sec.id,
+          sectionName: sec.name,
+          averageScoreNormalised: 0,
+          totalSubmissionsCount: 0,
+          quizBreakdown: []
+        };
+      }
+      
+      let totalNormalisedSum = 0;
+      let validSubCount = 0;
+      
+      // Also calculate average for each quiz
+      const quizSumMap: Record<string, { title: string; sum: number; count: number; totalMCQs: number }> = {};
+      
+      secSubmissions.forEach(sub => {
+        const quiz = quizzes.find(q => q.id === sub.quizId);
+        const quizTitle = quiz?.title || "Unknown Assessment";
+        
+        const score = sub.gradedScore !== undefined ? sub.gradedScore : (sub.score !== undefined ? sub.score : 0);
+        const total = sub.totalMCQs || quiz?.questions.length || 10;
+        
+        const percentage = total > 0 ? (score / total) * 100 : 0;
+        totalNormalisedSum += percentage;
+        validSubCount++;
+        
+        if (!quizSumMap[sub.quizId]) {
+          quizSumMap[sub.quizId] = {
+            title: quizTitle,
+            sum: 0,
+            count: 0,
+            totalMCQs: total
+          };
+        }
+        quizSumMap[sub.quizId].sum += score;
+        quizSumMap[sub.quizId].count += 1;
+        quizSumMap[sub.quizId].totalMCQs = total;
+      });
+      
+      const overallAvg = validSubCount > 0 ? Number((totalNormalisedSum / validSubCount).toFixed(1)) : 0;
+      
+      const breakdown = Object.entries(quizSumMap).map(([quizId, data]) => ({
+        quizId,
+        quizTitle: data.title,
+        averagePoints: Number((data.sum / data.count).toFixed(1)),
+        totalPoints: data.totalMCQs,
+        percentage: Number(((data.sum / data.count) / (data.totalMCQs || 1) * 100).toFixed(1)),
+        submissionsCount: data.count
+      }));
+      
+      return {
+        sectionId: sec.id,
+        sectionName: sec.name,
+        averageScoreNormalised: overallAvg,
+        totalSubmissionsCount: validSubCount,
+        quizBreakdown: breakdown
+      };
+    });
+  };
 
   useEffect(() => {
     loadData();
@@ -349,7 +542,14 @@ export default function ProfessorDash({ user }: Props) {
             </p>
           </div>
         </div>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-4">
+          <button
+            onClick={() => setIsSideMenuOpen(true)}
+            className="bg-slate-900 border border-slate-800 text-slate-200 hover:text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-slate-800 transition-all shadow-lg hover:border-slate-700 cursor-pointer"
+          >
+            <ShieldAlert className="w-5 h-5 text-indigo-400" />
+            Integrity & Section Stats
+          </button>
           <button
             onClick={() => {
               setEditingQuizId(null);
@@ -357,7 +557,7 @@ export default function ProfessorDash({ user }: Props) {
               setNewQuiz({ title: "", description: "", durationMinutes: 60, questions: [], isActive: false, targetSection: "All", accessCode: "" });
               setIsCreating(true);
             }}
-            className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-600/10 border border-indigo-500/30"
+            className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-600/10 border border-indigo-500/30 whitespace-nowrap"
           >
             <Plus className="w-5 h-5" />
             Protocol Initialisation
@@ -471,6 +671,16 @@ export default function ProfessorDash({ user }: Props) {
                     title="View Submissions"
                   >
                     <Eye className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setSelectedAnalyticsQuizId(quiz.id);
+                      setIsSideMenuOpen(true);
+                    }}
+                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-indigo-400 hover:border-indigo-500/30 transition-all"
+                    title="Integrity & Section Stats"
+                  >
+                    <ShieldAlert className="w-4 h-4 text-indigo-400" />
                   </button>
                   <button
                     onClick={() => handleDownloadReport(quiz)}
@@ -783,18 +993,21 @@ export default function ProfessorDash({ user }: Props) {
               </div>
             ) : (
               <div className="space-y-6">
-                {submissions.map(sub => (
-                  <div key={sub.id} className="p-8 bg-slate-950/50 border border-slate-800 rounded-2xl hover:border-slate-700 transition-all">
-                    <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-indigo-600/10">
-                          {(sub.studentEmail || "student@domain.com")[0]?.toUpperCase() || "S"}
+                {submissions.map(sub => {
+                  const studentProf = allUsers.find(u => u.uid === sub.studentId || u.email.trim().toLowerCase() === (sub.studentEmail || "").trim().toLowerCase());
+                  const studentName = studentProf?.displayName || "Student";
+                  return (
+                    <div key={sub.id} className="p-8 bg-slate-950/50 border border-slate-800 rounded-2xl hover:border-slate-700 transition-all">
+                      <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
+                        <div className="flex items-center gap-4">
+                          <div className="w-12 h-12 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-indigo-600/10">
+                            {(studentName || sub.studentEmail || "S")[0]?.toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="text-[10px] text-slate-500 font-mono tracking-widest uppercase mb-0.5 font-bold text-indigo-400">{sub.studentEmail || "student@domain.com"}</p>
+                            <p className="font-bold text-lg text-slate-100">{studentName}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-bold text-lg text-slate-100">{sub.studentEmail || "unknown@domain.com"}</p>
-                          <p className="text-[10px] text-slate-500 font-mono tracking-tighter uppercase italic">{safeFormatDate(sub.submittedAt, "MMM d, yyyy • h:mm a")}</p>
-                        </div>
-                      </div>
 
                       <div className="flex items-center gap-3">
                         {sub.gradedScore !== undefined ? (
@@ -918,12 +1131,279 @@ export default function ProfessorDash({ user }: Props) {
                        ))}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </motion.div>
         </div>
       )}
+
+      {/* Side Menu Drawer for Security & Performance Analytics */}
+      <AnimatePresence>
+        {isSideMenuOpen && (
+          <div className="fixed inset-0 z-50 flex justify-end">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsSideMenuOpen(false)}
+              className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
+            />
+
+            {/* Drawer Content */}
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              className="relative w-full max-w-xl bg-slate-900 border-l border-slate-800 h-full flex flex-col shadow-2xl z-10"
+            >
+              {/* Drawer Header */}
+              <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/40">
+                <div className="flex items-center gap-3">
+                  <div className="bg-indigo-500/10 p-2.5 rounded-xl border border-indigo-500/20">
+                    <ShieldAlert className="w-5 h-5 text-indigo-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-100">Oversight Operations Insights</h3>
+                    <p className="text-[10px] text-slate-500 font-mono uppercase tracking-wider">Security Breaches & Section Stats</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsSideMenuOpen(false)}
+                  className="p-2 text-slate-500 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Drawer Scrollable Area */}
+              <div className="flex-grow overflow-y-auto p-6 space-y-8 custom-scrollbar">
+                
+                {/* Protocol Scope Filter */}
+                <div className="bg-slate-950/45 border border-slate-800 p-4 rounded-xl space-y-2 select-none">
+                  <div className="flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-indigo-400 animate-pulse" />
+                    <span className="text-[9px] font-black text-indigo-300 uppercase tracking-widest font-mono">Scoped Assessment Protocol</span>
+                  </div>
+                  <select
+                    value={selectedAnalyticsQuizId || ""}
+                    onChange={(e) => setSelectedAnalyticsQuizId(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-800 text-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-indigo-505 cursor-pointer hover:border-slate-700 transition-colors"
+                  >
+                    <option value="all">All Assessment Protocols</option>
+                    {quizzes.map((q) => (
+                      <option key={q.id} value={q.id}>
+                        {q.title} {q.isActive ? "• (LIVE)" : "• (DRAFT)"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                
+                {/* SECTION 1: SECTION-WISE SECURITY BREACHES */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
+                    <Shield className="w-4 h-4 text-rose-500" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-350">Security Breaches (Section-Wise)</span>
+                  </div>
+
+                  {Object.entries(getBreachesBySection()).filter(([_, records]) => records.length > 0).length === 0 ? (
+                    <div className="bg-slate-950/40 border border-slate-800/80 p-6 rounded-2xl text-center">
+                      <CheckCircle className="w-8 h-8 text-emerald-500/60 mx-auto mb-2" />
+                      <p className="text-xs text-slate-400 font-medium font-sans">All student systems report stable integrity</p>
+                      <p className="text-[10px] text-slate-650 mt-1 font-mono uppercase tracking-wider">No violations recorded across all sections</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {Object.entries(getBreachesBySection()).map(([sectionId, records]) => {
+                        if (records.length === 0) return null;
+                        const secName = sections.find(s => s.id === sectionId)?.name || sectionId;
+
+                        return (
+                          <div key={sectionId} className="bg-slate-950/30 border border-slate-800 rounded-2xl p-4 space-y-3">
+                            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                              <span className="text-xs font-black uppercase tracking-wider text-indigo-400 flex items-center gap-1.5 font-sans">
+                                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
+                                Section: {secName}
+                              </span>
+                              <span className="px-2 py-0.5 bg-rose-500/10 text-rose-400 text-[10px] uppercase font-bold rounded border border-rose-500/20 font-mono">
+                                {records.length} breach{records.length > 1 ? "es" : ""}
+                              </span>
+                            </div>
+
+                            <div className="space-y-3">
+                              {records.map((b, idx) => (
+                                <div key={idx} className="bg-slate-900/60 p-3 rounded-xl border border-slate-800/50 space-y-1.5">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div>
+                                      <p className="text-xs font-bold text-slate-100 font-sans">{b.studentName}</p>
+                                      <p className="text-[10px] text-slate-500 font-mono">{b.studentEmail}</p>
+                                    </div>
+                                    <span className="text-[10px] font-mono text-rose-400 font-bold bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
+                                      {b.violationCount} Violations
+                                    </span>
+                                  </div>
+
+                                  <div className="text-[11px] text-slate-400 font-sans">
+                                    Protocol: <span className="text-slate-300 font-semibold">{b.quizTitle}</span>
+                                  </div>
+
+                                  {/* Detailed violations list */}
+                                  <div className="pt-1 select-none">
+                                    <div className="bg-rose-500/5 rounded-lg border border-rose-500/10 p-2.5 text-[10px] text-rose-400 font-mono space-y-1">
+                                      {b.violations.map((v, vidx) => (
+                                        <div key={vidx} className="flex justify-between items-center">
+                                          <span>↳ {v.type === "fullscreen_change" ? "Exited Fullscreen Mode" : v.type === "tab_switch" ? "Switched Tabs / Focus Lost" : v.type || "Breach Attempt"}</span>
+                                          <span className="text-[8px] text-rose-500 font-mono tracking-tighter">
+                                            {safeFormatDate(v.timestamp, "h:mm:ss a")}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  {/* Deletion & Reset Actions */}
+                                  <div className="flex gap-2 pt-2 border-t border-slate-800/40 select-none">
+                                    {isDeletingUserUid === b.studentId ? (
+                                      <div className="w-full flex flex-col gap-1.5 p-2 bg-rose-500/10 border border-rose-500/20 rounded-lg">
+                                        <p className="text-[10px] text-rose-300 font-bold uppercase tracking-wider text-center">Confirm delete student profile?</p>
+                                        <div className="flex gap-1">
+                                          <button
+                                            onClick={() => handleDeleteUser(b.studentId)}
+                                            className="flex-1 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded text-[10px] font-bold transition-colors cursor-pointer"
+                                          >
+                                            Yes, Delete
+                                          </button>
+                                          <button
+                                            onClick={() => setIsDeletingUserUid(null)}
+                                            className="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] font-bold transition-colors cursor-pointer"
+                                          >
+                                            No, Keep
+                                          </button>
+                                        </div>
+                                      </div>
+                                    ) : isDeletingSubmissionId === b.submissionId ? (
+                                      <div className="w-full flex flex-col gap-1.5 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
+                                        <p className="text-[10px] text-yellow-300 font-bold uppercase tracking-wider text-center font-sans">Clear breach record & submission?</p>
+                                        <div className="flex gap-1 font-sans">
+                                          <button
+                                            onClick={() => handleDeleteSubmission(b.submissionId)}
+                                            className="flex-1 py-1 bg-yellow-600 hover:bg-yellow-500 text-white rounded text-[10px] font-bold transition-colors cursor-pointer"
+                                          >
+                                            Yes, Clear
+                                          </button>
+                                          <button
+                                            onClick={() => setIsDeletingSubmissionId(null)}
+                                            className="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] font-bold transition-colors cursor-pointer"
+                                          >
+                                            No, Keep
+                                          </button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <div className="flex gap-2 w-full">
+                                        {b.studentId && (
+                                          <button
+                                            onClick={() => setIsDeletingUserUid(b.studentId)}
+                                            className="flex-1 py-1.5 px-2 bg-rose-950/20 hover:bg-rose-950/40 text-rose-400 border border-rose-550/20 hover:border-rose-500/40 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                            title="Delete student profile from database"
+                                          >
+                                            <Trash2 className="w-3 h-3 text-rose-500" />
+                                            Delete Student
+                                          </button>
+                                        )}
+                                        <button
+                                          onClick={() => setIsDeletingSubmissionId(b.submissionId)}
+                                          className="flex-1 py-1.5 px-2 bg-slate-950/20 hover:bg-slate-800/40 text-[10px] font-bold text-slate-400 hover:text-slate-200 border border-slate-800 hover:border-slate-700 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                          title="Reset or delete this specific exam submission"
+                                        >
+                                          Clear Breach / Reset
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* SECTION 2: SECTION PERFORMANCE AVERAGES */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
+                    <BarChart3 className="w-4 h-4 text-emerald-500" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-350">Section Performance Averages</span>
+                  </div>
+
+                  {getSectionAverages().length === 0 ? (
+                    <div className="bg-slate-950/40 border border-slate-800/80 p-6 rounded-2xl text-center text-slate-500">
+                      No assignments exist for average marks computation.
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {getSectionAverages().map((secAvg) => (
+                        <div key={secAvg.sectionId} className="bg-slate-950/40 border border-slate-800 rounded-2xl p-5 space-y-4">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <h4 className="font-bold text-slate-200 text-sm font-sans">{secAvg.sectionName}</h4>
+                              <p className="text-[10px] text-slate-500 font-mono uppercase tracking-wider">
+                                {secAvg.totalSubmissionsCount} submission{secAvg.totalSubmissionsCount === 1 ? "" : "s"} tracked
+                              </p>
+                            </div>
+                            <div className="flex flex-col items-end">
+                              <span className="text-[10px] text-slate-500 font-mono uppercase font-bold text-right">Avg Score</span>
+                              <span className="text-xl font-black text-emerald-400 font-mono">
+                                {secAvg.averageScoreNormalised}%
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Progress bar */}
+                          <div className="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-slate-800">
+                            <div
+                              className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+                              style={{ width: `${Math.min(secAvg.averageScoreNormalised, 100)}%` }}
+                            />
+                          </div>
+
+                          {/* Quiz breakdown within the section */}
+                          {secAvg.quizBreakdown.length > 0 && (
+                            <div className="pt-2.5 space-y-2 border-t border-slate-800/60">
+                              <p className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest block mb-1">Breakdown Per Protocol</p>
+                              <div className="space-y-1.5 font-mono text-[11px] text-slate-400">
+                                {secAvg.quizBreakdown.map((qb) => (
+                                  <div key={qb.quizId} className="flex justify-between items-center bg-slate-900/40 px-3 py-1.5 rounded-lg border border-slate-800">
+                                    <span className="truncate max-w-[240px] text-slate-300 font-sans font-medium">{qb.quizTitle}</span>
+                                    <span className="font-mono text-emerald-400 font-semibold ml-2 text-right">
+                                      {qb.averagePoints} / {qb.totalPoints} pts ({qb.percentage}%)
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+              </div>
+
+              {/* Drawer Footer */}
+              <div className="p-6 border-t border-slate-800 bg-slate-950/20 text-center text-slate-650 text-[10px] font-mono uppercase tracking-widest mt-auto">
+                Academic Integrity Monitor • Live Diagnostics
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

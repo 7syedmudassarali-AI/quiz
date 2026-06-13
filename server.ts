@@ -353,7 +353,7 @@ async function startServer() {
       if (professorId) {
         ({ results } = await executeQuery("SELECT * FROM quizzes WHERE professorId = ?", [professorId]));
       } else {
-        ({ results } = await executeQuery("SELECT * FROM quizzes WHERE isActive = 1"));
+        ({ results } = await executeQuery("SELECT * FROM quizzes"));
       }
       
       const result = results.map((q: any) => ({
@@ -415,6 +415,7 @@ async function startServer() {
 
   app.delete("/api/quizzes/:id", async (req, res) => {
     try {
+      await executeQuery("DELETE FROM submissions WHERE quizId = ?", [req.params.id]);
       await executeQuery("DELETE FROM quizzes WHERE id = ?", [req.params.id]);
       res.json({ success: true });
     } catch (e: any) {
@@ -490,6 +491,15 @@ async function startServer() {
         gradedScore !== undefined ? gradedScore : null,
         gradedFeedback !== undefined ? gradedFeedback : null
       ]);
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.delete("/api/submissions/:id", async (req, res) => {
+    try {
+      await executeQuery("DELETE FROM submissions WHERE id = ?", [req.params.id]);
       res.json({ success: true });
     } catch (e: any) {
       res.status(500).json({ error: e.message });

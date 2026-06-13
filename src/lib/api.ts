@@ -69,6 +69,10 @@ export const api = {
     });
   },
 
+  async deleteSubmission(id: string): Promise<void> {
+    await fetch(`${API_BASE}/submissions/${id}`, { method: "DELETE" });
+  },
+
   // Admin / Sections
   async getUsers(): Promise<UserProfile[]> {
     const res = await fetch(`${API_BASE}/users`);
