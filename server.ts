@@ -19,43 +19,39 @@ async function executeQuery(sql: string, params: any[] = []) {
   
   // Use Cloudflare D1 if credentials are provided
   if (CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN && CLOUDFLARE_DATABASE_ID) {
-    try {
-      console.log(`[Query] Cloudflare D1: ${sql.substring(0, 50)}...`);
-      const response = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database/${CLOUDFLARE_DATABASE_ID}/query`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${CLOUDFLARE_API_TOKEN}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ sql, params }),
-        }
-      );
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("D1 API HTTP Error:", response.status, errorText);
-        throw new Error(`Cloudflare D1 HTTP ${response.status}: ${errorText}`);
+    console.log(`[Query] Cloudflare D1: ${sql.substring(0, 50)}...`);
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database/${CLOUDFLARE_DATABASE_ID}/query`,
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${CLOUDFLARE_API_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ sql, params }),
       }
+    );
 
-      const data: any = await response.json();
-      if (!data.success) {
-        console.error("D1 Error Output:", JSON.stringify(data.errors));
-        throw new Error(data.errors?.[0]?.message || "Cloudflare D1 API Failure");
-      }
-      
-      const result = data.result[0];
-      return {
-        results: result.results || [],
-        meta: result.meta || {}
-      };
-    } catch (d1Err: any) {
-      console.warn(`[Warning] Cloudflare D1 API query failed (${d1Err.message}). Falling back to local SQLite database.`);
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("D1 API HTTP Error:", response.status, errorText);
+      throw new Error(`Cloudflare D1 HTTP ${response.status}: ${errorText}`);
     }
+
+    const data: any = await response.json();
+    if (!data.success) {
+      console.error("D1 Error Output:", JSON.stringify(data.errors));
+      throw new Error(data.errors?.[0]?.message || "Cloudflare D1 API Failure");
+    }
+    
+    const result = data.result[0];
+    return {
+      results: result.results || [],
+      meta: result.meta || {}
+    };
   }
 
-  // Fallback to local SQLite
+  // Fallback to local SQLite only when Cloudflare D1 is NOT configured
   const stmt = db.prepare(sql);
   if (sql.trim().toUpperCase().startsWith("SELECT")) {
     return {
