@@ -196,9 +196,11 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
                   </div>
                   <div className="flex flex-col items-end gap-2">
                     {quiz.accessCode && !hasSubmitted && (
-                      <div className="flex items-center gap-1.5 px-2 py-1 bg-slate-800 text-slate-500 text-[9px] font-bold uppercase tracking-widest rounded border border-slate-700">
-                        <Lock className="w-3 h-3" />
-                        Keyed
+                      <div className="flex flex-col items-end gap-1">
+                        <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-800 text-indigo-400 text-[10px] font-mono font-bold uppercase tracking-wider rounded-lg border border-indigo-500/20 shadow-md">
+                          <Lock className="w-3.5 h-3.5 text-indigo-400" />
+                          Requires Key
+                        </div>
                       </div>
                     )}
                     {hasSubmitted && (

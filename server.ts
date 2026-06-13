@@ -92,6 +92,8 @@ const INITIAL_SCHEMA = [
     startTime TEXT,
     durationMinutes INTEGER,
     isActive BOOLEAN DEFAULT 1,
+    targetSection TEXT,
+    accessCode TEXT,
     createdAt TEXT DEFAULT CURRENT_TIMESTAMP
   )`,
   `CREATE TABLE IF NOT EXISTS submissions (
@@ -138,6 +140,12 @@ try {
 try {
   db.exec("ALTER TABLE submissions ADD COLUMN gradedFeedback TEXT");
 } catch (e) {}
+try {
+  db.exec("ALTER TABLE quizzes ADD COLUMN targetSection TEXT");
+} catch (e) {}
+try {
+  db.exec("ALTER TABLE quizzes ADD COLUMN accessCode TEXT");
+} catch (e) {}
 
 async function initRemoteDatabase() {
   const { CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, CLOUDFLARE_DATABASE_ID } = process.env;
@@ -148,6 +156,27 @@ async function initRemoteDatabase() {
         await executeQuery(sql);
       } catch (e: any) {
         console.error(`D1 Init Error (Query: ${sql.substring(0, 50)}...):`, e.message);
+      }
+    }
+
+    console.log("Applying Cloudflare D1 table column migrations...");
+    const migrations = [
+      "ALTER TABLE users ADD COLUMN sections TEXT",
+      "ALTER TABLE users ADD COLUMN assignedSections TEXT",
+      "ALTER TABLE submissions ADD COLUMN score INTEGER",
+      "ALTER TABLE submissions ADD COLUMN totalMCQs INTEGER",
+      "ALTER TABLE submissions ADD COLUMN gradedScore INTEGER",
+      "ALTER TABLE submissions ADD COLUMN gradedFeedback TEXT",
+      "ALTER TABLE quizzes ADD COLUMN targetSection TEXT",
+      "ALTER TABLE quizzes ADD COLUMN accessCode TEXT"
+    ];
+
+    for (const sql of migrations) {
+      try {
+        await executeQuery(sql);
+      } catch (e: any) {
+        // Safe to ignore if column already exists
+        console.log(`D1 Migration status for query: ${sql} - ${e.message}`);
       }
     }
   }
@@ -330,7 +359,9 @@ async function startServer() {
       const result = results.map((q: any) => ({
         ...q,
         questions: JSON.parse(q.questions || "[]"),
-        isActive: Boolean(q.isActive)
+        isActive: Boolean(q.isActive),
+        targetSection: q.targetSection || "All",
+        accessCode: q.accessCode || ""
       }));
       res.json(result);
     } catch (e: any) {
@@ -346,7 +377,9 @@ async function startServer() {
         res.json({
           ...quiz,
           questions: JSON.parse(quiz.questions || "[]"),
-          isActive: Boolean(quiz.isActive)
+          isActive: Boolean(quiz.isActive),
+          targetSection: quiz.targetSection || "All",
+          accessCode: quiz.accessCode || ""
         });
       } else {
         res.status(404).json({ error: "Quiz not found" });
@@ -358,10 +391,10 @@ async function startServer() {
 
   app.post("/api/quizzes", async (req, res) => {
     try {
-      const { id, title, description, professorId, type, questions, startTime, durationMinutes, isActive } = req.body;
+      const { id, title, description, professorId, type, questions, startTime, durationMinutes, isActive, targetSection, accessCode } = req.body;
       await executeQuery(`
-        INSERT INTO quizzes (id, title, description, professorId, type, questions, startTime, durationMinutes, isActive)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO quizzes (id, title, description, professorId, type, questions, startTime, durationMinutes, isActive, targetSection, accessCode)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           title=excluded.title,
           description=excluded.description,
@@ -370,8 +403,10 @@ async function startServer() {
           questions=excluded.questions,
           startTime=excluded.startTime,
           durationMinutes=excluded.durationMinutes,
-          isActive=excluded.isActive
-      `, [id, title, description, professorId, type, JSON.stringify(questions), startTime, durationMinutes, isActive ? 1 : 0]);
+          isActive=excluded.isActive,
+          targetSection=excluded.targetSection,
+          accessCode=excluded.accessCode
+      `, [id, title, description, professorId, type, JSON.stringify(questions), startTime, durationMinutes, isActive ? 1 : 0, targetSection || "All", accessCode || ""]);
       res.json({ success: true });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
