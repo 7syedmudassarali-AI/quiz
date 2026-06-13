@@ -334,7 +334,10 @@ export default function ProfessorDash({ user }: Props) {
         
         if (editingQuizId) {
           // Double check submissions before updating structurally
-          const subs = await api.getSubmissions({ quizId: editingQuizId });
+          const subs = await api.getSubmissions({ 
+            quizId: editingQuizId, 
+            professorId: isAdmin ? undefined : user.uid 
+          });
           if (subs.length > 0) {
             alert("Unauthorized Modification: Results have already been recorded for this protocol. Structural changes are now prohibited.");
             return;
@@ -374,7 +377,10 @@ export default function ProfessorDash({ user }: Props) {
 
   const handleEditClick = async (quiz: Quiz) => {
     try {
-      const subs = await api.getSubmissions({ quizId: quiz.id });
+      const subs = await api.getSubmissions({ 
+        quizId: quiz.id, 
+        professorId: isAdmin ? undefined : user.uid 
+      });
       const restrictionRequired = quiz.isActive || subs.length > 0;
       setIsRestrictedEdit(restrictionRequired);
 

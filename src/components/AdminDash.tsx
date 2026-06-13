@@ -647,7 +647,11 @@ export default function AdminDash({ user }: Props) {
                 className="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-4 py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-bold text-[10px] uppercase tracking-widest appearance-none"
               >
                 {isOwner ? (
-                  <option value="admin">Administrator</option>
+                  <>
+                    <option value="admin">Administrator</option>
+                    <option value="student">Student</option>
+                    <option value="professor">Professor</option>
+                  </>
                 ) : (
                   <>
                     <option value="student">Student</option>

@@ -90,6 +90,26 @@ export const api = {
     const path = `users/${profile.uid}`;
     try {
       await setDoc(doc(db, "users", profile.uid), profile, { merge: true });
+      
+      // Auto-sync whitelist documents to facilitate role validation in security rules
+      if (profile.email) {
+        const emailLower = profile.email.trim().toLowerCase();
+        if (profile.role === "admin") {
+          await setDoc(doc(db, "whitelisted_admins", emailLower), { 
+            email: emailLower, 
+            updatedAt: Date.now() 
+          }).catch((err) => {
+            console.warn("api: Failed to write to whitelisted_admins:", err);
+          });
+        } else if (profile.role === "professor") {
+          await setDoc(doc(db, "whitelisted_professors", emailLower), { 
+            email: emailLower, 
+            updatedAt: Date.now() 
+          }).catch((err) => {
+            console.warn("api: Failed to write to whitelisted_professors:", err);
+          });
+        }
+      }
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, path);
     }
@@ -139,13 +159,14 @@ export const api = {
   async deleteQuiz(id: string): Promise<void> {
     const path = `quizzes/${id}`;
     try {
-      await deleteDoc(doc(db, "quizzes", id));
-      // Clean up related submissions in Firestore to mirror cascade delete
+      // Clean up related submissions in Firestore first to ensure parent quiz exists for rule evaluation
       const submissionsQuery = query(collection(db, "submissions"), where("quizId", "==", id));
       const subsSnap = await getDocs(submissionsQuery);
       for (const subDoc of subsSnap.docs) {
         await deleteDoc(doc(db, "submissions", subDoc.id));
       }
+      // Finally delete the quiz document
+      await deleteDoc(doc(db, "quizzes", id));
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, path);
     }
@@ -161,10 +182,10 @@ export const api = {
       // This protects us from missing compound indexes in Firestore.
       if (filters.studentId) {
         snap = await getDocs(query(collRef, where("studentId", "==", filters.studentId)));
-      } else if (filters.quizId) {
-        snap = await getDocs(query(collRef, where("quizId", "==", filters.quizId)));
       } else if (filters.professorId) {
         snap = await getDocs(query(collRef, where("professorId", "==", filters.professorId)));
+      } else if (filters.quizId) {
+        snap = await getDocs(query(collRef, where("quizId", "==", filters.quizId)));
       } else {
         snap = await getDocs(collRef);
       }
@@ -219,9 +240,43 @@ export const api = {
     }
   },
 
+  async getProfessors(): Promise<UserProfile[]> {
+    const path = "users";
+    try {
+      const q = query(collection(db, "users"), where("role", "==", "professor"));
+      const snap = await getDocs(q);
+      const professors: UserProfile[] = [];
+      snap.forEach((docSnap) => {
+        professors.push(docSnap.data() as UserProfile);
+      });
+      return professors;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, path);
+    }
+  },
+
   async deleteUser(uid: string): Promise<void> {
     const path = `users/${uid}`;
     try {
+      // First try to read the user to delete corresponding whitelist entries
+      try {
+        const userRef = doc(db, "users", uid);
+        const userSnap = await getDoc(userRef);
+        if (userSnap.exists()) {
+          const profile = userSnap.data() as UserProfile;
+          if (profile.email) {
+            const emailLower = profile.email.trim().toLowerCase();
+            if (profile.role === "admin") {
+              await deleteDoc(doc(db, "whitelisted_admins", emailLower)).catch(() => {});
+            } else if (profile.role === "professor") {
+              await deleteDoc(doc(db, "whitelisted_professors", emailLower)).catch(() => {});
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("api: Safe lookup for user whitelist cleanup failed:", err);
+      }
+      
       await deleteDoc(doc(db, "users", uid));
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, path);

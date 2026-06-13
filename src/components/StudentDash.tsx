@@ -48,23 +48,17 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
         api.getSubmissions({ studentId: user.uid }),
       ]);
 
-      // 2. Safely attempt to fetch general profiles (limited/warn on restricted access)
+      // 2. Safely attempt to fetch professor profiles only (publicly readable/listable)
       let uList: UserProfile[] = [];
       try {
-        const retrievedUsers = await api.getUsers();
-        if (retrievedUsers) uList = retrievedUsers;
+        const retrievedProfs = await api.getProfessors();
+        if (retrievedProfs) uList = retrievedProfs;
       } catch (err) {
-        console.warn("StudentDash: getUsers list query limited or unauthorized: ", err);
+        console.warn("StudentDash: getProfessors list query limited or unauthorized: ", err);
       }
 
-      // 3. Safely attempt to fetch all submissions for grade comparison statistics
-      let allSubList: Submission[] = [];
-      try {
-        const retrievedSubs = await api.getSubmissions({});
-        if (retrievedSubs) allSubList = retrievedSubs;
-      } catch (err) {
-        console.warn("StudentDash: allSubmissions query limited or unauthorized: ", err);
-      }
+      // 3. Class average statistics calculation is restricted for security. Set empty array.
+      const allSubList: Submission[] = [];
       
       const quizIds = new Set(qData.map(q => q.id));
       const filteredAllSubList = allSubList.filter(sub => quizIds.has(sub.quizId));

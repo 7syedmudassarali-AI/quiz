@@ -12,7 +12,7 @@ service cloud.firestore {
     }
     
     function getUserEmail() {
-      return isSignedIn() && 'email' in request.auth.token ? request.auth.token.email.toLower() : '';
+      return (isSignedIn() && request.auth.token.email != null) ? request.auth.token.email.lower() : '';
     }
 
     function isMasterAdmin() {
@@ -32,6 +32,7 @@ service cloud.firestore {
       );
     }
 
+    // Professor check
     function isProfessor() {
       return isSignedIn() && (
         exists(/databases/$(database)/documents/whitelisted_professors/$(getUserEmail())) ||
@@ -40,6 +41,7 @@ service cloud.firestore {
       );
     }
     
+    // Student check
     function isStudent() {
       return isSignedIn() && (
         getUserEmail().endsWith('@student.uet.edu.pk') ||
@@ -48,44 +50,60 @@ service cloud.firestore {
       );
     }
 
-    // Users collection
+    // Users collection rules
     match /users/{userId} {
       allow read: if isSignedIn() && (
         request.auth.uid == userId || 
         isProfessor() || 
-        isAdmin()
+        isAdmin() ||
+        resource.data.role == 'professor' ||
+        resource.data.get('role', 'student') == 'professor'
       );
       
       // Filter-compatible list rule
       allow list: if isSignedIn() && (
         isAdmin() || 
         isProfessor() || 
-        resource.data.get('email', '').toLower() == getUserEmail() ||
-        getUserEmail().endsWith('@student.uet.edu.pk')
+        resource.data.get('email', '') == getUserEmail() ||
+        resource.data.get('email', '').lower() == getUserEmail() ||
+        getUserEmail().endsWith('@student.uet.edu.pk') ||
+        resource.data.role == 'professor' ||
+        resource.data.get('role', 'student') == 'professor'
       ); 
       
       allow create: if isSignedIn() && (
         request.auth.uid == userId || 
         isAdmin()
       ) && (
-        // Prevent self-escalation unless whitelisted or master
-        request.resource.data.get('role', 'student') != 'admin' || 
-        isMasterAdmin() ||
-        exists(/databases/$(database)/documents/whitelisted_admins/$(getUserEmail()))
+        // Only Master Admin can create/whitelist admin accounts, or whitelisted user can create themselves
+        (request.resource.data.get('role', 'student') == 'admin') ? (
+          isMasterAdmin() ||
+          exists(/databases/$(database)/documents/whitelisted_admins/$(getUserEmail()))
+        ) : true
       );
       
       allow update: if isSignedIn() && (
         (request.auth.uid == userId && (
-          // Prevent self-promotion to admin via update unless whitelisted or master
-          request.resource.data.get('role', resource.data.get('role', 'student')) != 'admin' ||
-          resource.data.get('role', 'student') == 'admin' || // Already an admin in Firestore
-          isMasterAdmin() ||
-          exists(/databases/$(database)/documents/whitelisted_admins/$(getUserEmail()))
+          // Standard users cannot change their role to admin
+          (request.resource.data.get('role', resource.data.get('role', 'student')) == 'admin') ? (
+            resource.data.get('role', 'student') == 'admin' ||
+            isMasterAdmin() ||
+            exists(/databases/$(database)/documents/whitelisted_admins/$(getUserEmail()))
+          ) : true
         )) || 
-        isAdmin()
+        // Admin edits another user: standard admin can NOT modify or promote to admin
+        (isAdmin() && (
+          (resource.data.get('role', 'student') == 'admin' || request.resource.data.get('role', 'student') == 'admin') ? 
+            isMasterAdmin() : true
+        ))
       );
       
-      allow delete: if isAdmin() || (isSignedIn() && resource.data.get('email', '').toLower() == getUserEmail());
+      // Master Admin can delete any user. Ordinary admin can delete non-admins. Users can delete themselves.
+      allow delete: if isMasterAdmin() || (
+        isAdmin() && resource.data.get('role', 'student') != 'admin'
+      ) || (
+        isSignedIn() && resource.data.get('email', '').lower() == getUserEmail()
+      );
     }
 
     // Registry for password reset verification
@@ -107,22 +125,26 @@ service cloud.firestore {
       allow get: if isSignedIn() && (
         isAdmin() ||
         resource.data.studentId == request.auth.uid || 
-        resource.data.get('professorId', '') == request.auth.uid ||
+        resource.data.professorId == request.auth.uid ||
         get(/databases/$(database)/documents/quizzes/$(resource.data.quizId)).data.professorId == request.auth.uid
       );
       
       allow list: if isSignedIn() && (
         isAdmin() ||
         resource.data.studentId == request.auth.uid || 
-        resource.data.get('professorId', '') == request.auth.uid
+        resource.data.professorId == request.auth.uid
       );
 
-      // Enforce one submission per student per quiz via ID format [quizId]_[studentId]
       allow create: if isStudent() && 
                     request.resource.data.studentId == request.auth.uid &&
                     submissionId == request.resource.data.quizId + "_" + request.auth.uid &&
                     !exists(/databases/$(database)/documents/submissions/$(submissionId));
       allow update: if isStudent() && resource.data.studentId == request.auth.uid;
+      allow delete: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.professorId == request.auth.uid ||
+        get(/databases/$(database)/documents/quizzes/$(resource.data.quizId)).data.professorId == request.auth.uid
+      );
     }
 
     // Academic Sections
@@ -135,7 +157,7 @@ service cloud.firestore {
     // Whitelisted Admins/Professors
     match /whitelisted_admins/{email} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isMasterAdmin();
     }
 
     match /whitelisted_professors/{email} {
