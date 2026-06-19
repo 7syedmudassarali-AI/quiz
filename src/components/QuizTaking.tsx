@@ -80,6 +80,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
   };
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  const [keyBlockedWarning, setKeyBlockedWarning] = useState<string | null>(null);
   
   // Track online/offline status
   useEffect(() => {
@@ -92,6 +93,15 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       window.removeEventListener("offline", handleOffline);
     };
   }, []);
+
+  useEffect(() => {
+    if (keyBlockedWarning) {
+      const timer = setTimeout(() => {
+        setKeyBlockedWarning(null);
+      }, 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [keyBlockedWarning]);
   
   useEffect(() => {
     isSubmittingRef.current = isSubmitting;
@@ -175,16 +185,51 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       }
     };
 
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isStarted || hasSubmitted) return;
+
+      // Escape key (Key code 27)
+      if (e.key === "Escape" || e.keyCode === 27) {
+        e.preventDefault();
+        e.stopPropagation();
+        setKeyBlockedWarning("Escape Key Blocked: Exiting lockdown mode is restricted.");
+        return;
+      }
+
+      // Windows / Command / Meta key (Key code 91, 92)
+      if (e.key === "Meta" || e.keyCode === 91 || e.keyCode === 92) {
+        e.preventDefault();
+        e.stopPropagation();
+        setKeyBlockedWarning("Windows/System Key Blocked: Operating system navigation is restricted.");
+        return;
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (!isStarted || hasSubmitted) return;
+
+      // Windows / Command / Meta key (Key code 91, 92)
+      if (e.key === "Meta" || e.keyCode === 91 || e.keyCode === 92) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+    };
+
     window.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("blur", handleBlur);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
+    window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("keyup", handleKeyUp, true);
 
     return () => {
       window.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("blur", handleBlur);
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("keyup", handleKeyUp, true);
     };
-  }, [hasSubmitted]);
+  }, [hasSubmitted, isStarted]);
 
   // Timer
   useEffect(() => {
@@ -414,6 +459,25 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
   return (
     <div ref={containerRef} className="h-full w-full flex flex-col bg-slate-950 overflow-hidden select-none text-slate-200 font-sans">
+      <AnimatePresence>
+        {keyBlockedWarning && (
+          <motion.div
+            initial={{ opacity: 0, y: -50, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-red-950/95 backdrop-blur-xl border border-red-500/30 px-6 py-4 rounded-2xl shadow-2xl shadow-red-950/50 flex items-center gap-4 max-w-md pointer-events-none"
+          >
+            <div className="bg-red-500/20 p-2.5 rounded-xl border border-red-500/30 text-red-400">
+              <AlertTriangle className="w-5 h-5 animate-bounce" />
+            </div>
+            <div>
+              <h4 className="text-[11px] font-bold text-red-400 uppercase tracking-widest font-mono">Security Override Active</h4>
+              <p className="text-xs text-slate-300 font-medium mt-0.5 leading-relaxed">{keyBlockedWarning}</p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Header */}
       <header className="h-20 bg-slate-900/50 backdrop-blur-xl border-b border-slate-800 px-10 flex items-center justify-between shrink-0 z-20">
         <div className="flex items-center gap-6">

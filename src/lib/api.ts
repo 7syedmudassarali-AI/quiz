@@ -159,12 +159,31 @@ export const api = {
   async deleteQuiz(id: string): Promise<void> {
     const path = `quizzes/${id}`;
     try {
-      // Clean up related submissions in Firestore first to ensure parent quiz exists for rule evaluation
-      const submissionsQuery = query(collection(db, "submissions"), where("quizId", "==", id));
-      const subsSnap = await getDocs(submissionsQuery);
-      for (const subDoc of subsSnap.docs) {
-        await deleteDoc(doc(db, "submissions", subDoc.id));
+      // Determine user privilege to ensure the correct query shape matching firestore security rules
+      let subsSnap;
+      if (auth.currentUser) {
+        const userDoc = await getDoc(doc(db, "users", auth.currentUser.uid));
+        const userData = userDoc.exists() ? userDoc.data() as UserProfile : null;
+        const role = userData?.role || "student";
+
+        if (role === "admin") {
+          // Admins can query all submissions of this quiz directly without rule restriction
+          subsSnap = await getDocs(query(collection(db, "submissions"), where("quizId", "==", id)));
+        } else {
+          // Non-admin professors must filter by professorId to satisfy the list security rule constraints
+          subsSnap = await getDocs(query(collection(db, "submissions"), where("professorId", "==", auth.currentUser.uid)));
+        }
+      } else {
+        subsSnap = await getDocs(query(collection(db, "submissions"), where("quizId", "==", id)));
       }
+
+      // Loop through and delete submissions matching this quiz ID
+      for (const subDoc of subsSnap.docs) {
+        if (subDoc.data().quizId === id) {
+          await deleteDoc(doc(db, "submissions", subDoc.id));
+        }
+      }
+
       // Finally delete the quiz document
       await deleteDoc(doc(db, "quizzes", id));
     } catch (e) {

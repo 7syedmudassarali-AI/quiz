@@ -61,6 +61,12 @@ export default function AdminDash({ user }: Props) {
   const [bulkUploadProgress, setBulkUploadProgress] = useState({ current: 0, total: 0 });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Bulk Delete State
+  const [isBulkDeletingFile, setIsBulkDeletingFile] = useState(false);
+  const [bulkDeleteError, setBulkDeleteError] = useState<string | null>(null);
+  const [bulkDeleteProgress, setBulkDeleteProgress] = useState({ current: 0, total: 0 });
+  const bulkDeleteFileInputRef = useRef<HTMLInputElement>(null);
+
   // Google Firestore Database Connection Diagnostic State
   const [d1Status, setD1Status] = useState<{
     database: string;
@@ -194,7 +200,7 @@ export default function AdminDash({ user }: Props) {
         email: emailLower,
         displayName: newName.trim(),
         photoURL: "",
-        role: newUserRole,
+        role: isOwner ? "admin" : newUserRole,
         createdAt: Date.now()
       };
       
@@ -222,6 +228,17 @@ export default function AdminDash({ user }: Props) {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Students");
     XLSX.writeFile(wb, "student_enrollment_template.xlsx");
+  };
+
+  const downloadPurgeTemplate = () => {
+    const templateData = [
+      { email: "john@student.uet.edu.pk" },
+      { email: "jane@student.uet.edu.pk" }
+    ];
+    const ws = XLSX.utils.json_to_sheet(templateData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Students_To_Purge");
+    XLSX.writeFile(wb, "student_purge_template.xlsx");
   };
 
   const handleBulkUpload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -255,9 +272,15 @@ export default function AdminDash({ user }: Props) {
 
           for (let i = 0; i < data.length; i++) {
             const row = data[i];
-            const emailLower = row.email?.toString().toLowerCase();
-            const password = row.password?.toString();
-            const displayName = row.name?.toString();
+            
+            // Look for keys case-insensitively
+            const emailKey = Object.keys(row).find(k => k.toLowerCase().includes("email"));
+            const passwordKey = Object.keys(row).find(k => k.toLowerCase().includes("pass"));
+            const nameKey = Object.keys(row).find(k => k.toLowerCase().includes("name"));
+
+            const emailLower = emailKey && row[emailKey] ? String(row[emailKey]).trim().toLowerCase() : "";
+            const password = passwordKey && row[passwordKey] ? String(row[passwordKey]) : "password123";
+            const displayName = nameKey && row[nameKey] ? String(row[nameKey]).trim() : "Student";
 
             if (!emailLower || !emailLower.endsWith("@student.uet.edu.pk")) continue;
 
@@ -304,6 +327,85 @@ export default function AdminDash({ user }: Props) {
     } catch (err) {
       setBulkUploadError("File orchestration failure.");
       setIsBulkUploadingFile(false);
+    }
+  };
+
+  const handleBulkDelete = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!window.confirm("Are you sure you want to permanently delete all matching student records listed in this file? This action cannot be undone.")) {
+      if (bulkDeleteFileInputRef.current) bulkDeleteFileInputRef.current.value = "";
+      return;
+    }
+
+    setIsBulkDeletingFile(true);
+    setBulkDeleteError(null);
+    setBulkDeleteProgress({ current: 0, total: 0 });
+
+    try {
+      const reader = new FileReader();
+      reader.onload = async (evt) => {
+        try {
+          const binaryStr = evt.target?.result;
+          const wb = XLSX.read(binaryStr, { type: 'binary' });
+          const wsname = wb.SheetNames[0];
+          const ws = wb.Sheets[wsname];
+          const data = XLSX.utils.sheet_to_json(ws) as any[];
+
+          if (data.length === 0) {
+            setBulkDeleteError("No data records found in file.");
+            setIsBulkDeletingFile(false);
+            return;
+          }
+
+          setBulkDeleteProgress({ current: 0, total: data.length });
+          let successCount = 0;
+
+          for (let i = 0; i < data.length; i++) {
+            const row = data[i];
+            
+            // Find any key in the row that contains "email" (case-insensitive)
+            const emailKey = Object.keys(row).find(k => k.toLowerCase().includes("email"));
+            const rawEmail = emailKey ? row[emailKey] : null;
+            const emailLower = rawEmail ? String(rawEmail).trim().toLowerCase() : "";
+
+            if (!emailLower) continue;
+
+            const targetUser = users.find(u => {
+              const uEmailLower = u.email.trim().toLowerCase();
+              if (uEmailLower !== emailLower) return false;
+              if (isOwner) {
+                return u.role === "admin";
+              } else {
+                return u.role === "student" || u.role === "professor";
+              }
+            });
+
+            if (targetUser) {
+              try {
+                await api.deleteUser(targetUser.uid);
+                successCount++;
+              } catch (err) {
+                console.error(`Failed to delete user ${emailLower}:`, err);
+              }
+            }
+            setBulkDeleteProgress(prev => ({ ...prev, current: i + 1 }));
+          }
+
+          alert(`Bulk Student Purge Finalized. Successfully Deleted: ${successCount}`);
+          loadData();
+          if (bulkDeleteFileInputRef.current) bulkDeleteFileInputRef.current.value = "";
+        } catch (err) {
+          setBulkDeleteError("Data parsing failure.");
+        } finally {
+          setIsBulkDeletingFile(false);
+        }
+      };
+      reader.readAsBinaryString(file);
+    } catch (err) {
+      setBulkDeleteError("File orchestration failure.");
+      setIsBulkDeletingFile(false);
     }
   };
 
@@ -378,8 +480,8 @@ export default function AdminDash({ user }: Props) {
   const managedUsers = users.filter(u => {
     if (u.uid === user.uid) return false;
     if (isOwner) {
-      // Super admin can manage everyone (other admins, students, and professors)
-      return true;
+      // Super admin can ONLY manage and delete other admin accounts
+      return u.role === "admin";
     } else {
       // Standard admin can manage students and professors, but NOT other admin accounts
       return u.role === "student" || u.role === "professor";
@@ -411,6 +513,47 @@ export default function AdminDash({ user }: Props) {
     } catch (err) {
       console.error(err);
       alert("Mass synchronization failure.");
+    } finally {
+      setIsBulkUpdating(false);
+    }
+  };
+
+  const handleBulkDeleteSelected = async () => {
+    if (selectedUserIds.length === 0) return;
+    if (!window.confirm(`Are you sure you want to permanently delete the ${selectedUserIds.length} selected student registry profiles? This action cannot be undone.`)) {
+      return;
+    }
+    setIsBulkUpdating(true);
+    let successCount = 0;
+    let failedCount = 0;
+    try {
+      for (const uid of selectedUserIds) {
+        const targetUser = users.find(u => u.uid === uid);
+        if (targetUser) {
+          const emailLower = targetUser.email.trim().toLowerCase();
+          if (emailLower === "7syedmudassarali@gmail.com" || emailLower === "syed.mudassaralishah13@gmail.com") {
+            failedCount++;
+            continue;
+          }
+        }
+        try {
+          await api.deleteUser(uid);
+          successCount++;
+        } catch (err) {
+          console.error(`Failed to delete user with UID ${uid}:`, err);
+          failedCount++;
+        }
+      }
+      setSelectedUserIds([]);
+      await loadData();
+      if (failedCount === 0) {
+        alert(`Successfully purged all ${successCount} student profiles from the university registry.`);
+      } else {
+        alert(`Bulk student purge finished. Successfully Deleted: ${successCount}. Failed/Skipped: ${failedCount}.`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Mass purge failure occurred during orchestration.");
     } finally {
       setIsBulkUpdating(false);
     }
@@ -647,11 +790,7 @@ export default function AdminDash({ user }: Props) {
                 className="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-4 py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-bold text-[10px] uppercase tracking-widest appearance-none"
               >
                 {isOwner ? (
-                  <>
-                    <option value="admin">Administrator</option>
-                    <option value="student">Student</option>
-                    <option value="professor">Professor</option>
-                  </>
+                  <option value="admin">Administrator</option>
                 ) : (
                   <>
                     <option value="student">Student</option>
@@ -677,57 +816,122 @@ export default function AdminDash({ user }: Props) {
           </div>
         )}
 
-        {/* Bulk Enrollment Section */}
+        {/* Bulk Operations Section */}
         {!isOwner && (
           <div className="mt-10 pt-8 border-t border-slate-800">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-              <div>
-                <h3 className="text-slate-100 font-bold mb-1">Bulk Student Enrollment</h3>
-                <p className="text-slate-500 text-xs leading-relaxed">Automate massive identity registration using Excel protocol.</p>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               
-              <div className="flex items-center gap-4 w-full md:w-auto">
-                <button
-                  onClick={downloadTemplate}
-                  className="flex-grow md:flex-none border border-slate-700 hover:border-slate-600 text-slate-400 hover:text-slate-200 px-6 py-3.5 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
-                >
-                  Download Template
-                </button>
-                
-                <div className="relative flex-grow md:flex-none">
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleBulkUpload}
-                    accept=".xlsx, .xls, .csv"
-                    className="hidden"
-                  />
-                  <button
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isBulkUploadingFile}
-                    className="w-full bg-slate-800 hover:bg-slate-750 text-indigo-400 border border-slate-700 px-8 py-3.5 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-3 disabled:opacity-50 font-mono shadow-sm"
-                  >
-                    {isBulkUploadingFile ? (
-                       <>
-                         <Loader2 className="w-4 h-4 animate-spin" />
-                         Syncing {bulkUploadProgress.current}/{bulkUploadProgress.total}
-                       </>
-                    ) : (
-                      <>
-                        <Plus className="w-4 h-4" />
-                        Upload Data File
-                      </>
-                    )}
-                  </button>
+              {/* Enrollment Column */}
+              <div className="bg-slate-950/20 p-6 rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-6 hover:border-slate-800/30 transition-all">
+                <div>
+                  <h3 className="text-slate-100 font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                    Bulk Student Enrollment
+                  </h3>
+                  <p className="text-slate-500 text-xs leading-relaxed mt-1">Automate massive identity registration using Excel protocol.</p>
                 </div>
+                
+                <div className="flex flex-wrap items-center gap-4">
+                  <button
+                    onClick={downloadTemplate}
+                    type="button"
+                    className="flex-grow border border-slate-700 hover:border-slate-605 text-slate-400 hover:text-slate-200 px-6 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
+                  >
+                    Download Template
+                  </button>
+                  
+                  <div className="relative flex-grow">
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleBulkUpload}
+                      accept=".xlsx, .xls, .csv"
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isBulkUploadingFile}
+                      className="w-full bg-slate-800 hover:bg-slate-755 text-indigo-400 border border-slate-700 px-6 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-3 disabled:opacity-50 font-mono shadow-sm"
+                    >
+                      {isBulkUploadingFile ? (
+                         <>
+                           <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+                           Syncing {bulkUploadProgress.current}/{bulkUploadProgress.total}
+                         </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4" />
+                          Upload Data File
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {bulkUploadError && (
+                  <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center mt-2">
+                    {bulkUploadError}
+                  </div>
+                )}
               </div>
+
+              {/* Deletion / Purge Column */}
+              <div className="bg-slate-950/20 p-6 rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-6 hover:border-slate-800/30 transition-all">
+                <div>
+                  <h3 className="text-rose-400 font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
+                    Bulk Student Purge
+                  </h3>
+                  <p className="text-slate-500 text-xs leading-relaxed mt-1">Permanently delete multiple student registry profiles using Excel list of emails.</p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <button
+                    onClick={downloadPurgeTemplate}
+                    type="button"
+                    className="flex-grow border border-slate-700 hover:border-slate-605 text-slate-400 hover:text-slate-200 px-6 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
+                  >
+                    Download Template
+                  </button>
+
+                  <div className="relative flex-grow">
+                    <input
+                      type="file"
+                      ref={bulkDeleteFileInputRef}
+                      onChange={handleBulkDelete}
+                      accept=".xlsx, .xls, .csv"
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => bulkDeleteFileInputRef.current?.click()}
+                      disabled={isBulkDeletingFile}
+                      className="w-full bg-slate-800/30 hover:bg-slate-800 text-rose-400 border border-rose-950/20 hover:border-rose-900 px-6 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-3 disabled:opacity-50 font-mono shadow-sm"
+                    >
+                      {isBulkDeletingFile ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin text-rose-400" />
+                          Purging {bulkDeleteProgress.current}/{bulkDeleteProgress.total}
+                        </>
+                      ) : (
+                        <>
+                          <Trash2 className="w-4 h-4 text-rose-400" />
+                          Upload Purge File
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {bulkDeleteError && (
+                  <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center mt-2">
+                    {bulkDeleteError}
+                  </div>
+                )}
+              </div>
+
             </div>
-            
-            {bulkUploadError && (
-              <div className="mt-4 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center">
-                {bulkUploadError}
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -746,7 +950,7 @@ export default function AdminDash({ user }: Props) {
             />
           </div>
           <div className="flex gap-2 bg-slate-900 p-1 rounded-2xl border border-slate-800 shadow-sm">
-            {(isOwner ? ["all", "admin", "student", "professor"] as const : ["all", "student", "professor"] as const).map(role => (
+            {(isOwner ? ["all", "admin"] as const : ["all", "student", "professor"] as const).map(role => (
               <button
                 key={role}
                 onClick={() => setRoleFilter(role)}
@@ -811,6 +1015,13 @@ export default function AdminDash({ user }: Props) {
                     className="bg-white text-indigo-600 hover:bg-indigo-50 px-8 py-3 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-50 flex items-center gap-2 shadow-xl border border-white/20"
                   >
                     {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : "Sync Identities"}
+                  </button>
+                  <button
+                    onClick={handleBulkDeleteSelected}
+                    disabled={isBulkUpdating}
+                    className="bg-rose-100/10 border border-rose-500/30 hover:border-rose-400 hover:bg-rose-600 text-rose-400 hover:text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-50 flex items-center gap-2 shadow-xl font-mono"
+                  >
+                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-rose-400" /> : "Purge Selected"}
                   </button>
                   <button
                     onClick={() => setSelectedUserIds([])}
