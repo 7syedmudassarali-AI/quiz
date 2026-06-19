@@ -193,6 +193,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         e.preventDefault();
         e.stopPropagation();
         setKeyBlockedWarning("Escape Key Blocked: Exiting lockdown mode is restricted.");
+        logViolation("key-escape-press");
         return;
       }
 
@@ -201,6 +202,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         e.preventDefault();
         e.stopPropagation();
         setKeyBlockedWarning("Windows/System Key Blocked: Operating system navigation is restricted.");
+        logViolation("key-system-press");
         return;
       }
     };
@@ -212,6 +214,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       if (e.key === "Meta" || e.keyCode === 91 || e.keyCode === 92) {
         e.preventDefault();
         e.stopPropagation();
+        logViolation("key-system-press");
         return;
       }
     };

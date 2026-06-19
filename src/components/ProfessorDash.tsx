@@ -98,6 +98,53 @@ export default function ProfessorDash({ user }: Props) {
       
       const quizIds = new Set(qData.map(q => q.id));
       const filteredSubList = subList.filter(sub => quizIds.has(sub.quizId));
+
+      // Calculate and update sectionAverages for each quiz if they changed
+      for (const quiz of qData) {
+        const quizSubs = filteredSubList.filter(s => s.quizId === quiz.id);
+        const sectionAverages: Record<string, number> = {};
+        
+        // 1. Calculate overall average
+        if (quizSubs.length > 0) {
+          const overallSum = quizSubs.reduce((acc, sub) => {
+            const rawScore = sub.gradedScore !== undefined ? sub.gradedScore : (sub.score !== undefined ? sub.score : 0);
+            return acc + (typeof rawScore === "number" ? rawScore : (Number(rawScore) || 0));
+          }, 0);
+          sectionAverages["All"] = Number((overallSum / quizSubs.length).toFixed(1));
+        } else {
+          sectionAverages["All"] = 0;
+        }
+
+        // 2. Calculate section-wise averages for all sections
+        sList.forEach(sec => {
+          const sectionStudents = uList.filter(u => u.sections?.includes(sec.id));
+          const studentUids = new Set(sectionStudents.map(u => u.uid));
+          const studentEmails = new Set(sectionStudents.map(u => u.email.trim().toLowerCase()));
+          
+          const secSubs = quizSubs.filter(sub => 
+            studentUids.has(sub.studentId) || 
+            (sub.studentEmail && studentEmails.has(sub.studentEmail.trim().toLowerCase()))
+          );
+
+          if (secSubs.length > 0) {
+            const secSum = secSubs.reduce((acc, sub) => {
+              const rawScore = sub.gradedScore !== undefined ? sub.gradedScore : (sub.score !== undefined ? sub.score : 0);
+              return acc + (typeof rawScore === "number" ? rawScore : (Number(rawScore) || 0));
+            }, 0);
+            sectionAverages[sec.id] = Number((secSum / secSubs.length).toFixed(1));
+          } else {
+            sectionAverages[sec.id] = 0;
+          }
+        });
+
+        // If computed averages are different from current ones, update the database
+        const currentAvgStr = JSON.stringify(quiz.sectionAverages || {});
+        const newAvgStr = JSON.stringify(sectionAverages);
+        if (currentAvgStr !== newAvgStr) {
+          quiz.sectionAverages = sectionAverages;
+          api.saveQuiz(quiz).catch(e => console.error("Error saving updated section averages:", e));
+        }
+      }
       
       setQuizzes(qData);
       setAllUsers(uList);
@@ -1346,7 +1393,21 @@ export default function ProfessorDash({ user }: Props) {
                                     <div className="bg-rose-500/5 rounded-lg border border-rose-500/10 p-2.5 text-[10px] text-rose-400 font-mono space-y-1">
                                       {b.violations.map((v, vidx) => (
                                         <div key={vidx} className="flex justify-between items-center">
-                                          <span>↳ {v.type === "fullscreen_change" ? "Exited Fullscreen Mode" : v.type === "tab_switch" ? "Switched Tabs / Focus Lost" : v.type || "Breach Attempt"}</span>
+                                          <span>
+                                            ↳ {
+                                              v.type === "fullscreen-exit" || v.type === "fullscreen_change"
+                                                ? "Exited Fullscreen Mode"
+                                                : v.type === "visibility-hidden" || v.type === "tab_switch"
+                                                ? "Minimized / Switched Tab"
+                                                : v.type === "window-blur"
+                                                ? "Lost Window Focus / Clicked Away"
+                                                : v.type === "key-escape-press"
+                                                ? "Escape Key Pressed (Attempted Exit)"
+                                                : v.type === "key-system-press"
+                                                ? "Windows / OS Shortcut Key Intercepted"
+                                                : v.type || "Lockdown Violation"
+                                            }
+                                          </span>
                                           <span className="text-[8px] text-rose-500 font-mono tracking-tighter">
                                             {safeFormatDate(v.timestamp, "h:mm:ss a")}
                                           </span>

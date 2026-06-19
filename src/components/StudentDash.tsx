@@ -187,6 +187,18 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
   };
 
   const calculateSectionAverage = (quiz: Quiz) => {
+    if (quiz.sectionAverages) {
+      const mySections = user.sections || [];
+      for (const sId of mySections) {
+        if (quiz.sectionAverages[sId] !== undefined) {
+          return quiz.sectionAverages[sId];
+        }
+      }
+      if (quiz.sectionAverages["All"] !== undefined) {
+        return quiz.sectionAverages["All"];
+      }
+    }
+
     const quizSubs = allSubmissions.filter(sub => sub.quizId === quiz.id);
     if (quizSubs.length === 0) return 0;
 

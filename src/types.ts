@@ -44,6 +44,7 @@ export interface Quiz {
   targetSections?: string[]; // Multiple sections assigned to this quiz
   accessCode?: string; // Access key to start the quiz
   createdAt: number;
+  sectionAverages?: Record<string, number>; // Section-wise average points
 }
 
 export interface Submission {
