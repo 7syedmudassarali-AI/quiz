@@ -62,22 +62,28 @@ export default function App() {
             }
 
             if (!profile) {
-              // Auto-provision if still missing
               const emailLower = (firebaseUser.email || "").trim().toLowerCase();
               const isAdminEmail = emailLower === "7syedmudassarali@gmail.com";
-              const isStudentEmail = emailLower.endsWith("@student.uet.edu.pk");
-              const role = isAdminEmail ? "admin" : (isStudentEmail ? "student" : "professor");
               
-              profile = {
-                uid: firebaseUser.uid,
-                email: emailLower,
-                displayName: firebaseUser.displayName || emailLower.split("@")[0] || "User",
-                photoURL: firebaseUser.photoURL || "",
-                role: role,
-                sections: [],
-                assignedSections: []
-              };
-              await api.saveUser(profile);
+              if (isAdminEmail) {
+                // Auto-register admin if missing
+                profile = {
+                  uid: firebaseUser.uid,
+                  email: emailLower,
+                  displayName: firebaseUser.displayName || emailLower.split("@")[0] || "Admin",
+                  photoURL: firebaseUser.photoURL || "",
+                  role: "admin",
+                  sections: [],
+                  assignedSections: []
+                };
+                await api.saveUser(profile);
+              } else {
+                console.warn("Access Denied: Record for user " + emailLower + " not found or has been deleted.");
+                await auth.signOut();
+                setUser(null);
+                setLoading(false);
+                return;
+              }
             }
           }
           setUser(profile);

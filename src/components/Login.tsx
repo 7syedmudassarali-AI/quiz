@@ -113,21 +113,26 @@ export default function Login() {
       }
 
       if (!existingProfile) {
-        const isStudentEmail = emailLower.endsWith("@student.uet.edu.pk");
         const isAdminEmail = emailLower === ADMIN_EMAIL.toLowerCase();
-        const role = isAdminEmail ? "admin" : (isStudentEmail ? "student" : "professor");
         
-        const profile: UserProfile = {
-          uid,
-          email: emailLower,
-          displayName: userEmail.split("@")[0],
-          photoURL: "",
-          role: role,
-        };
-        await api.saveUser(profile);
+        if (isAdminEmail) {
+          const profile: UserProfile = {
+            uid,
+            email: emailLower,
+            displayName: userEmail.split("@")[0],
+            photoURL: "",
+            role: "admin",
+          };
+          await api.saveUser(profile);
+        } else {
+          // Clear Firebase session and deny access
+          await auth.signOut();
+          throw new Error("Access Denied: Your account record is not found or has been deleted from this portal. Please contact your administrator.");
+        }
       }
     } catch (fErr) {
-       console.error("Routing error:", fErr);
+      console.error("Routing error:", fErr);
+      throw fErr;
     }
   };
 
@@ -171,17 +176,17 @@ export default function Login() {
           <div className="w-full max-w-sm mx-auto">
             <header className="mb-10">
               <h2 className="text-3xl font-bold text-slate-100 tracking-tight">
-                {isLogin ? "System Login" : "Initialize Account"}
+                {isLogin ? "Sign In" : "Register"}
               </h2>
               <p className="text-slate-500 text-xs mt-2 uppercase tracking-[0.1em] font-bold">
-                {isLogin ? "Authentication required to proceed" : "Create your entry credentials"}
+                {isLogin ? "Enter your details to sign in" : "Create a new account to begin"}
               </p>
             </header>
 
             <form onSubmit={handleAuth} className="space-y-6">
               <div className="space-y-5">
                 <div className="text-left">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-1 mb-3 block">Network Email</label>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-1 mb-3 block">Email Address</label>
                   <div className="relative group">
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-600 group-focus-within:text-indigo-400 transition-colors" />
                     <input
@@ -197,8 +202,8 @@ export default function Login() {
 
                 <div className="text-left">
                   <div className="flex items-center justify-between ml-1 mb-3">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Entry Password</label>
-                    <button type="button" onClick={handleResetPassword} className="text-[9px] font-bold text-indigo-400 hover:text-indigo-300 uppercase tracking-widest transition-colors font-mono">Recover?</button>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Password</label>
+                    <button type="button" onClick={handleResetPassword} className="text-[9px] font-bold text-indigo-400 hover:text-indigo-300 uppercase tracking-widest transition-colors font-mono">Forgot Password?</button>
                   </div>
                   <div className="relative group">
                     <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-600 group-focus-within:text-indigo-400 transition-colors" />
@@ -222,7 +227,7 @@ export default function Login() {
                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (
                   <>
                     <span className="tracking-[0.2em] uppercase text-[11px]">
-                      {isLogin ? "Verify Credentials" : "Create Identity"}
+                      {isLogin ? "Sign In" : "Sign Up"}
                     </span>
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
                   </>
@@ -230,19 +235,12 @@ export default function Login() {
               </button>
             </form>
 
-            <div className="mt-6 text-center">
-              <button 
-                onClick={() => setIsLogin(!isLogin)}
-                className="text-[10px] font-bold text-slate-500 uppercase tracking-widest hover:text-indigo-400 transition-colors"
-              >
-                {isLogin ? "No access key? Register" : "Existing identity? Login"}
-              </button>
-            </div>
+
             
             <AnimatePresence>
               {resetSent && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-6 p-3 bg-emerald-500/5 text-emerald-400 text-[10px] rounded-lg border border-emerald-500/20 font-bold uppercase text-center tracking-widest">
-                  Signal Transmitted successfully
+                  Password reset email sent!
                 </motion.div>
               )}
             </AnimatePresence>
