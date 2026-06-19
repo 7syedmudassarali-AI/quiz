@@ -22,6 +22,7 @@ import {
   BarChart3,
   Shield,
   Activity,
+  RefreshCw,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -75,6 +76,7 @@ export default function ProfessorDash({ user }: Props) {
   const [selectedAnalyticsQuizId, setSelectedAnalyticsQuizId] = useState<string>("");
   const [isDeletingUserUid, setIsDeletingUserUid] = useState<string | null>(null);
   const [isDeletingSubmissionId, setIsDeletingSubmissionId] = useState<string | null>(null);
+  const [isClearingBreachSubmissionId, setIsClearingBreachSubmissionId] = useState<string | null>(null);
   const [newQuiz, setNewQuiz] = useState<Partial<Quiz>>({
     title: "",
     description: "",
@@ -123,17 +125,6 @@ export default function ProfessorDash({ user }: Props) {
     }
   }, [user.uid, isAdmin, user.assignedSections]);
 
-  const handleDeleteUser = async (uid: string) => {
-    if (!uid) return;
-    try {
-      await api.deleteUser(uid);
-      await loadData();
-      setIsDeletingUserUid(null);
-    } catch (err) {
-      console.error("Failed to delete student profile:", err);
-    }
-  };
-
   const handleDeleteSubmission = async (subId: string) => {
     if (!subId) return;
     try {
@@ -142,6 +133,23 @@ export default function ProfessorDash({ user }: Props) {
       setIsDeletingSubmissionId(null);
     } catch (err) {
       console.error("Failed to delete exam submission:", err);
+    }
+  };
+
+  const handleClearBreach = async (subId: string) => {
+    if (!subId) return;
+    try {
+      const sub = allSubmissions.find(s => s.id === subId);
+      if (!sub) return;
+      const updatedSubmission: Submission = {
+        ...sub,
+        violations: [] // Clear infractions/violations completely
+      };
+      await api.saveSubmission(updatedSubmission);
+      await loadData();
+      setIsClearingBreachSubmissionId(null);
+    } catch (err) {
+      console.error("Failed to clear breaches:", err);
     }
   };
 
@@ -190,13 +198,16 @@ export default function ProfessorDash({ user }: Props) {
           grouped[secId].push(breachObj);
         });
       } else {
-        // Look at quiz targetSection as fallback, or use "Unassigned"
-        const quizSec = quiz?.targetSection;
-        if (quizSec && quizSec !== "All" && quizSec !== "unassigned") {
-          if (!grouped[quizSec]) {
-            grouped[quizSec] = [];
-          }
-          grouped[quizSec].push(breachObj);
+        // Look at quiz targetSection/targetSections as fallback, or use "Unassigned"
+        const quizSecs = quiz?.targetSections && quiz?.targetSections.length > 0 ? quiz.targetSections : (quiz?.targetSection ? [quiz.targetSection] : []);
+        const filteredSecs = quizSecs.filter(s => s !== "All" && s !== "unassigned");
+        if (filteredSecs.length > 0) {
+          filteredSecs.forEach(quizSec => {
+            if (!grouped[quizSec]) {
+              grouped[quizSec] = [];
+            }
+            grouped[quizSec].push(breachObj);
+          });
         } else {
           grouped["Unassigned"].push(breachObj);
         }
@@ -247,8 +258,9 @@ export default function ProfessorDash({ user }: Props) {
         const quiz = quizzes.find(q => q.id === sub.quizId);
         const quizTitle = quiz?.title || "Unknown Assessment";
         
-        const score = sub.gradedScore !== undefined ? sub.gradedScore : (sub.score !== undefined ? sub.score : 0);
-        const total = sub.totalMCQs || quiz?.questions.length || 10;
+        const rawScore = sub.gradedScore !== undefined ? sub.gradedScore : (sub.score !== undefined ? sub.score : 0);
+        const score = typeof rawScore === "number" ? rawScore : (Number(rawScore) || 0);
+        const total = Number(sub.totalMCQs || quiz?.questions.length || 10);
         
         const percentage = total > 0 ? (score / total) * 100 : 0;
         totalNormalisedSum += percentage;
@@ -353,6 +365,7 @@ export default function ProfessorDash({ user }: Props) {
           durationMinutes: newQuiz.durationMinutes || 60,
           isActive: newQuiz.isActive || false,
           targetSection: newQuiz.targetSection || "All",
+          targetSections: newQuiz.targetSections || (newQuiz.targetSection && newQuiz.targetSection !== "All" ? [newQuiz.targetSection] : ["All"]),
           accessCode: newQuiz.accessCode || "",
           createdAt: Date.now(),
           startTime: Date.now(),
@@ -366,7 +379,7 @@ export default function ProfessorDash({ user }: Props) {
       setIsCreating(false);
       setEditingQuizId(null);
       setIsRestrictedEdit(false);
-      setNewQuiz({ title: "", description: "", durationMinutes: 60, questions: [], isActive: false, targetSection: "All", accessCode: "" });
+      setNewQuiz({ title: "", description: "", durationMinutes: 60, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "" });
     } catch (err) {
       console.error(err);
       setError("Failed to save quiz protocol.");
@@ -390,6 +403,7 @@ export default function ProfessorDash({ user }: Props) {
         durationMinutes: quiz.durationMinutes,
         questions: quiz.questions,
         targetSection: quiz.targetSection || "All",
+        targetSections: quiz.targetSections || (quiz.targetSection && quiz.targetSection !== "All" ? [quiz.targetSection] : ["All"]),
         accessCode: quiz.accessCode || "",
         isActive: quiz.isActive
       });
@@ -465,7 +479,10 @@ export default function ProfessorDash({ user }: Props) {
       
       // Update local state in submissions array
       setSubmissions(prev => prev.map(s => s.id === sub.id ? updatedSubmission : s));
+      // Update local state in allSubmissions array so section averages recalculate immediately
+      setAllSubmissions(prev => prev.map(s => s.id === sub.id ? updatedSubmission : s));
       setEditingSubmissionId(null);
+      await loadData();
     } catch (err) {
       console.error("Failed to save grade:", err);
       setError("Failed to persist grading update.");
@@ -560,7 +577,7 @@ export default function ProfessorDash({ user }: Props) {
             onClick={() => {
               setEditingQuizId(null);
               setIsRestrictedEdit(false);
-              setNewQuiz({ title: "", description: "", durationMinutes: 60, questions: [], isActive: false, targetSection: "All", accessCode: "" });
+              setNewQuiz({ title: "", description: "", durationMinutes: 60, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "" });
               setIsCreating(true);
             }}
             className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-600/10 border border-indigo-500/30 whitespace-nowrap"
@@ -635,6 +652,33 @@ export default function ProfessorDash({ user }: Props) {
             <p className="text-sm text-slate-400 mb-6 line-clamp-2 h-10 text-[13px] leading-relaxed">{quiz.description}</p>
             
             <div className="mt-auto space-y-4 relative z-10">
+              <div className="flex flex-col gap-1 pb-4 border-b border-slate-800">
+                <span className="text-[9px] text-slate-500 uppercase font-black tracking-widest">Alotted Sections</span>
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {quiz.targetSections && quiz.targetSections.length > 0 ? (
+                    quiz.targetSections.includes("All") ? (
+                      <span className="text-[9px] font-bold text-indigo-400 bg-indigo-500/10 px-2.5 py-0.5 rounded border border-indigo-500/20">
+                        Global (All)
+                      </span>
+                    ) : (
+                      quiz.targetSections.map(sid => (
+                        <span key={sid} className="text-[9px] font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded border border-emerald-500/20">
+                          {sections.find(s => s.id === sid)?.name || sid}
+                        </span>
+                      ))
+                    )
+                  ) : quiz.targetSection && quiz.targetSection !== "All" ? (
+                    <span className="text-[9px] font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded border border-emerald-500/20">
+                      {sections.find(s => s.id === quiz.targetSection)?.name || quiz.targetSection}
+                    </span>
+                  ) : (
+                    <span className="text-[9px] font-bold text-indigo-400 bg-indigo-500/10 px-2.5 py-0.5 rounded border border-indigo-500/20">
+                      Global (All)
+                    </span>
+                  )}
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-4 pb-6 border-b border-slate-800">
                 <div className="flex flex-col">
                   <span className="text-[9px] text-slate-500 uppercase font-black tracking-widest">Duration</span>
@@ -758,19 +802,60 @@ export default function ProfessorDash({ user }: Props) {
                     className={`w-full px-5 py-4 rounded-xl border text-slate-200 outline-none transition-all font-mono ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed bg-slate-900 border-dashed border-slate-800' : 'bg-slate-950 border-slate-800 focus:border-indigo-500'}`}
                   />
                 </div>
-                <div>
-                  <label className="text-[10px] uppercase font-bold text-slate-500 mb-2 block tracking-widest">Target Section</label>
-                  <select
-                    value={newQuiz.targetSection || "All"}
-                    disabled={isRestrictedEdit}
-                    onChange={e => setNewQuiz(p => ({ ...p, targetSection: e.target.value }))}
-                    className={`w-full px-5 py-4 rounded-xl border text-slate-200 outline-none transition-all font-medium appearance-none ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed bg-slate-900 border-dashed border-slate-800' : 'bg-slate-950 border-slate-800 focus:border-indigo-500'}`}
-                  >
-                    <option value="All">Global (All Sections)</option>
-                    {sections.map(sec => (
-                      <option key={sec.id} value={sec.id}>{sec.name}</option>
-                    ))}
-                  </select>
+                <div id="quiz-target-sections-allocator">
+                  <label className="text-[10px] uppercase font-bold text-slate-500 mb-2 block tracking-widest">Alot to Sections</label>
+                  <p className="text-[11px] text-slate-500 mb-2 leading-relaxed">Select multiple sections for this assessment. Default is Global.</p>
+                  <div className="flex flex-wrap gap-2 p-3 bg-slate-950 border border-slate-800 rounded-xl min-h-[58px]">
+                    <button
+                      type="button"
+                      disabled={isRestrictedEdit}
+                      onClick={() => {
+                        setNewQuiz(p => ({
+                          ...p,
+                          targetSection: "All",
+                          targetSections: ["All"]
+                        }));
+                      }}
+                      className={`px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all border cursor-pointer ${
+                        (newQuiz.targetSections?.includes("All") || (!newQuiz.targetSections || newQuiz.targetSections.length === 0) || newQuiz.targetSection === "All")
+                          ? "bg-indigo-600 border-indigo-500 text-white shadow-md shadow-indigo-600/15"
+                          : "bg-slate-900 border-slate-800/80 text-slate-400 hover:text-slate-300 hover:bg-slate-800"
+                      } ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    >
+                      Global (All Sections)
+                    </button>
+                    {sections.map(sec => {
+                      const isSelected = newQuiz.targetSections && newQuiz.targetSections.includes(sec.id) && !newQuiz.targetSections.includes("All");
+                      return (
+                        <button
+                          key={sec.id}
+                          type="button"
+                          disabled={isRestrictedEdit}
+                          onClick={() => {
+                            setNewQuiz(p => {
+                              const currentSecs = p.targetSections ? p.targetSections.filter(x => x !== "All") : [];
+                              const updatedSecs = currentSecs.includes(sec.id)
+                                ? currentSecs.filter(id => id !== sec.id)
+                                : [...currentSecs, sec.id];
+                              const finalSecs = updatedSecs.length === 0 ? ["All"] : updatedSecs;
+                              return {
+                                ...p,
+                                targetSection: finalSecs.includes("All") || finalSecs.length > 1 ? "All" : finalSecs[0],
+                                targetSections: finalSecs
+                              };
+                            });
+                          }}
+                          className={`px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all border cursor-pointer ${
+                            isSelected
+                              ? "bg-emerald-600 border-emerald-500 text-white shadow-md shadow-emerald-600/15"
+                              : "bg-slate-900 border-slate-800/80 text-slate-400 hover:text-slate-300 hover:bg-slate-800"
+                          } ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        >
+                          {sec.name}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 <div>
                   <label className="text-[10px] uppercase font-bold text-slate-500 mb-2 block tracking-widest">Access Key (Assign Key)</label>
@@ -1272,33 +1357,33 @@ export default function ProfessorDash({ user }: Props) {
 
                                   {/* Deletion & Reset Actions */}
                                   <div className="flex gap-2 pt-2 border-t border-slate-800/40 select-none">
-                                    {isDeletingUserUid === b.studentId ? (
-                                      <div className="w-full flex flex-col gap-1.5 p-2 bg-rose-500/10 border border-rose-500/20 rounded-lg">
-                                        <p className="text-[10px] text-rose-300 font-bold uppercase tracking-wider text-center">Confirm delete student profile?</p>
-                                        <div className="flex gap-1">
+                                    {isClearingBreachSubmissionId === b.submissionId ? (
+                                      <div className="w-full flex flex-col gap-1.5 p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
+                                        <p className="text-[10px] text-emerald-300 font-bold uppercase tracking-wider text-center font-sans">Clear breach violations but keep quiz records?</p>
+                                        <div className="flex gap-1 font-sans">
                                           <button
-                                            onClick={() => handleDeleteUser(b.studentId)}
-                                            className="flex-1 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded text-[10px] font-bold transition-colors cursor-pointer"
+                                            onClick={() => handleClearBreach(b.submissionId)}
+                                            className="flex-1 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px] font-bold transition-colors cursor-pointer"
                                           >
-                                            Yes, Delete
+                                            Yes, Pardon
                                           </button>
                                           <button
-                                            onClick={() => setIsDeletingUserUid(null)}
+                                            onClick={() => setIsClearingBreachSubmissionId(null)}
                                             className="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] font-bold transition-colors cursor-pointer"
                                           >
-                                            No, Keep
+                                            Cancel
                                           </button>
                                         </div>
                                       </div>
                                     ) : isDeletingSubmissionId === b.submissionId ? (
                                       <div className="w-full flex flex-col gap-1.5 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
-                                        <p className="text-[10px] text-yellow-300 font-bold uppercase tracking-wider text-center font-sans">Clear breach record & submission?</p>
+                                        <p className="text-[10px] text-yellow-300 font-bold uppercase tracking-wider text-center font-sans">Delete submission record so they can retake?</p>
                                         <div className="flex gap-1 font-sans">
                                           <button
                                             onClick={() => handleDeleteSubmission(b.submissionId)}
-                                            className="flex-1 py-1 bg-yellow-600 hover:bg-yellow-500 text-white rounded text-[10px] font-bold transition-colors cursor-pointer"
+                                            className="flex-1 py-1 bg-yellow-600 hover:bg-yellow-550 text-white rounded text-[10px] font-bold transition-colors cursor-pointer"
                                           >
-                                            Yes, Clear
+                                            Yes, Delete Submission
                                           </button>
                                           <button
                                             onClick={() => setIsDeletingSubmissionId(null)}
@@ -1309,23 +1394,22 @@ export default function ProfessorDash({ user }: Props) {
                                         </div>
                                       </div>
                                     ) : (
-                                      <div className="flex gap-2 w-full">
-                                        {b.studentId && (
-                                          <button
-                                            onClick={() => setIsDeletingUserUid(b.studentId)}
-                                            className="flex-1 py-1.5 px-2 bg-rose-950/20 hover:bg-rose-950/40 text-rose-400 border border-rose-550/20 hover:border-rose-500/40 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                                            title="Delete student profile from database"
-                                          >
-                                            <Trash2 className="w-3 h-3 text-rose-500" />
-                                            Delete Student
-                                          </button>
-                                        )}
+                                      <div className="flex flex-col sm:flex-row gap-2 w-full">
+                                        <button
+                                          onClick={() => setIsClearingBreachSubmissionId(b.submissionId)}
+                                          className="flex-1 py-1.5 px-2 bg-emerald-950/25 hover:bg-emerald-900/45 text-[10px] font-bold text-emerald-400 hover:text-emerald-300 border border-emerald-900 hover:border-emerald-700 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                          title="Pardon student's breach violations, keeping exam answers and grading"
+                                        >
+                                          <CheckCircle className="w-3 h-3 text-emerald-500" />
+                                          Clear Breach Only
+                                        </button>
                                         <button
                                           onClick={() => setIsDeletingSubmissionId(b.submissionId)}
-                                          className="flex-1 py-1.5 px-2 bg-slate-950/20 hover:bg-slate-800/40 text-[10px] font-bold text-slate-400 hover:text-slate-200 border border-slate-800 hover:border-slate-700 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                                          title="Reset or delete this specific exam submission"
+                                          className="flex-1 py-1.5 px-2 bg-slate-950/25 hover:bg-slate-800/45 text-[10px] font-bold text-slate-400 hover:text-slate-200 border border-slate-800 hover:border-slate-700 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                          title="Deletes this submission fully so they can retake the quiz"
                                         >
-                                          Clear Breach / Reset
+                                          <RefreshCw className="w-3 h-3 text-slate-400" />
+                                          Reset Submission
                                         </button>
                                       </div>
                                     )}

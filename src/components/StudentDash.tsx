@@ -173,16 +173,35 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
     return prof?.displayName || "Professor";
   };
 
+  const isQuizAccessible = (quiz: Quiz) => {
+    if (quiz.targetSections && quiz.targetSections.length > 0) {
+      if (quiz.targetSections.includes("All")) {
+        return true;
+      }
+      return !!(user.sections && user.sections.some(sec => quiz.targetSections?.includes(sec)));
+    }
+    if (!quiz.targetSection || quiz.targetSection === "All") {
+      return true;
+    }
+    return !!(user.sections && user.sections.includes(quiz.targetSection));
+  };
+
   const calculateSectionAverage = (quiz: Quiz) => {
     const quizSubs = allSubmissions.filter(sub => sub.quizId === quiz.id);
     if (quizSubs.length === 0) return 0;
 
     const studentUserMap = new Map<string, UserProfile>(allUsers.map(u => [u.uid, u]));
     const targetSection = quiz.targetSection && quiz.targetSection !== "All" ? quiz.targetSection : null;
+    const targetSections = quiz.targetSections && quiz.targetSections.length > 0 ? quiz.targetSections : null;
 
     let relevantSubs: Submission[] = [];
 
-    if (targetSection) {
+    if (targetSections) {
+      relevantSubs = quizSubs.filter(sub => {
+        const subUser = studentUserMap.get(sub.studentId);
+        return subUser?.sections?.some(sec => targetSections.includes(sec));
+      });
+    } else if (targetSection) {
       relevantSubs = quizSubs.filter(sub => {
         const subUser = studentUserMap.get(sub.studentId);
         return subUser?.sections?.includes(targetSection);
@@ -233,11 +252,7 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
             </span>
           </div>
 
-          {quizzes.filter(q => q.isActive && (
-            !q.targetSection || 
-            q.targetSection === "All" || 
-            (user.sections && user.sections.includes(q.targetSection))
-          )).length === 0 ? (
+          {quizzes.filter(q => q.isActive && isQuizAccessible(q)).length === 0 ? (
             <div className="bg-slate-900/50 border-2 border-dashed border-slate-800 rounded-3xl p-16 text-center">
               <AlertCircle className="w-12 h-12 text-slate-800 mx-auto mb-4" />
               <h3 className="text-xl font-bold text-slate-500 tracking-tight">No Active Protocols</h3>
@@ -246,11 +261,7 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {quizzes
-                .filter(q => q.isActive && (
-                  !q.targetSection || 
-                  q.targetSection === "All" || 
-                  (user.sections && user.sections.includes(q.targetSection))
-                ))
+                .filter(q => q.isActive && isQuizAccessible(q))
                 .map((quiz) => {
                   const subData = submissions[quiz.id];
                   const hasSubmitted = subData?.submitted;
@@ -268,11 +279,15 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
                           <div className="bg-indigo-600/10 p-3 rounded-2xl border border-indigo-500/20 w-fit">
                             <FileText className="w-6 h-6 text-indigo-400" />
                           </div>
-                          {quiz.targetSection && quiz.targetSection !== "All" && (
+                          {quiz.targetSections && quiz.targetSections.length > 0 ? (
+                            <span className="text-[9px] font-black uppercase tracking-widest text-indigo-300 px-2 py-0.5 bg-indigo-500/10 rounded border border-indigo-500/20 max-w-[180px] truncate" title={quiz.targetSections.map(sid => sections.find(s => s.id === sid)?.name || sid).join(", ")}>
+                              {quiz.targetSections.includes("All") ? "All Sections" : quiz.targetSections.map(sid => sections.find(s => s.id === sid)?.name || sid).join(", ")}
+                            </span>
+                          ) : quiz.targetSection && quiz.targetSection !== "All" ? (
                             <span className="text-[9px] font-black uppercase tracking-widest text-indigo-300 px-2 py-0.5 bg-indigo-500/10 rounded border border-indigo-500/20">
                               {sections.find(s => s.id === quiz.targetSection)?.name || "Restricted Section"}
                             </span>
-                          )}
+                          ) : null}
                         </div>
                         <div className="flex flex-col items-end gap-2">
                           {quiz.accessCode && !hasSubmitted && (
@@ -363,11 +378,7 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
             </p>
           </div>
 
-          {quizzes.filter(q => !q.isActive && submissions[q.id]?.submitted && (
-            !q.targetSection || 
-            q.targetSection === "All" || 
-            (user.sections && user.sections.includes(q.targetSection))
-          )).length === 0 ? (
+          {quizzes.filter(q => !q.isActive && submissions[q.id]?.submitted && isQuizAccessible(q)).length === 0 ? (
             <div className="bg-slate-900/30 border border-slate-800 rounded-3xl p-8 text-center">
               <Award className="w-8 h-8 text-slate-700 mx-auto mb-3" />
               <h4 className="text-sm font-semibold text-slate-500">No Stand Down Results Yet</h4>
@@ -376,11 +387,7 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
           ) : (
             <div className="space-y-4">
               {quizzes
-                .filter(q => !q.isActive && submissions[q.id]?.submitted && (
-                  !q.targetSection || 
-                  q.targetSection === "All" || 
-                  (user.sections && user.sections.includes(q.targetSection))
-                ))
+                .filter(q => !q.isActive && submissions[q.id]?.submitted && isQuizAccessible(q))
                 .map((quiz) => {
                   const subData = submissions[quiz.id];
                   const userMark = subData.gradedScore !== undefined ? subData.gradedScore : (subData.score !== undefined ? subData.score : 0);
@@ -400,11 +407,15 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
                           <span className="text-[9px] font-mono tracking-wider font-extrabold text-indigo-400 bg-indigo-400/10 border border-indigo-400/20 px-2 py-0.5 rounded uppercase">
                             Stood Down
                           </span>
-                          {quiz.targetSection && quiz.targetSection !== "All" && (
+                          {quiz.targetSections && quiz.targetSections.length > 0 ? (
+                            <span className="text-[9px] font-mono font-bold text-slate-500 max-w-[120px] truncate" title={quiz.targetSections.map(sid => sections.find(s => s.id === sid)?.name || sid).join(", ")}>
+                              Sec: {quiz.targetSections.includes("All") ? "All" : quiz.targetSections.map(sid => sections.find(s => s.id === sid)?.name || sid).join(", ")}
+                            </span>
+                          ) : quiz.targetSection && quiz.targetSection !== "All" ? (
                             <span className="text-[9px] font-mono font-bold text-slate-500">
                               Section: {sections.find(s => s.id === quiz.targetSection)?.name || quiz.targetSection}
                             </span>
-                          )}
+                          ) : null}
                         </div>
                         <h4 className="font-semibold text-slate-100 text-md line-clamp-1">{quiz.title}</h4>
                       </div>

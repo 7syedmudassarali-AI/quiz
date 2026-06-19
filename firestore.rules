@@ -139,11 +139,15 @@ service cloud.firestore {
                     request.resource.data.studentId == request.auth.uid &&
                     submissionId == request.resource.data.quizId + "_" + request.auth.uid &&
                     !exists(/databases/$(database)/documents/submissions/$(submissionId));
-      allow update: if isStudent() && resource.data.studentId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        isProfessor() ||
+        (isStudent() && resource.data.studentId == request.auth.uid)
+      );
       allow delete: if isSignedIn() && (
         isAdmin() ||
-        resource.data.professorId == request.auth.uid ||
-        get(/databases/$(database)/documents/quizzes/$(resource.data.quizId)).data.professorId == request.auth.uid
+        isProfessor() ||
+        (isStudent() && resource.data.studentId == request.auth.uid)
       );
     }
 

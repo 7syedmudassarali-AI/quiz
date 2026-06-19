@@ -41,6 +41,7 @@ export interface Quiz {
   durationMinutes: number;
   isActive: boolean;
   targetSection?: string; // The section this quiz is assigned to ("All" if empty)
+  targetSections?: string[]; // Multiple sections assigned to this quiz
   accessCode?: string; // Access key to start the quiz
   createdAt: number;
 }
