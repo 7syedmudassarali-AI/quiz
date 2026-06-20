@@ -568,6 +568,16 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                     <span className="text-slate-600 text-[9px] font-bold uppercase tracking-[0.2em]">Step {currentQuestionIndex + 1} • {quiz.questions.length}</span>
                  </div>
                  
+                 {currentQuestion.imageUrl && (
+                   <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/30 p-2 max-w-xl overflow-hidden flex justify-start items-center">
+                     <img 
+                       src={currentQuestion.imageUrl} 
+                       alt="Question reference" 
+                       className="max-h-72 w-auto rounded-lg object-contain shadow-2xl border border-slate-800" 
+                       referrerPolicy="no-referrer"
+                     />
+                   </div>
+                 )}
                  <h2 className="text-2xl font-bold text-slate-100 tracking-tight leading-normal mb-8">
                    {currentQuestion.text}
                  </h2>
@@ -668,7 +678,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                      onClick={() => setCurrentQuestionIndex(i => i - 1)}
                      className="px-5 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-widest bg-slate-950 text-slate-400 hover:bg-slate-800 transition-all disabled:opacity-20 border border-slate-800 cursor-pointer"
                    >
-                     Previous Section
+                     Previous
                    </button>
 
                    {currentQuestionIndex === quiz.questions.length - 1 ? (
@@ -677,14 +687,14 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                        disabled={isSubmitting}
                        className="px-6 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-[0.2em] bg-indigo-600 text-white hover:bg-indigo-500 transition-all shadow-md shadow-indigo-600/25 border border-indigo-500/25 flex items-center gap-2 cursor-pointer"
                      >
-                       {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Transmit Results"}
+                       {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Submit"}
                      </button>
                    ) : (
                      <button
                        onClick={() => setCurrentQuestionIndex(i => i + 1)}
                        className="px-6 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-[0.2em] bg-slate-100 text-slate-900 hover:bg-white transition-all shadow-md border border-white flex items-center gap-2 group cursor-pointer"
                      >
-                       Next Sequence <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                       Next <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                      </button>
                    )}
                 </div>

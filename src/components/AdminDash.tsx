@@ -240,15 +240,15 @@ export default function AdminDash({ user }: Props) {
     XLSX.writeFile(wb, "student_enrollment_template.xlsx");
   };
 
-  const downloadPurgeTemplate = () => {
+  const downloadDeleteTemplate = () => {
     const templateData = [
       { email: "john@student.uet.edu.pk" },
       { email: "jane@student.uet.edu.pk" }
     ];
     const ws = XLSX.utils.json_to_sheet(templateData);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Students_To_Purge");
-    XLSX.writeFile(wb, "student_purge_template.xlsx");
+    XLSX.utils.book_append_sheet(wb, ws, "Students_To_Delete");
+    XLSX.writeFile(wb, "student_delete_template.xlsx");
   };
 
   const handleBulkUpload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -422,7 +422,7 @@ export default function AdminDash({ user }: Props) {
             setBulkDeleteProgress(prev => ({ ...prev, current: i + 1 }));
           }
 
-          alert(`Bulk Student Purge Finalized. Successfully Deleted: ${successCount}`);
+          alert(`Bulk Student Delete Finalized. Successfully Deleted: ${successCount}`);
           loadData();
           if (bulkDeleteFileInputRef.current) bulkDeleteFileInputRef.current.value = "";
         } catch (err) {
@@ -605,13 +605,13 @@ export default function AdminDash({ user }: Props) {
       setSelectedUserIds([]);
       await loadData();
       if (failedCount === 0) {
-        alert(`Successfully purged all ${successCount} student profiles from the university registry.`);
+        alert(`Successfully deleted all ${successCount} student profiles from the university registry.`);
       } else {
-        alert(`Bulk student purge finished. Successfully Deleted: ${successCount}. Failed/Skipped: ${failedCount}.`);
+        alert(`Bulk student delete finished. Successfully Deleted: ${successCount}. Failed/Skipped: ${failedCount}.`);
       }
     } catch (err) {
       console.error(err);
-      alert("Mass purge failure occurred during orchestration.");
+      alert("Mass deletion failure occurred during orchestration.");
     } finally {
       setIsBulkUpdating(false);
     }
@@ -934,19 +934,19 @@ export default function AdminDash({ user }: Props) {
                 )}
               </div>
 
-              {/* Deletion / Purge Column */}
+              {/* Deletion / Delete Column */}
               <div className="bg-slate-950/20 p-6 rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-6 hover:border-slate-800/30 transition-all">
                 <div>
                   <h3 className="text-rose-400 font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
-                    Bulk Student Purge
+                    Bulk Student Delete
                   </h3>
                   <p className="text-slate-500 text-xs leading-relaxed mt-1">Permanently delete multiple student registry profiles using Excel list of emails.</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-4">
                   <button
-                    onClick={downloadPurgeTemplate}
+                    onClick={downloadDeleteTemplate}
                     type="button"
                     className="flex-grow border border-slate-700 hover:border-slate-605 text-slate-400 hover:text-slate-200 px-6 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
                   >
@@ -975,7 +975,7 @@ export default function AdminDash({ user }: Props) {
                       ) : (
                         <>
                           <Trash2 className="w-4 h-4 text-rose-400" />
-                          Upload Purge File
+                          Upload Deletion File
                         </>
                       )}
                     </button>
@@ -1079,7 +1079,7 @@ export default function AdminDash({ user }: Props) {
                     disabled={isBulkUpdating}
                     className="bg-rose-100/10 border border-rose-500/30 hover:border-rose-400 hover:bg-rose-600 text-rose-400 hover:text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-50 flex items-center gap-2 shadow-xl font-mono"
                   >
-                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-rose-400" /> : "Purge Selected"}
+                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-rose-400" /> : "Delete Selected"}
                   </button>
                   <button
                     onClick={() => setSelectedUserIds([])}
@@ -1251,7 +1251,7 @@ export default function AdminDash({ user }: Props) {
                          : 'text-slate-600 hover:text-red-400 hover:bg-red-500/5 hover:border-red-500/20 border-slate-800'
                      }`}
                    >
-                     {userDeleteConfirm === u.uid ? "Confirm Purge" : "Purge Record"}
+                     {userDeleteConfirm === u.uid ? "Confirm Delete" : "Delete Record"}
                      <Trash2 className="w-4 h-4" />
                    </button>
                 </div>

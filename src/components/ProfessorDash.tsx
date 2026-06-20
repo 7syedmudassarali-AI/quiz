@@ -23,6 +23,8 @@ import {
   Shield,
   Activity,
   RefreshCw,
+  Upload,
+  Image as ImageIcon,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -80,7 +82,8 @@ export default function ProfessorDash({ user }: Props) {
   const [newQuiz, setNewQuiz] = useState<Partial<Quiz>>({
     title: "",
     description: "",
-    durationMinutes: 60,
+    imageUrl: "",
+    durationMinutes: 10,
     questions: [],
     isActive: false,
     targetSection: "All",
@@ -372,6 +375,7 @@ export default function ProfessorDash({ user }: Props) {
         if (q.correctOption !== undefined) cleanQ.correctOption = q.correctOption;
         if (q.correctAnswer) cleanQ.correctAnswer = q.correctAnswer;
         if (q.language) cleanQ.language = q.language;
+        if (q.imageUrl) cleanQ.imageUrl = q.imageUrl;
         return cleanQ;
       });
 
@@ -407,9 +411,10 @@ export default function ProfessorDash({ user }: Props) {
           id: quizId,
           title: newQuiz.title!,
           description: newQuiz.description || "",
+          imageUrl: newQuiz.imageUrl || "",
           questions: cleanedQuestions,
           professorId: user.uid,
-          durationMinutes: newQuiz.durationMinutes || 60,
+          durationMinutes: newQuiz.durationMinutes !== undefined ? newQuiz.durationMinutes : 10,
           isActive: newQuiz.isActive || false,
           targetSection: newQuiz.targetSection || "All",
           targetSections: newQuiz.targetSections || (newQuiz.targetSection && newQuiz.targetSection !== "All" ? [newQuiz.targetSection] : ["All"]),
@@ -426,7 +431,7 @@ export default function ProfessorDash({ user }: Props) {
       setIsCreating(false);
       setEditingQuizId(null);
       setIsRestrictedEdit(false);
-      setNewQuiz({ title: "", description: "", durationMinutes: 60, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "" });
+      setNewQuiz({ title: "", description: "", imageUrl: "", durationMinutes: 10, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "" });
     } catch (err) {
       console.error(err);
       setError("Failed to save quiz protocol.");
@@ -447,6 +452,7 @@ export default function ProfessorDash({ user }: Props) {
       setNewQuiz({
         title: quiz.title,
         description: quiz.description,
+        imageUrl: quiz.imageUrl || "",
         durationMinutes: quiz.durationMinutes,
         questions: quiz.questions,
         targetSection: quiz.targetSection || "All",
@@ -618,19 +624,19 @@ export default function ProfessorDash({ user }: Props) {
             className="bg-slate-900 border border-slate-800 text-slate-200 hover:text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-slate-800 transition-all shadow-lg hover:border-slate-700 cursor-pointer"
           >
             <ShieldAlert className="w-5 h-5 text-indigo-400" />
-            Integrity & Section Stats
+            See Average and Cheating
           </button>
           <button
             onClick={() => {
               setEditingQuizId(null);
               setIsRestrictedEdit(false);
-              setNewQuiz({ title: "", description: "", durationMinutes: 60, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "" });
+              setNewQuiz({ title: "", description: "", imageUrl: "", durationMinutes: 10, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "" });
               setIsCreating(true);
             }}
             className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-600/10 border border-indigo-500/30 whitespace-nowrap"
           >
             <Plus className="w-5 h-5" />
-            Protocol Initialisation
+            Create Quiz
           </button>
         </div>
       </div>
@@ -930,6 +936,57 @@ export default function ProfessorDash({ user }: Props) {
                 />
               </div>
 
+              <div>
+                <label className="text-[10px] uppercase font-bold text-slate-500 mb-2 block tracking-widest">Quiz Cover / Illustration Image</label>
+                <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
+                  <div className="flex-grow w-full flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="text"
+                      placeholder="Paste cover URL (e.g. https://images.unsplash.com/...)"
+                      value={newQuiz.imageUrl || ""}
+                      disabled={isRestrictedEdit}
+                      onChange={e => setNewQuiz(p => ({ ...p, imageUrl: e.target.value }))}
+                      className={`flex-grow px-5 py-4 rounded-xl border text-slate-200 text-sm outline-none transition-all ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed bg-slate-900 border-dashed border-slate-800' : 'bg-slate-950 border-slate-800 focus:border-indigo-505 focus:ring-1 focus:ring-indigo-500'}`}
+                    />
+                    {!isRestrictedEdit && (
+                      <label className="bg-slate-800 hover:bg-slate-700 hover:text-white border border-slate-700 text-slate-300 px-5 py-4 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap transition-colors flex items-center justify-center gap-2">
+                        <Upload className="w-4 h-4 text-indigo-400" />
+                        Upload File
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={e => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const reader = new FileReader();
+                              reader.onloadend = () => {
+                                setNewQuiz(p => ({ ...p, imageUrl: reader.result as string }));
+                              };
+                              reader.readAsDataURL(file);
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                  {newQuiz.imageUrl && (
+                    <div className="relative group bg-slate-900 p-2 rounded-xl border border-slate-800 self-center">
+                      <img src={newQuiz.imageUrl} alt="Quiz cover" className="h-14 w-24 rounded object-cover" referrerPolicy="no-referrer" />
+                      {!isRestrictedEdit && (
+                        <button
+                          type="button"
+                          onClick={() => setNewQuiz(p => ({ ...p, imageUrl: "" }))}
+                          className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white p-1 rounded-full hover:bg-rose-500 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
               <div className="space-y-6">
                 {!isRestrictedEdit && (
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -1069,6 +1126,72 @@ export default function ProfessorDash({ user }: Props) {
                           </select>
                         </div>
                       )}
+
+                      {/* Optional Question Image Section */}
+                      <div className="mt-6 pt-6 border-t border-slate-800/20 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+                        <div className="flex-grow w-full">
+                          <label className="text-[9px] uppercase font-bold text-slate-500 mb-1.5 block tracking-widest flex items-center gap-1.5">
+                            <ImageIcon className="w-3.5 h-3.5 text-indigo-400" />
+                            Question Illustration / Reference Image (Optional)
+                          </label>
+                          <div className="flex w-full flex-col sm:flex-row gap-3">
+                            <input
+                              type="text"
+                              placeholder="Paste image URL (e.g. https://...)"
+                              value={q.imageUrl || ""}
+                              disabled={isRestrictedEdit}
+                              onChange={e => {
+                                const qs = [...(newQuiz.questions || [])];
+                                qs[qIndex].imageUrl = e.target.value;
+                                setNewQuiz(p => ({ ...p, questions: qs }));
+                              }}
+                              className={`flex-grow bg-slate-950 px-4 py-2.5 rounded-xl border border-slate-800/80 text-xs text-slate-200 outline-none transition-all placeholder:text-slate-800 ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed' : 'focus:border-indigo-505 focus:ring-1 focus:ring-indigo-500'}`}
+                            />
+                            
+                            {!isRestrictedEdit && (
+                              <label className="bg-slate-900 hover:bg-slate-800 hover:text-white border border-slate-800 text-slate-400 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap transition-colors flex items-center justify-center gap-2">
+                                <Upload className="w-3.5 h-3.5 text-indigo-400" />
+                                Attach Local File
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={e => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                      const reader = new FileReader();
+                                      reader.onloadend = () => {
+                                        const qs = [...(newQuiz.questions || [])];
+                                        qs[qIndex].imageUrl = reader.result as string;
+                                        setNewQuiz(p => ({ ...p, questions: qs }));
+                                      };
+                                      reader.readAsDataURL(file);
+                                    }
+                                  }}
+                                />
+                              </label>
+                            )}
+                          </div>
+                        </div>
+                        {q.imageUrl && (
+                          <div className="relative group bg-slate-900 p-2 rounded-xl border border-slate-800 self-center">
+                            <img src={q.imageUrl} alt="Question ref" className="max-h-16 max-w-[140px] rounded object-contain" referrerPolicy="no-referrer" />
+                            {!isRestrictedEdit && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const qs = [...(newQuiz.questions || [])];
+                                  delete qs[qIndex].imageUrl;
+                                  setNewQuiz(p => ({ ...p, questions: qs }));
+                                }}
+                                className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white p-1 rounded-full hover:bg-rose-500 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg flex items-center justify-center cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1082,7 +1205,7 @@ export default function ProfessorDash({ user }: Props) {
                   }}
                   className="flex-grow py-5 rounded-2xl font-bold uppercase tracking-widest text-xs bg-slate-800 border border-slate-700 text-slate-400 hover:bg-slate-700 transition-all"
                 >
-                  Abort
+                  Cancel
                 </button>
                 <button
                   onClick={handleSaveQuiz}
@@ -1091,7 +1214,7 @@ export default function ProfessorDash({ user }: Props) {
                 >
                   {isCommitting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : editingQuizId ? "Update Protocol" : "Commit Protocol"}
+                  ) : editingQuizId ? "Save Quiz" : "Create Quiz"}
                 </button>
               </div>
             </div>

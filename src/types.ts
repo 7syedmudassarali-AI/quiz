@@ -29,6 +29,7 @@ export interface Question {
   correctAnswer?: string;
   correctOption?: number; // Zero-based index of correct option for MCQs
   language?: string; // For code (e.g., 'javascript', 'python', 'cpp')
+  imageUrl?: string; // Optional illustration image
 }
 
 export interface Quiz {
@@ -36,6 +37,7 @@ export interface Quiz {
   title: string;
   description: string;
   professorId: string;
+  imageUrl?: string; // Optional cover or illustration image for the quiz
   questions: Question[];
   startTime: number; // Date.now()
   durationMinutes: number;

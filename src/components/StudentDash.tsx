@@ -284,7 +284,19 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
                       animate={{ opacity: 1, scale: 1 }}
                       className="group relative bg-slate-900 rounded-3xl p-8 border border-slate-800 hover:border-slate-700 transition-all shadow-xl hover:shadow-indigo-500/5 flex flex-col min-h-[340px] overflow-hidden"
                     >
-                      <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 blur-3xl -mr-16 -mt-16 rounded-full group-hover:bg-indigo-600/10 transition-colors"></div>
+                      <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 blur-3xl -mr-16 -mt-16 rounded-full group-hover:bg-indigo-600/10 transition-colors z-10"></div>
+
+                      {quiz.imageUrl && (
+                        <div className="h-36 -mx-8 -mt-8 mb-6 overflow-hidden relative z-0 border-b border-slate-800">
+                          <img 
+                            src={quiz.imageUrl} 
+                            alt={quiz.title} 
+                            className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"
+                            referrerPolicy="no-referrer"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-slate-900 to-transparent"></div>
+                        </div>
+                      )}
 
                       <div className="flex justify-between items-start mb-6 relative z-10">
                         <div className="flex flex-col gap-2">
