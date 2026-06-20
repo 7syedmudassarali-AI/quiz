@@ -85,7 +85,11 @@ export default function AdminDash({ user }: Props) {
         api.getSections()
       ]);
       setUsers(uList);
-      setSections(sList);
+      if (isOwner) {
+        setSections(sList);
+      } else {
+        setSections(sList.filter(s => s.adminUid === user.uid));
+      }
 
       // Verify connection to Google Firestore
       const firestoreStatus = {
@@ -181,6 +185,7 @@ export default function AdminDash({ user }: Props) {
     try {
       const secondaryAuth = getSecondaryAuth();
       let uid = "";
+      const existingProfile = users.find(u => u.email.trim().toLowerCase() === emailLower);
 
       try {
         const userCredential = await createUserWithEmailAndPassword(secondaryAuth, emailLower, newUserPass.trim());
@@ -189,19 +194,24 @@ export default function AdminDash({ user }: Props) {
         console.log("Account established in Firebase console:", uid);
       } catch (authErr: any) {
         if (authErr.code === "auth/email-already-in-use") {
-          uid = `id_${emailLower.replace(/[^a-zA-Z0-9]/g, '_')}`;
+          uid = existingProfile?.uid || `id_${emailLower.replace(/[^a-zA-Z0-9]/g, '_')}`;
         } else {
           throw authErr;
         }
       }
 
+      const currentAllowedAdmins = existingProfile?.allowedAdminUids || [];
+      const updatedAllowedAdmins = isOwner ? currentAllowedAdmins : Array.from(new Set([...currentAllowedAdmins, user.uid]));
+
       const profile: UserProfile = {
+        ...(existingProfile || {}),
         uid,
         email: emailLower,
-        displayName: newName.trim(),
-        photoURL: "",
-        role: isOwner ? "admin" : newUserRole,
-        createdAt: Date.now()
+        displayName: existingProfile?.displayName || newName.trim(),
+        photoURL: existingProfile?.photoURL || "",
+        role: existingProfile?.role || (isOwner ? "admin" : newUserRole),
+        allowedAdminUids: updatedAllowedAdmins,
+        createdAt: existingProfile?.createdAt || Date.now()
       };
       
       await api.saveUser(profile);
@@ -286,25 +296,32 @@ export default function AdminDash({ user }: Props) {
 
             try {
               let uid = "";
+              const existingProfile = users.find(u => u.email.trim().toLowerCase() === emailLower);
+
               try {
                 const userCredential = await createUserWithEmailAndPassword(secondaryAuth, emailLower, password);
                 uid = userCredential.user.uid;
                 await secondaryAuth.signOut();
               } catch (authErr: any) {
                 if (authErr.code === "auth/email-already-in-use") {
-                  uid = `id_${emailLower.replace(/[^a-zA-Z0-9]/g, '_')}`;
+                  uid = existingProfile?.uid || `id_${emailLower.replace(/[^a-zA-Z0-9]/g, '_')}`;
                 } else {
                   continue;
                 }
               }
 
+              const currentAllowedAdmins = existingProfile?.allowedAdminUids || [];
+              const updatedAllowedAdmins = Array.from(new Set([...currentAllowedAdmins, user.uid]));
+
               const profile: UserProfile = {
+                ...(existingProfile || {}),
                 uid,
                 email: emailLower,
-                displayName,
-                photoURL: "",
+                displayName: existingProfile?.displayName || displayName,
+                photoURL: existingProfile?.photoURL || "",
                 role: "student",
-                createdAt: Date.now()
+                allowedAdminUids: updatedAllowedAdmins,
+                createdAt: existingProfile?.createdAt || Date.now()
               };
               await api.saveUser(profile);
               successCount++;
@@ -384,6 +401,18 @@ export default function AdminDash({ user }: Props) {
 
             if (targetUser) {
               try {
+                if (!isOwner) {
+                  const remainingAdmins = (targetUser.allowedAdminUids || []).filter(aid => aid !== user.uid);
+                  if (remainingAdmins.length > 0) {
+                    await api.saveUser({
+                      ...targetUser,
+                      allowedAdminUids: remainingAdmins
+                    });
+                    successCount++;
+                    continue;
+                  }
+                }
+
                 await api.deleteUser(targetUser.uid);
                 successCount++;
               } catch (err) {
@@ -422,6 +451,20 @@ export default function AdminDash({ user }: Props) {
     }
 
     try {
+      const u = users.find(x => x.uid === uid);
+      if (u && !isOwner) {
+        const remainingAdmins = (u.allowedAdminUids || []).filter(aid => aid !== user.uid);
+        if (remainingAdmins.length > 0) {
+          await api.saveUser({
+            ...u,
+            allowedAdminUids: remainingAdmins
+          });
+          setUserDeleteConfirm(null);
+          loadData();
+          return;
+        }
+      }
+
       await api.deleteUser(uid);
       setUserDeleteConfirm(null);
       loadData();
@@ -483,8 +526,8 @@ export default function AdminDash({ user }: Props) {
       // Super admin can ONLY manage and delete other admin accounts
       return u.role === "admin";
     } else {
-      // Standard admin can manage students and professors, but NOT other admin accounts
-      return u.role === "student" || u.role === "professor";
+      // Standard admin can manage students and professors they are allowed to manage, but NOT other admin accounts
+      return (u.role === "student" || u.role === "professor") && (u.allowedAdminUids || []).includes(user.uid);
     }
   });
 
@@ -535,12 +578,27 @@ export default function AdminDash({ user }: Props) {
             failedCount++;
             continue;
           }
-        }
-        try {
-          await api.deleteUser(uid);
-          successCount++;
-        } catch (err) {
-          console.error(`Failed to delete user with UID ${uid}:`, err);
+
+          try {
+            if (!isOwner) {
+              const remainingAdmins = (targetUser.allowedAdminUids || []).filter(aid => aid !== user.uid);
+              if (remainingAdmins.length > 0) {
+                await api.saveUser({
+                  ...targetUser,
+                  allowedAdminUids: remainingAdmins
+                });
+                successCount++;
+                continue;
+              }
+            }
+            
+            await api.deleteUser(uid);
+            successCount++;
+          } catch (err) {
+            console.error(`Failed to delete user with UID ${uid}:`, err);
+            failedCount++;
+          }
+        } else {
           failedCount++;
         }
       }
