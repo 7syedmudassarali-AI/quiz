@@ -2,6 +2,11 @@
 # This file automatically configures your Cloudflare D1 database binding.
 # When you deploy your application to Cloudflare Pages via GitHub, Cloudflare will automatically
 # detect this file and establish the "DB" binding for your D1 Database.
+#:schema node_modules/wrangler/config-schema.json
+name = "quiz-portal"
+main = "src/lib/api.ts" # or index.ts
+compatibility_date = "2024-04-03"
+
 
 [[d1_databases]]
 binding = "DB"
