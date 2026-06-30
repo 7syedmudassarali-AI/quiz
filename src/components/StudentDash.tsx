@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { api } from "../lib/api";
+import { offlineStorage } from "../lib/offlineStorage";
 import { UserProfile, Quiz, Section, Submission } from "../types";
 import { 
   Clock, 
@@ -11,7 +12,10 @@ import {
   Loader2,
   Award,
   User,
-  Users
+  Users,
+  Wifi,
+  WifiOff,
+  RefreshCw
 } from "lucide-react";
 import { motion } from "motion/react";
 
@@ -38,6 +42,80 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
   const [accessErrorMessage, setAccessErrorMessage] = useState("");
   const [timeLeft, setTimeLeft] = useState<number>(60);
   const [verifyingQuizLoading, setVerifyingQuizLoading] = useState(false);
+  const [onlineError, setOnlineError] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<{
+    syncing: boolean;
+    message: string | null;
+    type: "success" | "error" | "info" | null;
+  }>({ syncing: false, message: null, type: null });
+
+  useEffect(() => {
+    const triggerSync = async () => {
+      if (!navigator.onLine) return;
+      
+      if (offlineStorage.hasOfflineSubmissions()) {
+        setSyncStatus({
+          syncing: true,
+          message: "Active network detected! Syncing cached offline assessment submissions...",
+          type: "info"
+        });
+        
+        try {
+          const result = await offlineStorage.syncOfflineSubmissions(async (sub) => {
+            await api.saveSubmission(sub);
+          });
+          
+          if (result.successCount > 0) {
+            setSyncStatus({
+              syncing: false,
+              message: `Sync complete! Successfully synchronized ${result.successCount} assessment response(s) with the secure cloud network.`,
+              type: "success"
+            });
+            // Refresh submissions
+            const subData = await api.getSubmissions({ studentId: user.uid });
+            const subMap: Record<string, {
+              submitted: boolean;
+              score?: number;
+              total?: number;
+              gradedScore?: number;
+              gradedFeedback?: string;
+            }> = {};
+            subData.forEach(s => {
+              subMap[s.quizId] = {
+                submitted: true,
+                score: s.score,
+                total: s.totalMCQs,
+                gradedScore: s.gradedScore,
+                gradedFeedback: s.gradedFeedback
+              };
+            });
+            setSubmissions(subMap);
+          } else {
+            setSyncStatus({ syncing: false, message: null, type: null });
+          }
+        } catch (err) {
+          console.error("Auto sync failed:", err);
+          setSyncStatus({
+            syncing: false,
+            message: "Synchronization postponed. Failed to reach secure network. Will retry later.",
+            type: "error"
+          });
+        }
+      }
+    };
+
+    triggerSync();
+
+    const handleOnline = () => {
+      setOnlineError(null);
+      triggerSync();
+    };
+
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [user.uid]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -112,6 +190,11 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
   }, [verifyingQuiz]);
 
   const handleStart = (quiz: Quiz) => {
+    if (!navigator.onLine) {
+      setOnlineError("An active internet connection is mandatory to retrieve and initialize assessment credentials.");
+      return;
+    }
+
     if (quiz.accessCode && quiz.accessCode.trim() !== "") {
       setVerifyingQuiz(quiz);
       setAccessCodeInput("");
@@ -124,6 +207,12 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
 
   const confirmAccessCode = async () => {
     if (!verifyingQuiz) return;
+
+    if (!navigator.onLine) {
+      setAccessError(true);
+      setAccessErrorMessage("Connection severed. An active online connection is required to verify the security key.");
+      return;
+    }
 
     setVerifyingQuizLoading(true);
     try {
@@ -243,6 +332,66 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
 
   return (
     <div className="max-w-7xl mx-auto space-y-12 px-2 sm:px-4">
+      {onlineError && (
+        <motion.div 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-red-500/10 border border-red-500/20 p-5 rounded-2xl flex items-start gap-4 text-red-400"
+        >
+          <WifiOff className="w-6 h-6 shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <h4 className="font-bold text-sm tracking-tight">Offline Access Restricted</h4>
+            <p className="text-xs text-red-300/80 mt-1 leading-relaxed">{onlineError}</p>
+          </div>
+          <button 
+            onClick={() => setOnlineError(null)}
+            className="text-[10px] uppercase font-bold tracking-widest text-red-500 hover:text-red-400 px-3 py-1 rounded-lg border border-red-500/10 hover:border-red-500/30 font-mono"
+          >
+            Dismiss
+          </button>
+        </motion.div>
+      )}
+
+      {syncStatus.message && (
+        <motion.div 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className={`p-5 rounded-2xl flex items-start gap-4 border ${
+            syncStatus.type === "success" 
+              ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
+              : syncStatus.type === "error"
+                ? "bg-amber-500/10 border-amber-500/20 text-amber-400"
+                : "bg-indigo-500/10 border-indigo-500/20 text-indigo-400"
+          }`}
+        >
+          {syncStatus.syncing ? (
+            <RefreshCw className="w-6 h-6 shrink-0 mt-0.5 animate-spin" />
+          ) : (
+            <CheckCircle2 className="w-6 h-6 shrink-0 mt-0.5" />
+          )}
+          <div className="flex-1">
+            <h4 className="font-bold text-sm tracking-tight">
+              {syncStatus.syncing ? "Synchronizing Data..." : "Network Sync Status"}
+            </h4>
+            <p className={`text-xs mt-1 leading-relaxed ${
+              syncStatus.type === "success" 
+                ? "text-emerald-300/80"
+                : syncStatus.type === "error"
+                  ? "text-amber-300/80"
+                  : "text-indigo-300/80"
+            }`}>{syncStatus.message}</p>
+          </div>
+          {!syncStatus.syncing && (
+            <button 
+              onClick={() => setSyncStatus(p => ({ ...p, message: null }))}
+              className="text-[10px] uppercase font-bold tracking-widest px-3 py-1 rounded-lg border border-current opacity-60 hover:opacity-100 font-mono"
+            >
+              Dismiss
+            </button>
+          )}
+        </motion.div>
+      )}
+
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-slate-800">
         <div>
           <h2 className="text-4xl font-bold text-slate-100 tracking-tight mb-2">Available Sessions</h2>

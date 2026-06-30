@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { api } from "../lib/api";
+import { offlineStorage } from "../lib/offlineStorage";
 import { UserProfile, Quiz, Submission } from "../types";
 import { 
   Loader2, 
@@ -306,7 +307,23 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         totalMCQs
       };
 
-      await api.saveSubmission(submission);
+      let savedOffline = false;
+      if (!navigator.onLine) {
+        console.warn("Offline detected. Saving submission in encrypted offline storage...");
+        offlineStorage.saveOfflineSubmission(submission);
+        savedOffline = true;
+      } else {
+        try {
+          await api.saveSubmission(submission);
+          console.log("Online submission successful.");
+        } catch (apiErr) {
+          console.warn("Failed to write to cloud API. Falling back to encrypted offline storage...", apiErr);
+          offlineStorage.saveOfflineSubmission(submission);
+          savedOffline = true;
+        }
+      }
+
+      setIsOffline(savedOffline);
       setHasSubmitted(true);
     } catch (err) {
       console.error("Submission logic error:", err);
