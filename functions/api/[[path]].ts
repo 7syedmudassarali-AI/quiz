@@ -23,6 +23,8 @@ const INITIAL_SCHEMA = [
     durationMinutes INTEGER,
     isActive BOOLEAN DEFAULT 1,
     targetSection TEXT,
+    targetSections TEXT,
+    imageUrl TEXT,
     accessCode TEXT,
     createdAt TEXT DEFAULT CURRENT_TIMESTAMP
   )`,
@@ -56,6 +58,8 @@ const ALTER_MIGRATIONS = [
   "ALTER TABLE submissions ADD COLUMN gradedScore INTEGER",
   "ALTER TABLE submissions ADD COLUMN gradedFeedback TEXT",
   "ALTER TABLE quizzes ADD COLUMN targetSection TEXT",
+  "ALTER TABLE quizzes ADD COLUMN targetSections TEXT",
+  "ALTER TABLE quizzes ADD COLUMN imageUrl TEXT",
   "ALTER TABLE quizzes ADD COLUMN accessCode TEXT"
 ];
 
@@ -108,6 +112,11 @@ export const onRequest = async (context: { request: Request; env: Env }) => {
         JSON.stringify({
           status: "online",
           database: "cloudflare_d1_native",
+          d1: {
+            configured: true,
+            status: "connected",
+            error: null
+          },
           timestamp: new Date().toISOString()
         }),
         { headers: corsHeaders }
@@ -188,6 +197,8 @@ export const onRequest = async (context: { request: Request; env: Env }) => {
         questions: JSON.parse(q.questions || "[]"),
         isActive: Boolean(q.isActive),
         targetSection: q.targetSection || "All",
+        targetSections: JSON.parse(q.targetSections || "[]"),
+        imageUrl: q.imageUrl || "",
         accessCode: q.accessCode || ""
       }));
       return new Response(JSON.stringify(mapped), { headers: corsHeaders });
@@ -203,6 +214,8 @@ export const onRequest = async (context: { request: Request; env: Env }) => {
             questions: JSON.parse(quiz.questions || "[]"),
             isActive: Boolean(quiz.isActive),
             targetSection: quiz.targetSection || "All",
+            targetSections: JSON.parse(quiz.targetSections || "[]"),
+            imageUrl: quiz.imageUrl || "",
             accessCode: quiz.accessCode || ""
           }),
           { headers: corsHeaders }
@@ -213,10 +226,10 @@ export const onRequest = async (context: { request: Request; env: Env }) => {
 
     if (path === "/api/quizzes" && method === "POST") {
       const body: any = await request.json();
-      const { id, title, description, professorId, type, questions, startTime, durationMinutes, isActive, targetSection, accessCode } = body;
+      const { id, title, description, professorId, type, questions, startTime, durationMinutes, isActive, targetSection, targetSections, imageUrl, accessCode } = body;
       await env.DB.prepare(`
-        INSERT INTO quizzes (id, title, description, professorId, type, questions, startTime, durationMinutes, isActive, targetSection, accessCode)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO quizzes (id, title, description, professorId, type, questions, startTime, durationMinutes, isActive, targetSection, targetSections, imageUrl, accessCode)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           title=excluded.title,
           description=excluded.description,
@@ -227,6 +240,8 @@ export const onRequest = async (context: { request: Request; env: Env }) => {
           durationMinutes=excluded.durationMinutes,
           isActive=excluded.isActive,
           targetSection=excluded.targetSection,
+          targetSections=excluded.targetSections,
+          imageUrl=excluded.imageUrl,
           accessCode=excluded.accessCode
       `).bind(
         id,
@@ -239,6 +254,8 @@ export const onRequest = async (context: { request: Request; env: Env }) => {
         durationMinutes || null,
         isActive ? 1 : 0,
         targetSection || "All",
+        JSON.stringify(targetSections || []),
+        imageUrl || "",
         accessCode || ""
       ).run();
       return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
