@@ -89,6 +89,8 @@ const INITIAL_SCHEMA = [
     durationMinutes INTEGER,
     isActive BOOLEAN DEFAULT 1,
     targetSection TEXT,
+    targetSections TEXT,
+    imageUrl TEXT,
     accessCode TEXT,
     createdAt TEXT DEFAULT CURRENT_TIMESTAMP
   )`,
@@ -140,6 +142,12 @@ try {
   db.exec("ALTER TABLE quizzes ADD COLUMN targetSection TEXT");
 } catch (e) {}
 try {
+  db.exec("ALTER TABLE quizzes ADD COLUMN targetSections TEXT");
+} catch (e) {}
+try {
+  db.exec("ALTER TABLE quizzes ADD COLUMN imageUrl TEXT");
+} catch (e) {}
+try {
   db.exec("ALTER TABLE quizzes ADD COLUMN accessCode TEXT");
 } catch (e) {}
 
@@ -164,6 +172,8 @@ async function initRemoteDatabase() {
       "ALTER TABLE submissions ADD COLUMN gradedScore INTEGER",
       "ALTER TABLE submissions ADD COLUMN gradedFeedback TEXT",
       "ALTER TABLE quizzes ADD COLUMN targetSection TEXT",
+      "ALTER TABLE quizzes ADD COLUMN targetSections TEXT",
+      "ALTER TABLE quizzes ADD COLUMN imageUrl TEXT",
       "ALTER TABLE quizzes ADD COLUMN accessCode TEXT"
     ];
 
@@ -357,6 +367,8 @@ async function startServer() {
         questions: JSON.parse(q.questions || "[]"),
         isActive: Boolean(q.isActive),
         targetSection: q.targetSection || "All",
+        targetSections: JSON.parse(q.targetSections || "[]"),
+        imageUrl: q.imageUrl || "",
         accessCode: q.accessCode || ""
       }));
       res.json(result);
@@ -375,6 +387,8 @@ async function startServer() {
           questions: JSON.parse(quiz.questions || "[]"),
           isActive: Boolean(quiz.isActive),
           targetSection: quiz.targetSection || "All",
+          targetSections: JSON.parse(quiz.targetSections || "[]"),
+          imageUrl: quiz.imageUrl || "",
           accessCode: quiz.accessCode || ""
         });
       } else {
@@ -387,10 +401,10 @@ async function startServer() {
 
   app.post("/api/quizzes", async (req, res) => {
     try {
-      const { id, title, description, professorId, type, questions, startTime, durationMinutes, isActive, targetSection, accessCode } = req.body;
+      const { id, title, description, professorId, type, questions, startTime, durationMinutes, isActive, targetSection, targetSections, imageUrl, accessCode } = req.body;
       await executeQuery(`
-        INSERT INTO quizzes (id, title, description, professorId, type, questions, startTime, durationMinutes, isActive, targetSection, accessCode)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO quizzes (id, title, description, professorId, type, questions, startTime, durationMinutes, isActive, targetSection, targetSections, imageUrl, accessCode)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           title=excluded.title,
           description=excluded.description,
@@ -401,8 +415,24 @@ async function startServer() {
           durationMinutes=excluded.durationMinutes,
           isActive=excluded.isActive,
           targetSection=excluded.targetSection,
+          targetSections=excluded.targetSections,
+          imageUrl=excluded.imageUrl,
           accessCode=excluded.accessCode
-      `, [id, title, description, professorId, type, JSON.stringify(questions), startTime, durationMinutes, isActive ? 1 : 0, targetSection || "All", accessCode || ""]);
+      `, [
+        id, 
+        title, 
+        description, 
+        professorId, 
+        type, 
+        JSON.stringify(questions), 
+        startTime, 
+        durationMinutes, 
+        isActive ? 1 : 0, 
+        targetSection || "All", 
+        JSON.stringify(targetSections || []),
+        imageUrl || "",
+        accessCode || ""
+      ]);
       res.json({ success: true });
     } catch (e: any) {
       res.status(500).json({ error: e.message });

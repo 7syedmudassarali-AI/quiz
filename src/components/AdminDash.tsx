@@ -67,15 +67,22 @@ export default function AdminDash({ user }: Props) {
   const [bulkDeleteProgress, setBulkDeleteProgress] = useState({ current: 0, total: 0 });
   const bulkDeleteFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Google Firestore Database Connection Diagnostic State
-  const [d1Status, setD1Status] = useState<{
-    database: string;
+  // Database Connection Diagnostic State (Both Firestore and Cloudflare D1)
+  const [dbStatus, setDbStatus] = useState<{
+    firestore: {
+      status: "connected" | "error" | "checking";
+      error: string | null;
+    };
     d1: {
       configured: boolean;
       status: string;
       error: string | null;
-    }
-  } | null>(null);
+      activeDatabase: string;
+    };
+  }>({
+    firestore: { status: "checking", error: null },
+    d1: { configured: false, status: "none", error: null, activeDatabase: "sqlite" }
+  });
 
   const loadData = async () => {
     try {
@@ -92,29 +99,45 @@ export default function AdminDash({ user }: Props) {
       }
 
       // Verify connection to Google Firestore
-      const firestoreStatus = {
-        database: "Google Firestore",
-        d1: {
-          configured: true,
-          status: "connected",
-          error: null as string | null
-        }
-      };
-
+      let fsStatus: "connected" | "error" = "connected";
+      let fsError: string | null = null;
       try {
         await getDocFromServer(doc(db, "test", "connection"));
       } catch (error: any) {
         const errMsg = error?.message || String(error);
         if (errMsg.includes("client is offline") || errMsg.includes("failed-precondition")) {
-          firestoreStatus.d1.status = "error";
-          firestoreStatus.d1.error = errMsg;
+          fsStatus = "error";
+          fsError = errMsg;
         } else {
           // If Firestore responds (even with permission-denied), we are connected!
-          firestoreStatus.d1.status = "connected";
+          fsStatus = "connected";
         }
       }
 
-      setD1Status(firestoreStatus);
+      // Verify connection to Cloudflare D1
+      let d1Configured = false;
+      let d1StatusVal = "none";
+      let d1ErrorMsg: string | null = null;
+      let activeDatabase = "sqlite";
+      
+      try {
+        const response = await fetch("/api/health");
+        if (response.ok) {
+          const health = await response.json();
+          d1Configured = health.d1?.configured || false;
+          d1StatusVal = health.d1?.status || "none";
+          d1ErrorMsg = health.d1?.error || null;
+          activeDatabase = health.database || "sqlite";
+        }
+      } catch (err: any) {
+        d1ErrorMsg = err.message || String(err);
+        d1StatusVal = "network_error";
+      }
+
+      setDbStatus({
+        firestore: { status: fsStatus, error: fsError },
+        d1: { configured: d1Configured, status: d1StatusVal, error: d1ErrorMsg, activeDatabase }
+      });
     } catch (err) {
       console.error("Failed to load admin data:", err);
     } finally {
@@ -678,57 +701,126 @@ export default function AdminDash({ user }: Props) {
         </div>
       </div>
 
-      {/* Google Firestore Connection Diagnostic Banner */}
-      {d1Status && (
+      {/* Database Connection Diagnostics Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Google Firestore Diagnostic Banner */}
         <div className={`p-6 rounded-[2rem] border relative overflow-hidden shadow-xl ${
-          d1Status.d1.status === "connected" 
+          dbStatus.firestore.status === "connected" 
             ? "bg-emerald-950/10 border-emerald-500/20" 
             : "bg-amber-950/10 border-amber-500/20"
         }`}>
-          <div className="flex flex-col lg:flex-row gap-6 items-start justify-between relative z-10 w-full">
-            <div className="space-y-3 flex-1">
+          <div className="flex flex-col gap-4 h-full justify-between relative z-10 w-full">
+            <div className="space-y-3">
               <div className="flex items-center gap-3">
                 <span className={`w-2.5 h-2.5 rounded-full ${
-                  d1Status.d1.status === "connected" 
+                  dbStatus.firestore.status === "connected" 
                     ? "bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" 
                     : "bg-amber-500 animate-pulse shadow-[0_0_8px_rgba(245,158,11,0.5)]"
                 }`} />
                 <h3 className="text-xs font-bold tracking-wider uppercase text-slate-200">
-                  Google Firestore Connection Diagnostic: <span className={d1Status.d1.status === "connected" ? "text-emerald-400" : "text-amber-400"}>
-                    {d1Status.d1.status === "connected" ? "CONNECTED & SYNCED" : "OFFLINE / DISCONNECTED"}
+                  Firestore Status: <span className={dbStatus.firestore.status === "connected" ? "text-emerald-400" : "text-amber-400"}>
+                    {dbStatus.firestore.status === "connected" ? "CONNECTED & SYNCED" : "OFFLINE / ERROR"}
                   </span>
                 </h3>
               </div>
 
-              {d1Status.d1.status === "connected" ? (
-                <p className="text-slate-300 text-sm max-w-3xl leading-relaxed">
+              {dbStatus.firestore.status === "connected" ? (
+                <p className="text-slate-300 text-sm leading-relaxed">
                   Excellent! The portal is fully connected to your remote Google Firestore database. All sections, quiz metadata, user profiles, and active student submissions are synchronizing securely in the cloud.
                 </p>
               ) : (
                 <div className="space-y-4">
-                  <p className="text-slate-300 text-sm max-w-3xl leading-relaxed">
+                  <p className="text-slate-300 text-sm leading-relaxed">
                     Firestore failed to fetch the required test connection endpoint. Kindly check your network connectivity, and confirm that your rules config matches your security targets.
                   </p>
                   
-                  {d1Status.d1.error && (
-                    <div className="p-4 bg-slate-950/80 rounded-2xl border border-slate-800 font-mono text-xs text-rose-400">
-                      <p className="font-bold text-rose-300 mb-1">Live Error Output from Firestore:</p>
-                      {d1Status.d1.error}
+                  {dbStatus.firestore.error && (
+                    <div className="p-4 bg-slate-950/80 rounded-2xl border border-slate-800 font-mono text-xs text-rose-400 max-h-32 overflow-y-auto">
+                      <p className="font-bold text-rose-300 mb-1">Live Error Output:</p>
+                      {dbStatus.firestore.error}
                     </div>
                   )}
                 </div>
               )}
             </div>
             
-            <div className="px-5 py-3 bg-slate-950/50 rounded-2xl border border-slate-800 text-center uppercase tracking-widest font-mono text-[10px] text-slate-400 min-w-[210px] self-center">
+            <div className="px-5 py-3 bg-slate-950/50 rounded-2xl border border-slate-800 text-center uppercase tracking-widest font-mono text-[10px] text-slate-400 w-full mt-2">
               <div className="text-slate-500 text-[8px] font-bold mb-1">ACTIVE REGISTRY STORAGE</div>
-              <div className={`font-bold mt-1 text-xs text-emerald-400`}>
+              <div className="font-bold text-xs text-emerald-400">
                 Google Firestore
               </div>
             </div>
           </div>
         </div>
-      )}
+
+        {/* Cloudflare D1 SQL Database Diagnostic Banner */}
+        <div className={`p-6 rounded-[2rem] border relative overflow-hidden shadow-xl ${
+          dbStatus.d1.status === "connected" 
+            ? "bg-indigo-950/10 border-indigo-500/20" 
+            : dbStatus.d1.status === "none" || dbStatus.d1.activeDatabase === "sqlite"
+              ? "bg-slate-900 border-slate-800"
+              : "bg-amber-950/10 border-amber-500/20"
+        }`}>
+          <div className="flex flex-col gap-4 h-full justify-between relative z-10 w-full">
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <span className={`w-2.5 h-2.5 rounded-full ${
+                  dbStatus.d1.status === "connected" 
+                    ? "bg-indigo-400 animate-pulse shadow-[0_0_8px_rgba(129,140,248,0.5)]" 
+                    : dbStatus.d1.status === "none" || dbStatus.d1.activeDatabase === "sqlite"
+                      ? "bg-sky-500 animate-pulse shadow-[0_0_8px_rgba(14,165,233,0.5)]"
+                      : "bg-amber-500 animate-pulse shadow-[0_0_8px_rgba(245,158,11,0.5)]"
+                }`} />
+                <h3 className="text-xs font-bold tracking-wider uppercase text-slate-200">
+                  Cloudflare D1 Status: <span className={
+                    dbStatus.d1.status === "connected" 
+                      ? "text-indigo-400" 
+                      : dbStatus.d1.status === "none" || dbStatus.d1.activeDatabase === "sqlite"
+                        ? "text-sky-400" 
+                        : "text-amber-400"
+                  }>
+                    {dbStatus.d1.status === "connected" 
+                      ? "CONNECTED (D1 ENGINE)" 
+                      : dbStatus.d1.status === "none" || dbStatus.d1.activeDatabase === "sqlite"
+                        ? "SQLITE LOCAL FALLBACK" 
+                        : "D1 ERROR / NETWORK ISSUE"}
+                  </span>
+                </h3>
+              </div>
+
+              {dbStatus.d1.status === "connected" ? (
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  Perfect! The portal is successfully connected to your Cloudflare D1 SQL database instance. All transactions, audits, and grades are being dual-written to both Firestore and D1 in real-time.
+                </p>
+              ) : dbStatus.d1.status === "none" || dbStatus.d1.activeDatabase === "sqlite" ? (
+                <p className="text-slate-300 text-sm leading-relaxed">
+                  No Cloudflare D1 credentials detected. The server is operating on local SQLite. Fill in your <code className="text-sky-300 bg-sky-950/40 px-1 py-0.5 rounded font-mono text-xs">CLOUDFLARE_API_TOKEN</code> and account info in <code className="text-sky-300 bg-sky-950/40 px-1 py-0.5 rounded font-mono text-xs">.env</code> to activate Cloudflare D1.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-slate-300 text-sm leading-relaxed">
+                    Cloudflare D1 HTTP connection failed. Verify that your API Token has D1 read/write permissions, and verify your Cloudflare Database ID is correct.
+                  </p>
+                  
+                  {dbStatus.d1.error && (
+                    <div className="p-4 bg-slate-950/80 rounded-2xl border border-slate-800 font-mono text-xs text-amber-400 max-h-32 overflow-y-auto">
+                      <p className="font-bold text-amber-300 mb-1">D1 Integration Status:</p>
+                      {dbStatus.d1.error}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            
+            <div className="px-5 py-3 bg-slate-950/50 rounded-2xl border border-slate-800 text-center uppercase tracking-widest font-mono text-[10px] text-slate-400 w-full mt-2">
+              <div className="text-slate-500 text-[8px] font-bold mb-1">ACTIVE SQL TRANSACTION ENGINE</div>
+              <div className={`font-bold text-xs ${dbStatus.d1.status === "connected" ? "text-indigo-400" : "text-sky-400"}`}>
+                {dbStatus.d1.status === "connected" ? "Cloudflare D1" : "SQLite Local"}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       {/* Section Management */}
       {!isOwner && (

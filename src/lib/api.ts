@@ -58,6 +58,26 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
   throw new Error(JSON.stringify(errInfo));
 }
 
+async function syncToCloudflare(url: string, method: "POST" | "DELETE", body?: any) {
+  try {
+    const options: RequestInit = {
+      method,
+    };
+    if (body !== undefined) {
+      options.headers = {
+        "Content-Type": "application/json"
+      };
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(url, options);
+    if (!response.ok) {
+      console.warn(`Dual sync to ${url} returned HTTP ${response.status}`);
+    }
+  } catch (error) {
+    console.error(`Dual sync to ${url} failed with exception:`, error);
+  }
+}
+
 export const api = {
   // Users
   async getUser(uid: string): Promise<UserProfile | null> {
@@ -91,6 +111,9 @@ export const api = {
     try {
       await setDoc(doc(db, "users", profile.uid), profile, { merge: true });
       
+      // Dual-write to Cloudflare D1
+      await syncToCloudflare("/api/users", "POST", profile);
+
       // Auto-sync whitelist documents to facilitate role validation in security rules
       if (profile.email) {
         const emailLower = profile.email.trim().toLowerCase();
@@ -151,6 +174,9 @@ export const api = {
     const path = `quizzes/${quiz.id}`;
     try {
       await setDoc(doc(db, "quizzes", quiz.id), quiz, { merge: true });
+
+      // Dual-write to Cloudflare D1
+      await syncToCloudflare("/api/quizzes", "POST", quiz);
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, path);
     }
@@ -186,6 +212,9 @@ export const api = {
 
       // Finally delete the quiz document
       await deleteDoc(doc(db, "quizzes", id));
+
+      // Dual-delete from Cloudflare D1
+      await syncToCloudflare("/api/quizzes/" + id, "DELETE");
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, path);
     }
@@ -230,6 +259,9 @@ export const api = {
     const path = `submissions/${submission.id}`;
     try {
       await setDoc(doc(db, "submissions", submission.id), submission, { merge: true });
+
+      // Dual-write to Cloudflare D1
+      await syncToCloudflare("/api/submissions", "POST", submission);
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, path);
     }
@@ -239,6 +271,9 @@ export const api = {
     const path = `submissions/${id}`;
     try {
       await deleteDoc(doc(db, "submissions", id));
+
+      // Dual-delete from Cloudflare D1
+      await syncToCloudflare("/api/submissions/" + id, "DELETE");
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, path);
     }
@@ -297,6 +332,9 @@ export const api = {
       }
       
       await deleteDoc(doc(db, "users", uid));
+
+      // Dual-delete from Cloudflare D1
+      await syncToCloudflare("/api/users/" + uid, "DELETE");
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, path);
     }
@@ -320,6 +358,9 @@ export const api = {
     const path = `academic_sections/${section.id}`;
     try {
       await setDoc(doc(db, "academic_sections", section.id), section, { merge: true });
+
+      // Dual-write to Cloudflare D1
+      await syncToCloudflare("/api/sections", "POST", section);
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, path);
     }
@@ -329,6 +370,9 @@ export const api = {
     const path = `academic_sections/${id}`;
     try {
       await deleteDoc(doc(db, "academic_sections", id));
+
+      // Dual-delete from Cloudflare D1
+      await syncToCloudflare("/api/sections/" + id, "DELETE");
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, path);
     }
