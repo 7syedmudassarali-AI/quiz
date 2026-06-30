@@ -1,0 +1,10 @@
+# wrangler.toml
+# This file automatically configures your Cloudflare D1 database binding.
+# When you deploy your application to Cloudflare Pages via GitHub, Cloudflare will automatically
+# detect this file and establish the "DB" binding for your D1 Database.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "quiz-portal"
+# Optional: To bind to a specific database ID, uncomment the line below and replace with your Database ID
+# database_id = "your-d1-database-id-here"
