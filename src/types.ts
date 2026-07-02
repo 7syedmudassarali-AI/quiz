@@ -46,6 +46,7 @@ export interface Quiz {
   targetSections?: string[]; // Multiple sections assigned to this quiz
   accessCode?: string; // Access key to start the quiz
   createdAt: number;
+  deployedAt?: number; // Timestamp of when the quiz was deployed (active)
   sectionAverages?: Record<string, number>; // Section-wise average points
 }
 

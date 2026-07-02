@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { api } from "../lib/api";
+import { api, getDynamicAccessCode } from "../lib/api";
 import { UserProfile, Quiz, Question, QuestionType, Submission, Section } from "../types";
 import { 
   Plus, 
@@ -70,6 +70,7 @@ export default function ProfessorDash({ user }: Props) {
   const [editGradedFeedback, setEditGradedFeedback] = useState<string>("");
   const [isSavingGrade, setIsSavingGrade] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [currentTime, setCurrentTime] = useState(Date.now());
 
   // Form State
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
@@ -355,6 +356,30 @@ export default function ProfessorDash({ user }: Props) {
     // In a real app we might poll or use websockets
   }, [loadData]);
 
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      const now = Date.now();
+      setCurrentTime(now);
+
+      for (const quiz of quizzes) {
+        if (quiz.isActive && quiz.deployedAt) {
+          const elapsed = now - quiz.deployedAt;
+          if (elapsed >= 5 * 60 * 1000) {
+            try {
+              const updatedQuiz = { ...quiz, isActive: false };
+              await api.saveQuiz(updatedQuiz);
+              await loadData();
+            } catch (err) {
+              console.error("Auto stand-down failed:", err);
+            }
+          }
+        }
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [quizzes, loadData]);
+
   const handleSaveQuiz = async () => {
     if (!newQuiz.title || newQuiz.questions?.length === 0) {
       alert("Please provide a title and at least one question.");
@@ -470,7 +495,12 @@ export default function ProfessorDash({ user }: Props) {
 
   const toggleQuizStatus = async (quiz: Quiz) => {
     try {
-      const updatedQuiz = { ...quiz, isActive: !quiz.isActive };
+      const isNowActive = !quiz.isActive;
+      const updatedQuiz = { 
+        ...quiz, 
+        isActive: isNowActive, 
+        deployedAt: isNowActive ? Date.now() : undefined 
+      };
       await api.saveQuiz(updatedQuiz);
       await loadData();
     } catch (err) {
@@ -667,12 +697,35 @@ export default function ProfessorDash({ user }: Props) {
             <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 blur-3xl -mr-16 -mt-16 rounded-full group-hover:bg-indigo-600/10 transition-colors"></div>
             
             <div className="flex justify-between items-start mb-6 relative z-10">
-              <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest border transition-colors ${
-                quiz.isActive 
-                  ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' 
-                  : 'bg-slate-800 text-slate-500 border-slate-700'
-              }`}>
-                {quiz.isActive ? 'LIVE DEPLOYMENT' : 'DRAFT PROTOCOL'}
+              <div className="flex flex-col items-start gap-1">
+                <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest border transition-colors ${
+                  quiz.isActive 
+                    ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' 
+                    : 'bg-slate-800 text-slate-500 border-slate-700'
+                }`}>
+                  {quiz.isActive ? 'LIVE DEPLOYMENT' : 'DRAFT PROTOCOL'}
+                </div>
+                {quiz.isActive && quiz.deployedAt && (
+                  <span className="text-[10px] font-mono text-emerald-400 font-bold flex items-center gap-1 mt-1">
+                    <Clock className="w-3 h-3 text-emerald-500 animate-pulse" />
+                    Auto-off: {(() => {
+                      const remaining = Math.max(0, 5 * 60 * 1000 - (currentTime - quiz.deployedAt));
+                      const mins = Math.floor(remaining / 60000);
+                      const secs = Math.floor((remaining % 60000) / 1000);
+                      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+                    })()}
+                  </span>
+                )}
+                {quiz.isActive && quiz.deployedAt && (
+                  <span className="text-[10px] font-mono text-indigo-400 font-bold flex items-center gap-1 mt-1 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 w-fit">
+                    <Lock className="w-3 h-3 text-indigo-400 animate-pulse" />
+                    Key: {getDynamicAccessCode(quiz.id, quiz.deployedAt, currentTime)} ({(() => {
+                      const elapsed = currentTime - (quiz.deployedAt || 0);
+                      const secondsRemaining = 60 - Math.floor((elapsed % 60000) / 1000);
+                      return `${secondsRemaining}s`;
+                    })()})
+                  </span>
+                )}
               </div>
               
               <div className="flex items-center gap-2">
@@ -855,7 +908,7 @@ export default function ProfessorDash({ user }: Props) {
                     className={`w-full px-5 py-4 rounded-xl border text-slate-200 outline-none transition-all font-mono ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed bg-slate-900 border-dashed border-slate-800' : 'bg-slate-950 border-slate-800 focus:border-indigo-500'}`}
                   />
                 </div>
-                <div id="quiz-target-sections-allocator">
+                <div id="quiz-target-sections-allocator" className="md:col-span-2">
                   <label className="text-[10px] uppercase font-bold text-slate-500 mb-2 block tracking-widest">Alot to Sections</label>
                   <p className="text-[11px] text-slate-500 mb-2 leading-relaxed">Select multiple sections for this assessment. Default is Global.</p>
                   <div className="flex flex-wrap gap-2 p-3 bg-slate-950 border border-slate-800 rounded-xl min-h-[58px]">
@@ -908,19 +961,6 @@ export default function ProfessorDash({ user }: Props) {
                         </button>
                       );
                     })}
-                  </div>
-                </div>
-                <div>
-                  <label className="text-[10px] uppercase font-bold text-slate-500 mb-2 block tracking-widest">Access Key (Assign Key)</label>
-                  <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
-                    <input
-                      type="text"
-                      value={newQuiz.accessCode}
-                      onChange={e => setNewQuiz(p => ({ ...p, accessCode: e.target.value }))}
-                      className="w-full bg-slate-950 pl-12 pr-5 py-4 rounded-xl border border-slate-800 text-slate-200 focus:border-indigo-500 outline-none transition-all font-mono placeholder:text-slate-800"
-                      placeholder="e.g. ALPHA-9-SECURE"
-                    />
                   </div>
                 </div>
               </div>

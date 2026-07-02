@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { api } from "../lib/api";
+import { api, getDynamicAccessCode } from "../lib/api";
 import { offlineStorage } from "../lib/offlineStorage";
 import { UserProfile, Quiz, Section, Submission } from "../types";
 import { 
@@ -48,6 +48,31 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
     message: string | null;
     type: "success" | "error" | "info" | null;
   }>({ syncing: false, message: null, type: null });
+  const [currentTime, setCurrentTime] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      const now = Date.now();
+      setCurrentTime(now);
+
+      for (const quiz of quizzes) {
+        if (quiz.isActive && quiz.deployedAt) {
+          const elapsed = now - quiz.deployedAt;
+          if (elapsed >= 5 * 60 * 1000) {
+            try {
+              const updatedQuiz = { ...quiz, isActive: false };
+              await api.saveQuiz(updatedQuiz);
+              setQuizzes(prev => prev.map(q => q.id === quiz.id ? updatedQuiz : q));
+            } catch (err) {
+              console.error("Auto stand-down failed:", err);
+            }
+          }
+        }
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [quizzes]);
 
   useEffect(() => {
     const triggerSync = async () => {
@@ -195,7 +220,7 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
       return;
     }
 
-    if (quiz.accessCode && quiz.accessCode.trim() !== "") {
+    if (quiz.isActive && quiz.deployedAt) {
       setVerifyingQuiz(quiz);
       setAccessCodeInput("");
       setAccessError(false);
@@ -223,30 +248,30 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
         return;
       }
 
-      const entered = accessCodeInput.trim().toUpperCase();
-      const originalCode = (verifyingQuiz.accessCode || "").trim().toUpperCase();
-      const currentCode = (latestQuiz.accessCode || "").trim().toUpperCase();
-
-      const isTimeUp = timeLeft <= 0;
-
-      if (isTimeUp) {
-        // Must be the changed key (and must be different from original!)
-        if (entered === currentCode && currentCode !== originalCode) {
-          onStartQuiz(verifyingQuiz.id);
-          setVerifyingQuiz(null);
-        } else {
-          setAccessError(true);
-          setAccessErrorMessage("Verification window expired (1 min). The original key is revoked. You must enter the newly updated key issued by your professor.");
+      const entered = accessCodeInput.trim();
+      
+      let isCodeValid = false;
+      if (latestQuiz.isActive && latestQuiz.deployedAt) {
+        const now = Date.now();
+        const codeCurrent = getDynamicAccessCode(latestQuiz.id, latestQuiz.deployedAt, now);
+        const codePrev = getDynamicAccessCode(latestQuiz.id, latestQuiz.deployedAt, now - 60000);
+        
+        if (entered === codeCurrent || entered === codePrev) {
+          isCodeValid = true;
         }
       } else {
-        // Within 1 minute, original key or current code is valid
-        if (entered === originalCode || entered === currentCode) {
-          onStartQuiz(verifyingQuiz.id);
-          setVerifyingQuiz(null);
-        } else {
-          setAccessError(true);
-          setAccessErrorMessage("Invalid Security Key.");
+        const originalCode = (latestQuiz.accessCode || "").trim().toUpperCase();
+        if (entered.toUpperCase() === originalCode) {
+          isCodeValid = true;
         }
+      }
+
+      if (isCodeValid) {
+        onStartQuiz(verifyingQuiz.id);
+        setVerifyingQuiz(null);
+      } else {
+        setAccessError(true);
+        setAccessErrorMessage("Invalid Security Key. Please enter the current active 3-digit key shown on your professor's dashboard.");
       }
     } catch (e) {
       console.error(e);
@@ -463,7 +488,7 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
                           ) : null}
                         </div>
                         <div className="flex flex-col items-end gap-2">
-                          {quiz.accessCode && !hasSubmitted && (
+                          {quiz.isActive && quiz.deployedAt && !hasSubmitted && (
                             <div className="flex flex-col items-end gap-1">
                               <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-800 text-indigo-400 text-[10px] font-mono font-bold uppercase tracking-wider rounded-lg border border-indigo-500/20 shadow-md">
                                 <Lock className="w-3.5 h-3.5 text-indigo-400" />
@@ -500,15 +525,29 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
                       <p className="text-sm text-slate-400 line-clamp-2 mb-8 h-10 leading-relaxed text-[13px] relative z-10">{quiz.description}</p>
 
                       <div className="mt-auto space-y-6 relative z-10">
-                        <div className="flex gap-4">
-                          <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
-                            <Clock className="w-3.5 h-3.5 text-slate-600" />
-                            <span>{quiz.durationMinutes}m</span>
+                        <div className="flex justify-between items-center">
+                          <div className="flex gap-4">
+                            <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
+                              <Clock className="w-3.5 h-3.5 text-slate-600" />
+                              <span>{quiz.durationMinutes}m</span>
+                            </div>
+                            <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
+                              <FileText className="w-3.5 h-3.5 text-slate-600" />
+                              <span>{quiz.questions.length}Q</span>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
-                            <FileText className="w-3.5 h-3.5 text-slate-600" />
-                            <span>{quiz.questions.length}Q</span>
-                          </div>
+
+                          {quiz.deployedAt && !hasSubmitted && (
+                            <span className="text-[11px] font-mono text-amber-400 font-bold flex items-center gap-1.5 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">
+                              <Clock className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+                              Closes in: {(() => {
+                                const remaining = Math.max(0, 5 * 60 * 1000 - (currentTime - quiz.deployedAt));
+                                const mins = Math.floor(remaining / 60000);
+                                const secs = Math.floor((remaining % 60000) / 1000);
+                                return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+                              })()}
+                            </span>
+                          )}
                         </div>
 
                         <button
@@ -664,19 +703,23 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
             </div>
 
             {/* Countdown timer feedback */}
-            <div className="flex items-center justify-between border border-slate-800 bg-slate-950/50 p-4 rounded-2xl mb-6">
-              <div className="flex items-center gap-2">
-                <Clock className={`w-4 h-4 ${timeLeft > 0 ? 'text-indigo-400 animate-spin-slow' : 'text-red-500 animate-pulse'}`} />
-                <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">Verification Window</span>
+            {verifyingQuiz.deployedAt && (
+              <div className="flex items-center justify-between border border-slate-800 bg-slate-950/50 p-4 rounded-2xl mb-6">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-indigo-400 animate-spin-slow" />
+                  <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">Key Rotation Countdown</span>
+                </div>
+                <div className="font-mono text-sm font-black">
+                  {(() => {
+                    const elapsed = currentTime - (verifyingQuiz.deployedAt || 0);
+                    const secondsRemaining = 60 - Math.floor((elapsed % 60000) / 1000);
+                    return (
+                      <span className="text-emerald-400">00:{secondsRemaining < 10 ? `0${secondsRemaining}` : secondsRemaining}</span>
+                    );
+                  })()}
+                </div>
               </div>
-              <div className="font-mono text-sm font-black">
-                {timeLeft > 0 ? (
-                  <span className="text-emerald-400">00:{timeLeft < 10 ? `0${timeLeft}` : timeLeft}</span>
-                ) : (
-                  <span className="text-red-400 uppercase text-[10px] tracking-wider font-extrabold animate-pulse">Expired (1 min)</span>
-                )}
-              </div>
-            </div>
+            )}
 
             <p className="text-slate-400 text-sm mb-6 leading-relaxed">
               This session is restricted. Please enter the <span className="text-indigo-400 font-bold">Assign Key</span> provided by your professor to initiate the assessment.
