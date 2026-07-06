@@ -19,7 +19,9 @@ async function startServer() {
   app.get("/api/health", (req, res) => {
     res.json({ 
       status: "online", 
-      database: "firestore",
+      database: {
+        firestore: "online"
+      },
       timestamp: new Date().toISOString()
     });
   });

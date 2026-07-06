@@ -22,7 +22,8 @@ import {
   Briefcase,
   UserPlus,
   Loader2,
-  AlertTriangle
+  AlertTriangle,
+  Database
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
