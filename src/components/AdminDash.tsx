@@ -68,14 +68,19 @@ export default function AdminDash({ user }: Props) {
   const [bulkDeleteProgress, setBulkDeleteProgress] = useState({ current: 0, total: 0 });
   const bulkDeleteFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Database Connection Diagnostic State (Google Firestore)
+  // Database Connection Diagnostic State (Google Firestore & Cloudflare D1 SQL)
   const [dbStatus, setDbStatus] = useState<{
     firestore: {
       status: "connected" | "error" | "checking";
       error: string | null;
     };
+    cloudflareD1: {
+      status: "connected" | "error" | "checking";
+      error: string | null;
+    };
   }>({
-    firestore: { status: "checking", error: null }
+    firestore: { status: "checking", error: null },
+    cloudflareD1: { status: "checking", error: null }
   });
 
   const loadData = async () => {
@@ -108,8 +113,31 @@ export default function AdminDash({ user }: Props) {
         }
       }
 
+      // Verify connection to Cloudflare D1 SQL Failover Database
+      let cfStatus: "connected" | "error" = "connected";
+      let cfError: string | null = null;
+      try {
+        const res = await fetch("/api/health");
+        if (res.ok) {
+          const hData = await res.json();
+          if (hData.database?.cloudflare_d1 === "online") {
+            cfStatus = "connected";
+          } else {
+            cfStatus = "error";
+            cfError = hData.database?.cloudflare_d1 || "Cloudflare D1 is offline";
+          }
+        } else {
+          cfStatus = "error";
+          cfError = `HTTP ${res.status}`;
+        }
+      } catch (error: any) {
+        cfStatus = "error";
+        cfError = error?.message || String(error);
+      }
+
       setDbStatus({
-        firestore: { status: fsStatus, error: fsError }
+        firestore: { status: fsStatus, error: fsError },
+        cloudflareD1: { status: cfStatus, error: cfError }
       });
     } catch (err) {
       console.error("Failed to load admin data:", err);
@@ -675,50 +703,81 @@ export default function AdminDash({ user }: Props) {
       </div>
 
       {/* Database Connection Diagnostics */}
-      <div className={`p-6 rounded-[2rem] border relative overflow-hidden shadow-xl ${
-        dbStatus.firestore.status === "connected" 
+      <div className={`p-6 md:p-8 rounded-[2rem] border relative overflow-hidden shadow-xl ${
+        dbStatus.firestore.status === "connected" && dbStatus.cloudflareD1.status === "connected"
           ? "bg-emerald-950/10 border-emerald-500/20" 
           : "bg-amber-950/10 border-amber-500/20"
       }`}>
-        <div className="flex flex-col gap-4 h-full justify-between relative z-10 w-full">
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <span className={`w-2.5 h-2.5 rounded-full ${
-                dbStatus.firestore.status === "connected" 
-                  ? "bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" 
-                  : "bg-amber-500 animate-pulse shadow-[0_0_8px_rgba(245,158,11,0.5)]"
-              }`} />
-              <h3 className="text-xs font-bold tracking-wider uppercase text-slate-200">
-                Firestore Status: <span className={dbStatus.firestore.status === "connected" ? "text-emerald-400" : "text-amber-400"}>
-                  {dbStatus.firestore.status === "connected" ? "CONNECTED & SYNCED" : "OFFLINE / ERROR"}
+        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 blur-3xl -mr-32 -mt-32 rounded-full"></div>
+        <div className="flex flex-col gap-6 relative z-10 w-full">
+          <div>
+            <div className="flex items-center gap-2.5 mb-2">
+              <Database className="w-5 h-5 text-indigo-400" />
+              <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-100">Database Orchestration System</h2>
+            </div>
+            <p className="text-slate-400 text-xs leading-relaxed">
+              UET Portal features real-time cloud sync powered by Google Firestore and automated failover resiliency using Cloudflare D1 SQL.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Google Firestore Status Block */}
+            <div className="bg-slate-950/40 border border-slate-800/60 p-5 rounded-2xl space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Primary Storage</span>
+                <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded-full flex items-center gap-1.5 ${
+                  dbStatus.firestore.status === "connected" 
+                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" 
+                    : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${dbStatus.firestore.status === "connected" ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} />
+                  {dbStatus.firestore.status === "connected" ? "Connected" : "Offline"}
                 </span>
-              </h3>
+              </div>
+              <h3 className="text-sm font-bold text-slate-200">Google Firestore</h3>
+              <p className="text-slate-400 text-xs leading-relaxed">
+                {dbStatus.firestore.status === "connected" 
+                  ? "Fully connected to Firestore. Synchronizing accounts, sections, assessments, and metrics in real-time."
+                  : "Firestore is unreachable. System operations are running in high-availability offline/local synchronization mode."}
+              </p>
+              {dbStatus.firestore.error && (
+                <div className="p-3 bg-rose-950/20 rounded-xl border border-rose-500/10 font-mono text-[10px] text-rose-400 max-h-24 overflow-y-auto">
+                  {dbStatus.firestore.error}
+                </div>
+              )}
             </div>
 
-            {dbStatus.firestore.status === "connected" ? (
-              <p className="text-slate-300 text-sm leading-relaxed">
-                Excellent! The portal is fully connected to your remote Google Firestore database. All sections, quiz metadata, user profiles, and active student submissions are synchronizing securely in the cloud.
-              </p>
-            ) : (
-              <div className="space-y-4">
-                <p className="text-slate-300 text-sm leading-relaxed">
-                  Firestore failed to fetch the required test connection endpoint. Kindly check your network connectivity, and confirm that your rules config matches your security targets.
-                </p>
-                
-                {dbStatus.firestore.error && (
-                  <div className="p-4 bg-slate-950/80 rounded-2xl border border-slate-800 font-mono text-xs text-rose-400 max-h-32 overflow-y-auto">
-                    <p className="font-bold text-rose-300 mb-1">Live Error Output:</p>
-                    {dbStatus.firestore.error}
-                  </div>
-                )}
+            {/* Cloudflare D1 SQL Status Block */}
+            <div className="bg-slate-950/40 border border-slate-800/60 p-5 rounded-2xl space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Failover Database</span>
+                <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded-full flex items-center gap-1.5 ${
+                  dbStatus.cloudflareD1.status === "connected" 
+                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" 
+                    : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${dbStatus.cloudflareD1.status === "connected" ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} />
+                  {dbStatus.cloudflareD1.status === "connected" ? "Connected" : "Offline"}
+                </span>
               </div>
-            )}
+              <h3 className="text-sm font-bold text-slate-200">Cloudflare D1 SQL</h3>
+              <p className="text-slate-400 text-xs leading-relaxed">
+                {dbStatus.cloudflareD1.status === "connected" 
+                  ? "Cloudflare D1 SQL database is active and synced. Ready to automatically handle reads/writes if Firestore quotas are exceeded."
+                  : "D1 database query proxy is currently offline. Failover backup engine is unavailable."}
+              </p>
+              {dbStatus.cloudflareD1.error && (
+                <div className="p-3 bg-rose-950/20 rounded-xl border border-rose-500/10 font-mono text-[10px] text-rose-400 max-h-24 overflow-y-auto">
+                  {dbStatus.cloudflareD1.error}
+                </div>
+              )}
+            </div>
           </div>
-          
+
           <div className="px-5 py-3 bg-slate-950/50 rounded-2xl border border-slate-800 text-center uppercase tracking-widest font-mono text-[10px] text-slate-400 w-full mt-2">
             <div className="text-slate-500 text-[8px] font-bold mb-1">ACTIVE REGISTRY STORAGE</div>
-            <div className="font-bold text-xs text-emerald-400">
-              Google Firestore
+            <div className="font-bold text-xs text-amber-400">
+              Google Firestore <span className="text-slate-500 text-[10px] mx-2">⇄</span> Cloudflare D1 SQL Failover
             </div>
           </div>
         </div>
