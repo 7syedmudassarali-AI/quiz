@@ -30,6 +30,7 @@ export interface Question {
   correctOption?: number; // Zero-based index of correct option for MCQs
   language?: string; // For code (e.g., 'javascript', 'python', 'cpp')
   imageUrl?: string; // Optional illustration image
+  marks?: number; // Maximum marks/points for this question
 }
 
 export interface Quiz {

@@ -143,6 +143,43 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
   }, [user.uid]);
 
   useEffect(() => {
+    let isMounted = true;
+
+    const refreshQuizzesAndSubmissions = async () => {
+      try {
+        const [qData, subData] = await Promise.all([
+          api.getQuizzes(),
+          api.getSubmissions({ studentId: user.uid })
+        ]);
+        if (!isMounted) return;
+
+        setQuizzes(qData);
+
+        const quizIds = new Set(qData.map(q => q.id));
+        const filteredSubData = subData.filter(sub => quizIds.has(sub.quizId));
+
+        const subMap: Record<string, {
+          submitted: boolean;
+          score?: number;
+          total?: number;
+          gradedScore?: number;
+          gradedFeedback?: string;
+        }> = {};
+        filteredSubData.forEach(s => {
+          subMap[s.quizId] = {
+            submitted: true,
+            score: s.score,
+            total: s.totalMCQs,
+            gradedScore: s.gradedScore,
+            gradedFeedback: s.gradedFeedback
+          };
+        });
+        setSubmissions(subMap);
+      } catch (err) {
+        console.error("StudentDash polling error:", err);
+      }
+    };
+
     const fetchData = async () => {
       // 1. Fetch mandatory student-specific records securely
       const [qData, sList, subData] = await Promise.all([
@@ -151,11 +188,13 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
         api.getSubmissions({ studentId: user.uid }),
       ]);
 
+      if (!isMounted) return;
+
       // 2. Safely attempt to fetch professor profiles only (publicly readable/listable)
       let uList: UserProfile[] = [];
       try {
         const retrievedProfs = await api.getProfessors();
-        if (retrievedProfs) uList = retrievedProfs;
+        if (retrievedProfs && isMounted) uList = retrievedProfs;
       } catch (err) {
         console.warn("StudentDash: getProfessors list query limited or unauthorized: ", err);
       }
@@ -192,6 +231,16 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
     };
 
     fetchData();
+
+    // Poll for quiz deployments and updates every 2.5 seconds
+    const pollInterval = setInterval(() => {
+      refreshQuizzesAndSubmissions();
+    }, 2500);
+
+    return () => {
+      isMounted = false;
+      clearInterval(pollInterval);
+    };
   }, [user.uid]);
 
   useEffect(() => {
@@ -254,9 +303,8 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
       if (latestQuiz.isActive && latestQuiz.deployedAt) {
         const now = Date.now();
         const codeCurrent = getDynamicAccessCode(latestQuiz.id, latestQuiz.deployedAt, now);
-        const codePrev = getDynamicAccessCode(latestQuiz.id, latestQuiz.deployedAt, now - 60000);
         
-        if (entered === codeCurrent || entered === codePrev) {
+        if (entered === codeCurrent) {
           isCodeValid = true;
         }
       } else {
@@ -603,7 +651,7 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
                 .map((quiz) => {
                   const subData = submissions[quiz.id];
                   const userMark = subData.gradedScore !== undefined ? subData.gradedScore : (subData.score !== undefined ? subData.score : 0);
-                  const totalPossible = subData.total || quiz.questions.length;
+                  const totalPossible = subData.total || quiz.questions.reduce((acc, q) => acc + (q.type === 'mcq' ? 1 : (q.marks ?? 2)), 0);
                   const sectionAvg = calculateSectionAverage(quiz);
                   const profName = getProfessorName(quiz.professorId);
 

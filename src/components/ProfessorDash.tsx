@@ -353,7 +353,10 @@ export default function ProfessorDash({ user }: Props) {
 
   useEffect(() => {
     loadData();
-    // In a real app we might poll or use websockets
+    const interval = setInterval(() => {
+      loadData();
+    }, 4000);
+    return () => clearInterval(interval);
   }, [loadData]);
 
   useEffect(() => {
@@ -621,6 +624,7 @@ export default function ProfessorDash({ user }: Props) {
       id: Math.random().toString(36).substr(2, 9),
       text: "",
       type,
+      marks: type === "mcq" ? 1 : 2,
     };
     
     // Only add fields if they are relevant to the type
@@ -1051,15 +1055,38 @@ export default function ProfessorDash({ user }: Props) {
                       {!isRestrictedEdit && (
                         <button 
                           onClick={() => setNewQuiz(p => ({ ...p, questions: p.questions?.filter(x => x.id !== q.id) }))}
-                          className="absolute top-6 right-6 text-slate-700 group-hover:text-red-400 transition-colors"
+                          className="absolute top-6 right-6 text-slate-500 hover:text-red-400 p-1.5 hover:bg-slate-900 rounded-lg transition-all"
+                          title="Remove Question"
                         >
                           <Trash2 className="w-5 h-5" />
                         </button>
                       )}
                       
-                      <div className="flex items-center gap-3 mb-6">
+                      <div className="flex items-center gap-3 mb-6 flex-wrap pr-12">
                         <span className="w-7 h-7 bg-white text-black text-xs flex items-center justify-center rounded font-bold">{qIndex + 1}</span>
-                        <span className="px-2 py-0.5 bg-white/10 text-white text-[9px] font-bold rounded uppercase border border-white/20">{q.type === 'code' ? 'Algorithmic' : q.type === 'mcq' ? 'Selective' : 'Analytical'}</span>
+                        <span className="px-2 py-0.5 bg-white/10 text-white text-[9px] font-bold rounded uppercase border border-white/20">{q.type === 'code' ? 'Algorithmic' : q.type === 'mcq' ? 'Selective' : 'Analytical Text'}</span>
+                        
+                        <div className="flex items-center gap-2 bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1 ml-auto">
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-amber-400">Marks / Points:</label>
+                          {q.type === 'mcq' ? (
+                            <span className="text-xs text-amber-300 font-bold font-mono px-2 py-0.5 bg-amber-500/10 rounded border border-amber-500/20">1 Mark</span>
+                          ) : (
+                            <input
+                              type="number"
+                              min="1"
+                              max="500"
+                              value={q.marks ?? 2}
+                              disabled={isRestrictedEdit}
+                              onChange={e => {
+                                const val = Math.max(1, parseInt(e.target.value) || 1);
+                                const qs = [...(newQuiz.questions || [])];
+                                qs[qIndex].marks = val;
+                                setNewQuiz(p => ({ ...p, questions: qs }));
+                              }}
+                              className={`w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 font-bold font-mono text-center focus:outline-none focus:border-amber-400 ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            />
+                          )}
+                        </div>
                       </div>
 
                       <input
@@ -1419,6 +1446,9 @@ export default function ProfessorDash({ user }: Props) {
                          <div key={q.id} className="border-b last:border-0 border-slate-800 pb-8 last:pb-0">
                             <div className="flex items-center gap-3 mb-3">
                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-2 py-0.5 bg-slate-800 rounded border border-slate-700">Prompt {idx + 1} • {q.type}</span>
+                                <span className="text-[10px] font-bold text-amber-400 uppercase tracking-widest px-2.5 py-1 bg-amber-500/10 rounded-lg border border-amber-500/20 font-mono ml-auto">
+                                  {q.type === 'mcq' ? 1 : (q.marks ?? 2)} {q.type === 'mcq' || (q.marks === 1) ? 'Mark' : 'Marks'}
+                                </span>
                             </div>
                             <p className="text-slate-200 font-medium mb-4 text-sm leading-relaxed">{q.text}</p>
                             <div className="bg-slate-950 p-5 rounded-xl border border-slate-800 text-sm font-mono text-slate-300">

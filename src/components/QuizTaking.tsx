@@ -12,6 +12,8 @@ import {
   AlertCircle,
   WifiOff,
   ShieldCheck,
+  RefreshCw,
+  CloudUpload,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -82,6 +84,8 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [keyBlockedWarning, setKeyBlockedWarning] = useState<string | null>(null);
+  const [isSyncingOnScreen, setIsSyncingOnScreen] = useState(false);
+  const [screenSyncSuccess, setScreenSyncSuccess] = useState(false);
   
   // Track online/offline status
   useEffect(() => {
@@ -94,6 +98,59 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       window.removeEventListener("offline", handleOffline);
     };
   }, []);
+
+  // Auto-sync offline submission as soon as internet connection is available on the completion screen
+  useEffect(() => {
+    if (!hasSubmitted) return;
+
+    let syncInProgress = false;
+
+    const attemptAutoSyncOnScreen = async () => {
+      if (syncInProgress) return;
+      if (!offlineStorage.hasOfflineSubmissions()) return;
+
+      if (navigator.onLine) {
+        syncInProgress = true;
+        setIsSyncingOnScreen(true);
+        try {
+          const res = await offlineStorage.syncOfflineSubmissions(async (sub) => {
+            await api.saveSubmission(sub);
+          });
+          if (res.successCount > 0) {
+            setIsOffline(false);
+            setScreenSyncSuccess(true);
+          }
+        } catch (err) {
+          console.error("Auto-sync failed on completion screen:", err);
+        } finally {
+          setIsSyncingOnScreen(false);
+          syncInProgress = false;
+        }
+      }
+    };
+
+    // Run immediately when completion screen renders
+    attemptAutoSyncOnScreen();
+
+    const handleOnlineSync = () => {
+      setIsOffline(false);
+      attemptAutoSyncOnScreen();
+    };
+
+    window.addEventListener("online", handleOnlineSync);
+
+    // Fast interval check every 1.5 seconds while on this completion screen
+    const interval = setInterval(() => {
+      if (navigator.onLine && offlineStorage.hasOfflineSubmissions()) {
+        attemptAutoSyncOnScreen();
+      }
+    }, 1500);
+
+    return () => {
+      window.removeEventListener("online", handleOnlineSync);
+      clearInterval(interval);
+    };
+  }, [hasSubmitted]);
 
   useEffect(() => {
     if (keyBlockedWarning) {
@@ -270,19 +327,21 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         document.exitFullscreen().catch(() => {});
       }
 
-      // Calculate MCQ score
+      // Calculate score & total quiz marks
       let score = 0;
-      let totalMCQs = 0;
+      let totalMarks = 0;
       
       quiz?.questions.forEach(q => {
+        const qMarks = q.type === "mcq" ? 1 : (q.marks ?? 2);
+        totalMarks += qMarks;
+
         if (q.type === "mcq") {
-          totalMCQs++;
           const studentAnswer = answersRef.current[q.id];
           const correctOptIndex = q.correctOption;
           const correctValue = q.options && correctOptIndex !== undefined ? q.options[correctOptIndex] : null;
           
           if (studentAnswer === correctValue) {
-            score++;
+            score += qMarks;
           }
         }
       });
@@ -291,7 +350,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         score = 0;
       }
 
-      setCalculatedScore({ score, total: totalMCQs });
+      setCalculatedScore({ score, total: totalMarks });
 
       const submissionId = `${quizId}_${user.uid}`;
       const submission: Submission = {
@@ -304,7 +363,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         submittedAt: Date.now(),
         violations: violationsRef.current,
         score,
-        totalMCQs
+        totalMCQs: totalMarks
       };
 
       let savedOffline = false;
@@ -405,10 +464,24 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
               : "Secure enterprise-grade submission successful."}
           </p>
           
-          {isOffline && (
-            <div className="mb-8 p-5 bg-yellow-500/5 border border-yellow-500/20 rounded-2xl flex items-center gap-4 text-yellow-400 text-[10px] font-bold uppercase tracking-widest justify-center">
-              <WifiOff className="w-5 h-5" />
-              OFFLINE: Local State Locked
+          {isSyncingOnScreen && (
+            <div className="mb-8 p-5 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl flex items-center gap-3 text-indigo-400 text-[11px] font-bold uppercase tracking-wider justify-center">
+              <RefreshCw className="w-5 h-5 animate-spin shrink-0 text-indigo-400" />
+              <span>Internet Connected — Syncing Data to Cloud...</span>
+            </div>
+          )}
+
+          {!isSyncingOnScreen && isOffline && (
+            <div className="mb-8 p-5 bg-yellow-500/5 border border-yellow-500/20 rounded-2xl flex items-center gap-3 text-yellow-400 text-[10px] font-bold uppercase tracking-widest justify-center">
+              <WifiOff className="w-5 h-5 shrink-0" />
+              <span>OFFLINE: Will auto-submit as soon as internet connects</span>
+            </div>
+          )}
+
+          {screenSyncSuccess && !isOffline && (
+            <div className="mb-8 p-5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center gap-3 text-emerald-400 text-[11px] font-bold uppercase tracking-wider justify-center">
+              <CloudUpload className="w-5 h-5 shrink-0 text-emerald-400 animate-bounce" />
+              <span>Network Restored — Data Uploaded to Cloud Server!</span>
             </div>
           )}
           
@@ -578,11 +651,14 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
           <div className="flex-1 overflow-y-auto p-6 md:p-8 relative z-10">
             <div className="max-w-4xl w-full mx-auto">
               <div className="mb-6">
-                 <div className="flex items-center gap-3 mb-4">
+                 <div className="flex items-center gap-3 mb-4 flex-wrap">
                     <span className="px-2.5 py-1 bg-indigo-500/10 text-indigo-400 text-[8px] font-bold rounded-full border border-indigo-500/20 uppercase tracking-[0.2em]">
-                       {currentQuestion.type === 'code' ? 'Algorithmic Sequence' : 'Structural Logic'}
+                       {currentQuestion.type === 'code' ? 'Algorithmic Sequence' : currentQuestion.type === 'mcq' ? 'Selective Choice' : 'Analytical Text Response'}
                     </span>
                     <span className="text-slate-600 text-[9px] font-bold uppercase tracking-[0.2em]">Step {currentQuestionIndex + 1} • {quiz.questions.length}</span>
+                    <span className="px-2.5 py-1 bg-amber-500/10 text-amber-400 text-[9px] font-bold rounded-full border border-amber-500/20 uppercase tracking-widest ml-auto font-mono">
+                       {currentQuestion.type === 'mcq' ? '1 Mark' : `${currentQuestion.marks ?? 2} Marks`}
+                    </span>
                  </div>
                  
                  {currentQuestion.imageUrl && (
