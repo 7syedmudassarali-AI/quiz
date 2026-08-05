@@ -10,6 +10,7 @@ import {
   where 
 } from "firebase/firestore";
 import { db, auth } from "./firebase";
+import { offlineStorage } from "./offlineStorage";
 
 enum OperationType {
   CREATE = "create",
@@ -60,21 +61,11 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
 
 // --- Cloudflare D1 Integration & Failover System ---
 
-let isFirestoreHealthy = true;
+let isFirestoreHealthy = false;
 let isD1Healthy = true;
 
 function markFirestoreHealthy(healthy: boolean) {
-  if (isFirestoreHealthy !== healthy) {
-    isFirestoreHealthy = healthy;
-    console.log(`[Database Sync/Failover] Firestore health state is now: ${healthy ? "HEALTHY" : "QUOTA EXCEEDED / UNHEALTHY"}`);
-    if (!healthy) {
-      // Automatically attempt to retry Firestore in 30 seconds
-      setTimeout(() => {
-        isFirestoreHealthy = true;
-        console.log("[Database Sync/Failover] Retrying Firestore connection...");
-      }, 30000);
-    }
-  }
+  isFirestoreHealthy = false; // User requested to stop using Firestore
 }
 
 function markD1Healthy(healthy: boolean) {
@@ -93,27 +84,34 @@ function markD1Healthy(healthy: boolean) {
 
 // Execute query on the server proxy for Cloudflare D1
 async function d1Query(sql: string, params: any[] = []): Promise<any[]> {
-  try {
-    const res = await fetch("/api/d1/query", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sql, params })
-    });
-    if (!res.ok) {
-      const errorData = await res.json().catch(() => ({}));
-      throw new Error(errorData.error || `HTTP error ${res.status}`);
+  let lastErr: any;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch("/api/d1/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sql, params })
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || `HTTP error ${res.status}`);
+      }
+      const data = await res.json();
+      if (!data.success) {
+        throw new Error(data.error || "Query execution failed");
+      }
+      markD1Healthy(true);
+      return data.result?.results || [];
+    } catch (err: any) {
+      lastErr = err;
+      if (attempt < 3) {
+        await new Promise(resolve => setTimeout(resolve, 300 * attempt));
+      }
     }
-    const data = await res.json();
-    if (!data.success) {
-      throw new Error(data.error || "Query execution failed");
-    }
-    markD1Healthy(true);
-    return data.result?.results || [];
-  } catch (err) {
-    console.error("Cloudflare D1 Query Proxy failed:", err);
-    markD1Healthy(false);
-    throw err;
   }
+  console.warn("Cloudflare D1 Query Proxy unavailable:", lastErr?.message || lastErr);
+  markD1Healthy(false);
+  throw lastErr;
 }
 
 // Parse SQLite text columns back to their nested object/array structures
@@ -161,138 +159,71 @@ function mapQuiz(row: any): Quiz {
 }
 
 function mapSubmission(row: any): Submission {
+  let answersObj = {};
+  if (typeof row.answers === "string") {
+    try { answersObj = JSON.parse(row.answers); } catch (e) { answersObj = {}; }
+  } else if (row.answers && typeof row.answers === "object") {
+    answersObj = row.answers;
+  }
+
+  let violationsList: any[] = [];
+  if (typeof row.violations === "string") {
+    try { violationsList = JSON.parse(row.violations); } catch (e) { violationsList = []; }
+  } else if (Array.isArray(row.violations)) {
+    violationsList = row.violations;
+  }
+
   return {
-    id: row.id,
-    quizId: row.quizId,
-    professorId: row.professorId,
-    studentId: row.studentId,
-    studentEmail: row.studentEmail,
-    answers: row.answers ? JSON.parse(row.answers) : {},
-    submittedAt: row.submittedAt,
-    score: row.score !== null ? row.score : undefined,
-    totalMCQs: row.totalMCQs !== null ? row.totalMCQs : undefined,
-    gradedScore: row.gradedScore !== null ? row.gradedScore : undefined,
+    id: String(row.id),
+    quizId: String(row.quizId),
+    professorId: String(row.professorId),
+    studentId: String(row.studentId),
+    studentEmail: String(row.studentEmail),
+    answers: answersObj,
+    submittedAt: Number(row.submittedAt),
+    score: row.score !== null && row.score !== undefined && row.score !== "" ? Number(row.score) : undefined,
+    totalMCQs: row.totalMCQs !== null && row.totalMCQs !== undefined && row.totalMCQs !== "" ? Number(row.totalMCQs) : undefined,
+    gradedScore: row.gradedScore !== null && row.gradedScore !== undefined && row.gradedScore !== "" ? Number(row.gradedScore) : undefined,
     gradedFeedback: row.gradedFeedback || undefined,
-    violations: row.violations ? JSON.parse(row.violations) : []
+    violations: violationsList
   };
 }
 
-// Safe read operator with failover
+// Primary read operator using Cloudflare D1 SQL
 async function runWithFailover<T>(
   firestoreOp: () => Promise<T>,
   d1Op: () => Promise<T>,
   fallbackValue: T
 ): Promise<T> {
-  if (isFirestoreHealthy) {
+  if (isD1Healthy) {
     try {
-      return await firestoreOp();
-    } catch (err: any) {
-      console.warn("Firestore read failed, checking fallback:", err);
-      const errMsg = err?.message || String(err);
-      if (
-        errMsg.includes("Quota") || 
-        errMsg.includes("quota") || 
-        errMsg.includes("permission") || 
-        errMsg.includes("Permission") || 
-        errMsg.includes("offline")
-      ) {
-        markFirestoreHealthy(false);
-      }
-      if (isD1Healthy) {
-        try {
-          console.log("Routing read request to Cloudflare D1 database...");
-          return await d1Op();
-        } catch (d1Err) {
-          console.error("Cloudflare D1 read fallback also failed:", d1Err);
-          return fallbackValue;
-        }
-      } else {
-        return fallbackValue;
-      }
+      return await d1Op();
+    } catch (d1Err) {
+      console.warn("Cloudflare D1 read unavailable:", d1Err);
+      return fallbackValue;
     }
   } else {
-    if (isD1Healthy) {
-      try {
-        console.log("Firestore is currently marked unhealthy/out-of-quota. Routing directly to Cloudflare D1.");
-        return await d1Op();
-      } catch (d1Err) {
-        console.error("Cloudflare D1 read failed, retrying Firestore as last resort:", d1Err);
-        try {
-          const res = await firestoreOp();
-          markFirestoreHealthy(true);
-          return res;
-        } catch (fsErr) {
-          console.error("Last resort Firestore read retry also failed:", fsErr);
-          return fallbackValue;
-        }
-      }
-    } else {
-      try {
-        const res = await firestoreOp();
-        markFirestoreHealthy(true);
-        return res;
-      } catch (fsErr) {
-        return fallbackValue;
-      }
+    try {
+      return await d1Op();
+    } catch (err) {
+      return fallbackValue;
     }
   }
 }
 
-// Dual-write operator to keep both databases in sync
+// Primary write operator using Cloudflare D1 SQL
 async function writeWithSync(
   firestoreOp: () => Promise<void>,
   d1Op: () => Promise<void>
 ): Promise<void> {
-  const awaitPromises: Promise<void>[] = [];
-
-  // 1. Firestore Write
-  const fsPromise = firestoreOp()
-    .then(() => {
-      markFirestoreHealthy(true);
-    })
-    .catch((err) => {
-      console.error("Sync Write: Firestore write failed:", err);
-      const errMsg = err?.message || String(err);
-      if (
-        errMsg.includes("Quota") || 
-        errMsg.includes("quota") || 
-        errMsg.includes("permission") || 
-        errMsg.includes("Permission") || 
-        errMsg.includes("offline")
-      ) {
-        markFirestoreHealthy(false);
-      }
-    });
-
-  if (isFirestoreHealthy) {
-    awaitPromises.push(fsPromise);
-  } else {
-    console.warn("Sync Write: Firestore is marked unhealthy, executing write in background to check for recovery.");
+  try {
+    await d1Op();
+    markD1Healthy(true);
+  } catch (err) {
+    console.warn("Cloudflare D1 write failed:", err);
+    markD1Healthy(false);
+    throw err;
   }
-
-  // 2. Cloudflare D1 Write
-  const d1Promise = d1Op()
-    .then(() => {
-      markD1Healthy(true);
-    })
-    .catch((err) => {
-      console.error("Sync Write: Cloudflare D1 write failed:", err);
-      markD1Healthy(false);
-    });
-
-  if (isD1Healthy) {
-    awaitPromises.push(d1Promise);
-  } else {
-    console.warn("Sync Write: Cloudflare D1 is marked unhealthy, executing write in background to check for recovery.");
-  }
-
-  // 3. Fallback: If both are marked unhealthy, we await both to verify status
-  if (awaitPromises.length === 0) {
-    console.warn("Sync Write: Both databases are marked unhealthy. Awaiting both writes as fallback.");
-    awaitPromises.push(fsPromise, d1Promise);
-  }
-
-  await Promise.all(awaitPromises);
 }
 
 export const api = {
@@ -403,11 +334,11 @@ export const api = {
       async () => {
         let rows;
         if (professorId) {
-          rows = await d1Query("SELECT * FROM quizzes WHERE professorId = ?", [professorId]);
+          rows = await d1Query("SELECT * FROM quizzes WHERE professorId = ? ORDER BY createdAt DESC", [professorId]);
         } else {
-          rows = await d1Query("SELECT * FROM quizzes");
+          rows = await d1Query("SELECT * FROM quizzes ORDER BY createdAt DESC");
         }
-        return rows.map(mapQuiz);
+        return rows.map(mapQuiz).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       },
       []
     );
@@ -494,7 +425,7 @@ export const api = {
 
   // Submissions
   async getSubmissions(filters: { quizId?: string; studentId?: string; professorId?: string }): Promise<Submission[]> {
-    return runWithFailover(
+    const remoteSubs = await runWithFailover(
       async () => {
         const collRef = collection(db, "submissions");
         let snap;
@@ -540,14 +471,56 @@ export const api = {
         if (conditions.length > 0) {
           querySql += " WHERE " + conditions.join(" AND ");
         }
+        querySql += " ORDER BY submittedAt DESC";
         const rows = await d1Query(querySql, params);
         return rows.map(mapSubmission);
       },
       []
     );
+
+    // Merge with encrypted offlineStorage cache so recent local updates or un-synced offline submissions are included
+    const offlineList = offlineStorage.getOfflineSubmissions();
+    const subMap = new Map<string, Submission>();
+
+    remoteSubs.forEach(s => subMap.set(s.id, s));
+
+    offlineList.forEach(item => {
+      const decrypted = offlineStorage.decryptSubmission(item.encryptedData, item.id);
+      if (decrypted) {
+        const existing = subMap.get(decrypted.id);
+        if (existing) {
+          subMap.set(decrypted.id, {
+            ...decrypted,
+            ...existing,
+            gradedScore: existing.gradedScore !== undefined ? existing.gradedScore : decrypted.gradedScore,
+            gradedFeedback: existing.gradedFeedback !== undefined ? existing.gradedFeedback : decrypted.gradedFeedback,
+          });
+        } else {
+          subMap.set(decrypted.id, decrypted);
+        }
+      }
+    });
+
+    const allSubs = Array.from(subMap.values());
+    allSubs.sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+
+    return allSubs.filter(data => {
+      if (filters.studentId && data.studentId !== filters.studentId) return false;
+      if (filters.quizId && data.quizId !== filters.quizId) return false;
+      if (filters.professorId && data.professorId !== filters.professorId) return false;
+      return true;
+    });
   },
 
   async saveSubmission(submission: Submission): Promise<void> {
+    // 1. Save to encrypted offline storage immediately so local UI reads reflect the update even if quota is hit
+    try {
+      offlineStorage.saveOfflineSubmission(submission);
+    } catch (err) {
+      console.warn("Failed to cache offline submission:", err);
+    }
+
+    // 2. Sync to cloud / backend
     await writeWithSync(
       async () => {
         await setDoc(doc(db, "submissions", submission.id), submission, { merge: true });
@@ -597,8 +570,8 @@ export const api = {
         return users;
       },
       async () => {
-        const rows = await d1Query("SELECT * FROM users");
-        return rows.map(mapUser);
+        const rows = await d1Query("SELECT * FROM users ORDER BY createdAt DESC");
+        return rows.map(mapUser).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       },
       []
     );
@@ -616,8 +589,8 @@ export const api = {
         return professors;
       },
       async () => {
-        const rows = await d1Query("SELECT * FROM users WHERE role = 'professor'");
-        return rows.map(mapUser);
+        const rows = await d1Query("SELECT * FROM users WHERE role = 'professor' ORDER BY createdAt DESC");
+        return rows.map(mapUser).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       },
       []
     );
@@ -679,8 +652,8 @@ export const api = {
         return sections;
       },
       async () => {
-        const rows = await d1Query("SELECT * FROM academic_sections");
-        return rows.map(mapSection);
+        const rows = await d1Query("SELECT * FROM academic_sections ORDER BY createdAt DESC");
+        return rows.map(mapSection).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       },
       []
     );

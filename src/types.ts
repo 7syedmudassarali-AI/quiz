@@ -61,6 +61,7 @@ export interface Submission {
   submittedAt: number;
   score?: number; // Calculated MCQ score
   totalMCQs?: number; // Total possible MCQ marks
+  total?: number; // Total possible marks
   gradedScore?: number; // Mutated/Edited total score assigned by professor
   gradedFeedback?: string; // Optional feedback message from professor
   violations: {

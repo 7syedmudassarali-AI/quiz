@@ -25,9 +25,12 @@ import {
   RefreshCw,
   Upload,
   Image as ImageIcon,
+  Search,
+  FileCheck,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
+import { downloadQuizAnswerKey, downloadQuizReportPDF } from "../lib/exportUtils";
 
 const safeFormatDate = (val: any, formatStr: string = "MMM d, yyyy • h:mm a") => {
   if (!val) return "N/A";
@@ -62,6 +65,7 @@ export default function ProfessorDash({ user }: Props) {
   const [isCommitting, setIsCommitting] = useState(false);
   const [selectedQuiz, setSelectedQuiz] = useState<Quiz | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [searchStudentQuery, setSearchStudentQuery] = useState("");
   const [loadingSubmissions, setLoadingSubmissions] = useState(false);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -534,6 +538,7 @@ export default function ProfessorDash({ user }: Props) {
 
   const viewSubmissions = async (quiz: Quiz) => {
     setSelectedQuiz(quiz);
+    setSearchStudentQuery("");
     setLoadingSubmissions(true);
     try {
       const subs = await api.getSubmissions({ 
@@ -556,9 +561,10 @@ export default function ProfessorDash({ user }: Props) {
 
   const handleSaveGrade = async (sub: Submission) => {
     try {
+      const parsedNum = editGradedScore.trim() !== "" ? Number(editGradedScore) : undefined;
       const updatedSubmission: Submission = {
         ...sub,
-        gradedScore: editGradedScore.trim() !== "" ? Number(editGradedScore) : undefined,
+        gradedScore: parsedNum !== undefined && !isNaN(parsedNum) ? parsedNum : undefined,
         gradedFeedback: editGradedFeedback.trim() !== "" ? editGradedFeedback : undefined
       };
       await api.saveSubmission(updatedSubmission);
@@ -569,6 +575,11 @@ export default function ProfessorDash({ user }: Props) {
       setAllSubmissions(prev => prev.map(s => s.id === sub.id ? updatedSubmission : s));
       setEditingSubmissionId(null);
       await loadData();
+
+      // Ensure active quiz submission list preserves the update
+      if (selectedQuiz) {
+        setSubmissions(prev => prev.map(s => s.id === sub.id ? updatedSubmission : s));
+      }
     } catch (err) {
       console.error("Failed to save grade:", err);
       setError("Failed to persist grading update.");
@@ -588,34 +599,10 @@ export default function ProfessorDash({ user }: Props) {
         return;
       }
 
-      // Generate CSV
-      const headers = ["Student Email", "Score", "Total Marks", "Security Status", "Violations Count", "Submitted At"];
-      const rows = subs.map(s => [
-        `"${s.studentEmail || 'unknown@domain.com'}"`,
-        s.score ?? 0,
-        s.totalMCQs ?? 0,
-        s.violations?.length > 0 ? "BREACH_DETECTED" : "INTEGRITY_ESTABLISHED",
-        s.violations?.length || 0,
-        safeFormatDate(s.submittedAt, "yyyy-MM-dd HH:mm:ss")
-      ]);
-
-      const csvContent = [
-        headers.join(","),
-        ...rows.map(r => r.join(","))
-      ].join("\n");
-
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement("a");
-      const url = URL.createObjectURL(blob);
-      link.setAttribute("href", url);
-      link.setAttribute("download", `Report_${quiz.title.replace(/\s+/g, '_')}_${format(Date.now(), "yyyyMMdd")}.csv`);
-      link.style.visibility = 'hidden';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      downloadQuizReportPDF(quiz, subs, allUsers);
     } catch (err) {
       console.error("Report generation failed:", err);
-      setError("Failed to compile academic report.");
+      setError("Failed to compile academic report PDF.");
     }
   };
 
@@ -843,9 +830,16 @@ export default function ProfessorDash({ user }: Props) {
                     <ShieldAlert className="w-4 h-4 text-indigo-400" />
                   </button>
                   <button
+                    onClick={() => downloadQuizAnswerKey(quiz)}
+                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-emerald-400 hover:border-emerald-500/30 transition-all"
+                    title="Download Answer Key (PDF)"
+                  >
+                    <FileCheck className="w-4 h-4 text-emerald-400" />
+                  </button>
+                  <button
                     onClick={() => handleDownloadReport(quiz)}
                     className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all"
-                    title="Download Report"
+                    title="Download Report (PDF)"
                   >
                     <Download className="w-4 h-4" />
                   </button>
@@ -1319,13 +1313,64 @@ export default function ProfessorDash({ user }: Props) {
                 <Users className="w-16 h-16 text-slate-800 mx-auto mb-6" />
                 <p className="text-slate-500 uppercase font-bold tracking-widest text-xs">No Data Signal Detected</p>
               </div>
-            ) : (
-              <div className="space-y-6">
-                {submissions.map(sub => {
-                  const studentProf = allUsers.find(u => u.uid === sub.studentId || u.email.trim().toLowerCase() === (sub.studentEmail || "").trim().toLowerCase());
-                  const studentName = studentProf?.displayName || "Student";
-                  return (
-                    <div key={sub.id} className="p-8 bg-slate-950/50 border border-slate-800 rounded-2xl hover:border-slate-700 transition-all">
+            ) : (() => {
+              const filteredSubmissions = submissions.filter(sub => {
+                if (!searchStudentQuery.trim()) return true;
+                const q = searchStudentQuery.toLowerCase().trim();
+                const studentProf = allUsers.find(u => u.uid === sub.studentId || u.email.trim().toLowerCase() === (sub.studentEmail || "").trim().toLowerCase());
+                const studentName = (studentProf?.displayName || "").toLowerCase();
+                const studentEmail = (sub.studentEmail || "").toLowerCase();
+                const studentUid = (sub.studentId || "").toLowerCase();
+
+                return studentEmail.includes(q) || studentName.includes(q) || studentUid.includes(q);
+              });
+
+              return (
+                <div className="space-y-6">
+                  {/* Search Bar for Roll No / Email / Name */}
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-slate-950/60 p-4 border border-slate-800/80 rounded-2xl">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={searchStudentQuery}
+                        onChange={(e) => setSearchStudentQuery(e.target.value)}
+                        placeholder="Search student by Roll No, Email, or Name..."
+                        className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-11 pr-10 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-all font-mono"
+                      />
+                      {searchStudentQuery && (
+                        <button
+                          onClick={() => setSearchStudentQuery("")}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300 rounded-full"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="text-xs font-mono text-slate-400 bg-slate-900 px-4 py-2.5 rounded-xl border border-slate-800 flex items-center justify-center gap-2 whitespace-nowrap">
+                      <Users className="w-3.5 h-3.5 text-indigo-400" />
+                      <span>Showing <strong className="text-indigo-400">{filteredSubmissions.length}</strong> of <strong className="text-slate-300">{submissions.length}</strong> submissions</span>
+                    </div>
+                  </div>
+
+                  {filteredSubmissions.length === 0 ? (
+                    <div className="text-center py-16 bg-slate-950/50 rounded-2xl border border-dashed border-slate-800">
+                      <Search className="w-10 h-10 text-slate-700 mx-auto mb-3" />
+                      <p className="text-slate-300 font-bold text-sm">No student found matching "{searchStudentQuery}"</p>
+                      <p className="text-slate-500 text-xs mt-1">Try searching by Roll No, Registration ID, Email, or Name</p>
+                      <button 
+                        onClick={() => setSearchStudentQuery("")} 
+                        className="mt-4 px-4 py-2 bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600/30 rounded-xl text-xs font-mono font-bold transition-all border border-indigo-500/30"
+                      >
+                        Clear Search Filter
+                      </button>
+                    </div>
+                  ) : (
+                    filteredSubmissions.map(sub => {
+                      const studentProf = allUsers.find(u => u.uid === sub.studentId || u.email.trim().toLowerCase() === (sub.studentEmail || "").trim().toLowerCase());
+                      const studentName = studentProf?.displayName || "Student";
+                      return (
+                        <div key={sub.id} className="p-8 bg-slate-950/50 border border-slate-800 rounded-2xl hover:border-slate-700 transition-all">
                       <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
                         <div className="flex items-center gap-4">
                           <div className="w-12 h-12 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-indigo-600/10">
@@ -1463,9 +1508,10 @@ export default function ProfessorDash({ user }: Props) {
                     </div>
                   </div>
                   );
-                })}
+                }))}
               </div>
-            )}
+              );
+            })()}
           </motion.div>
         </div>
       )}

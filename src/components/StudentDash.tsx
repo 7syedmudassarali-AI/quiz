@@ -704,16 +704,13 @@ export default function StudentDash({ user, onStartQuiz }: Props) {
                         </div>
                       </div>
 
-                      <div className="border-t border-slate-800/60 pt-3 flex items-center justify-between text-xs text-slate-400">
+                      <div className="border-t border-slate-800/60 pt-3 flex items-center justify-between text-xs text-slate-400 flex-wrap gap-2">
                         <div className="flex items-center gap-1.5">
                           <User className="w-3.5 h-3.5 text-slate-500" />
                           <span className="font-medium text-[11px] text-slate-400">
                             Dr. <span className="text-white font-semibold">{profName}</span>
                           </span>
                         </div>
-                        <span className="text-[9px] font-mono text-slate-500">
-                          {quiz.questions.length} Questions
-                        </span>
                       </div>
 
                       {subData.gradedFeedback && (

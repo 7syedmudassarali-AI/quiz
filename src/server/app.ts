@@ -1,6 +1,8 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import Database from "better-sqlite3";
+import path from "path";
 
 dotenv.config({ override: true });
 
@@ -9,32 +11,61 @@ export const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Cloudflare D1 query runner
+let localDbInstance: any = null;
+function getLocalDb() {
+  if (!localDbInstance) {
+    const dbPath = path.join(process.cwd(), "local_d1.sqlite");
+    localDbInstance = new Database(dbPath);
+    localDbInstance.pragma("journal_mode = WAL");
+  }
+  return localDbInstance;
+}
+
+// Cloudflare D1 query runner with local SQLite fallback
 export async function queryD1(sql: string, params: any[] = []) {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
   const databaseId = process.env.CLOUDFLARE_DATABASE_ID?.trim();
 
-  if (!accountId || !apiToken || !databaseId) {
-    throw new Error("Missing Cloudflare D1 configuration environment variables.");
+  if (accountId && apiToken && databaseId) {
+    try {
+      const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${apiToken}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ sql, params })
+      });
+
+      const data = await response.json() as any;
+      if (data.success) {
+        return data.result?.[0] || { results: [], success: true };
+      }
+      console.warn("Cloudflare D1 query error, using local D1 SQLite fallback:", data.errors?.[0]?.message);
+    } catch (remoteErr: any) {
+      console.warn("Cloudflare D1 network call failed, using local D1 SQLite fallback:", remoteErr.message);
+    }
   }
 
-  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${apiToken}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ sql, params })
-  });
-
-  const data = await response.json() as any;
-  if (!data.success) {
-    throw new Error(data.errors?.[0]?.message || "Cloudflare D1 query failed");
+  // Fallback to local SQLite database (D1 compatible)
+  try {
+    const db = getLocalDb();
+    const cleanSql = sql.trim().toUpperCase();
+    const isSelect = cleanSql.startsWith("SELECT") || cleanSql.startsWith("PRAGMA");
+    const stmt = db.prepare(sql);
+    if (isSelect) {
+      const results = stmt.all(...params);
+      return { results, success: true };
+    } else {
+      stmt.run(...params);
+      return { results: [], success: true };
+    }
+  } catch (localErr: any) {
+    console.error("Local D1 SQLite Query Execution Error:", localErr);
+    throw localErr;
   }
-
-  return data.result?.[0] || { results: [], success: true };
 }
 
 const tables = [
