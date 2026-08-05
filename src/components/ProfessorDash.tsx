@@ -388,8 +388,14 @@ export default function ProfessorDash({ user }: Props) {
   }, [quizzes, loadData]);
 
   const handleSaveQuiz = async () => {
-    if (!newQuiz.title || newQuiz.questions?.length === 0) {
-      alert("Please provide a title and at least one question.");
+    setError(null);
+    if (!newQuiz.title?.trim()) {
+      setError("Please provide a title for the assessment protocol.");
+      return;
+    }
+
+    if (!newQuiz.questions || newQuiz.questions.length === 0) {
+      setError("Please add at least one question to the assessment.");
       return;
     }
     
@@ -399,9 +405,10 @@ export default function ProfessorDash({ user }: Props) {
       // Deep clean questions to remove undefined values
       const cleanedQuestions = (newQuiz.questions || []).map(q => {
         const cleanQ: any = {
-          id: q.id,
-          text: q.text,
-          type: q.type
+          id: q.id || Math.random().toString(36).substr(2, 9),
+          text: q.text || "",
+          type: q.type || "mcq",
+          marks: q.marks !== undefined ? q.marks : (q.type === 'mcq' ? 1 : 2)
         };
         if (q.options) cleanQ.options = q.options;
         if (q.correctOption !== undefined) cleanQ.correctOption = q.correctOption;
@@ -417,7 +424,7 @@ export default function ProfessorDash({ user }: Props) {
         // Restricted edit mode: find existing quiz and ONLY update access key
         const existingQuiz = quizzes.find(q => q.id === editingQuizId);
         if (!existingQuiz) {
-          alert("Original quiz not found.");
+          setError("Original quiz not found.");
           return;
         }
         quizData = {
@@ -434,14 +441,14 @@ export default function ProfessorDash({ user }: Props) {
             professorId: isAdmin ? undefined : user.uid 
           });
           if (subs.length > 0) {
-            alert("Unauthorized Modification: Results have already been recorded for this protocol. Structural changes are now prohibited.");
+            setError("Unauthorized Modification: Results have already been recorded for this protocol. Structural changes are now prohibited.");
             return;
           }
         }
 
         quizData = {
           id: quizId,
-          title: newQuiz.title!,
+          title: newQuiz.title.trim(),
           description: newQuiz.description || "",
           imageUrl: newQuiz.imageUrl || "",
           questions: cleanedQuestions,
@@ -463,10 +470,11 @@ export default function ProfessorDash({ user }: Props) {
       setIsCreating(false);
       setEditingQuizId(null);
       setIsRestrictedEdit(false);
+      setError(null);
       setNewQuiz({ title: "", description: "", imageUrl: "", durationMinutes: 10, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "" });
-    } catch (err) {
-      console.error(err);
-      setError("Failed to save quiz protocol.");
+    } catch (err: any) {
+      console.error("Save quiz error:", err);
+      setError(err?.message || "Failed to save quiz protocol. Please try again.");
     } finally {
       setIsCommitting(false);
     }
@@ -651,7 +659,25 @@ export default function ProfessorDash({ user }: Props) {
             onClick={() => {
               setEditingQuizId(null);
               setIsRestrictedEdit(false);
-              setNewQuiz({ title: "", description: "", imageUrl: "", durationMinutes: 10, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "" });
+              setError(null);
+              setNewQuiz({ 
+                title: "", 
+                description: "", 
+                imageUrl: "", 
+                durationMinutes: 10, 
+                questions: [{
+                  id: Math.random().toString(36).substr(2, 9),
+                  text: "",
+                  type: "mcq",
+                  options: ["Option A", "Option B", "Option C", "Option D"],
+                  correctOption: 0,
+                  marks: 1
+                }], 
+                isActive: false, 
+                targetSection: "All", 
+                targetSections: ["All"], 
+                accessCode: "" 
+              });
               setIsCreating(true);
             }}
             className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-600/10 border border-indigo-500/30 whitespace-nowrap"
@@ -874,6 +900,13 @@ export default function ProfessorDash({ user }: Props) {
             </div>
 
             <div className="space-y-8">
+              {error && (
+                <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-4 text-rose-400 text-xs flex items-center justify-between">
+                  <span><strong>Error:</strong> {error}</span>
+                  <button onClick={() => setError(null)} className="text-rose-400 hover:text-rose-200 font-bold text-xs uppercase tracking-wider ml-4">Dismiss</button>
+                </div>
+              )}
+
               {isRestrictedEdit && (
                 <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 text-amber-400 text-xs flex items-center gap-3">
                   <AlertTriangle className="w-5 h-5 flex-shrink-0 text-amber-500 animate-pulse" />

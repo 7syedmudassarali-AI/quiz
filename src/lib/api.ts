@@ -195,17 +195,14 @@ async function runWithFailover<T>(
   d1Op: () => Promise<T>,
   fallbackValue: T
 ): Promise<T> {
-  if (isD1Healthy) {
+  try {
+    return await d1Op();
+  } catch (err) {
+    console.warn("Cloudflare D1 read failed:", err);
     try {
-      return await d1Op();
-    } catch (d1Err) {
-      console.warn("Cloudflare D1 read unavailable:", d1Err);
-      return fallbackValue;
-    }
-  } else {
-    try {
-      return await d1Op();
-    } catch (err) {
+      return await firestoreOp();
+    } catch (fsErr) {
+      console.warn("Fallback read failed:", fsErr);
       return fallbackValue;
     }
   }
@@ -219,10 +216,10 @@ async function writeWithSync(
   try {
     await d1Op();
     markD1Healthy(true);
-  } catch (err) {
-    console.warn("Cloudflare D1 write failed:", err);
+  } catch (err: any) {
+    console.warn("Cloudflare D1 write error:", err);
     markD1Healthy(false);
-    throw err;
+    throw new Error(err?.message || "Cloudflare D1 database operation failed");
   }
 }
 
