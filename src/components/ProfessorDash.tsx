@@ -669,7 +669,7 @@ export default function ProfessorDash({ user }: Props) {
                   id: Math.random().toString(36).substr(2, 9),
                   text: "",
                   type: "mcq",
-                  options: ["Option A", "Option B", "Option C", "Option D"],
+                  options: ["", "", "", ""],
                   correctOption: 0,
                   marks: 1
                 }], 

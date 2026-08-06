@@ -1,72 +1,9 @@
 import { UserProfile, Quiz, Submission, Section } from "../types";
-import { 
-  collection, 
-  doc, 
-  getDoc, 
-  setDoc, 
-  getDocs, 
-  deleteDoc, 
-  query, 
-  where 
-} from "firebase/firestore";
-import { db, auth } from "./firebase";
 import { offlineStorage } from "./offlineStorage";
 
-enum OperationType {
-  CREATE = "create",
-  UPDATE = "update",
-  DELETE = "delete",
-  LIST = "list",
-  GET = "get",
-  WRITE = "write",
-}
+// --- Cloudflare D1 Integration ---
 
-interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
-}
-
-function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo: auth.currentUser?.providerData?.map(provider => ({
-        providerId: provider.providerId,
-        email: provider.email,
-      })) || []
-    },
-    operationType,
-    path
-  };
-  console.error("Firestore Error: ", JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
-}
-
-// --- Cloudflare D1 Integration & Failover System ---
-
-let isFirestoreHealthy = false;
 let isD1Healthy = true;
-
-function markFirestoreHealthy(healthy: boolean) {
-  isFirestoreHealthy = false; // User requested to stop using Firestore
-}
 
 function markD1Healthy(healthy: boolean) {
   if (isD1Healthy !== healthy) {
@@ -227,11 +164,7 @@ export const api = {
   // Users
   async getUser(uid: string): Promise<UserProfile | null> {
     return runWithFailover(
-      async () => {
-        const snap = await getDoc(doc(db, "users", uid));
-        if (!snap.exists()) return null;
-        return snap.data() as UserProfile;
-      },
+      async () => null,
       async () => {
         const rows = await d1Query("SELECT * FROM users WHERE uid = ?", [uid]);
         if (rows.length === 0) return null;
@@ -244,15 +177,7 @@ export const api = {
   async getUserByEmail(email: string): Promise<UserProfile | null> {
     const emailLower = email.trim().toLowerCase();
     return runWithFailover(
-      async () => {
-        const q = query(collection(db, "users"), where("email", "==", emailLower));
-        const snap = await getDocs(q);
-        let found: UserProfile | null = null;
-        snap.forEach((docSnap) => {
-          found = docSnap.data() as UserProfile;
-        });
-        return found;
-      },
+      async () => null,
       async () => {
         const rows = await d1Query("SELECT * FROM users WHERE LOWER(email) = ?", [emailLower]);
         if (rows.length === 0) return null;
@@ -265,26 +190,7 @@ export const api = {
   async saveUser(profile: UserProfile): Promise<void> {
     const emailLower = profile.email ? profile.email.trim().toLowerCase() : "";
     await writeWithSync(
-      async () => {
-        await setDoc(doc(db, "users", profile.uid), profile, { merge: true });
-        if (emailLower) {
-          if (profile.role === "admin") {
-            await setDoc(doc(db, "whitelisted_admins", emailLower), { 
-              email: emailLower, 
-              updatedAt: Date.now() 
-            }).catch((err) => {
-              console.warn("api: Failed to write to whitelisted_admins:", err);
-            });
-          } else if (profile.role === "professor") {
-            await setDoc(doc(db, "whitelisted_professors", emailLower), { 
-              email: emailLower, 
-              updatedAt: Date.now() 
-            }).catch((err) => {
-              console.warn("api: Failed to write to whitelisted_professors:", err);
-            });
-          }
-        }
-      },
+      async () => {},
       async () => {
         await d1Query(
           "INSERT OR REPLACE INTO users (uid, email, role, displayName, photoURL, sections, assignedSections, allowedAdminUids, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -314,20 +220,7 @@ export const api = {
   // Quizzes
   async getQuizzes(professorId?: string): Promise<Quiz[]> {
     return runWithFailover(
-      async () => {
-        let q;
-        if (professorId) {
-          q = query(collection(db, "quizzes"), where("professorId", "==", professorId));
-        } else {
-          q = collection(db, "quizzes");
-        }
-        const snap = await getDocs(q);
-        const quizzes: Quiz[] = [];
-        snap.forEach((docSnap) => {
-          quizzes.push(docSnap.data() as Quiz);
-        });
-        return quizzes;
-      },
+      async () => [],
       async () => {
         let rows;
         if (professorId) {
@@ -343,11 +236,7 @@ export const api = {
 
   async getQuiz(id: string): Promise<Quiz | null> {
     return runWithFailover(
-      async () => {
-        const snap = await getDoc(doc(db, "quizzes", id));
-        if (!snap.exists()) return null;
-        return snap.data() as Quiz;
-      },
+      async () => null,
       async () => {
         const rows = await d1Query("SELECT * FROM quizzes WHERE id = ?", [id]);
         if (rows.length === 0) return null;
@@ -359,9 +248,7 @@ export const api = {
 
   async saveQuiz(quiz: Quiz): Promise<void> {
     await writeWithSync(
-      async () => {
-        await setDoc(doc(db, "quizzes", quiz.id), quiz, { merge: true });
-      },
+      async () => {},
       async () => {
         await d1Query(
           "INSERT OR REPLACE INTO quizzes (id, title, description, professorId, imageUrl, questions, startTime, durationMinutes, isActive, targetSection, targetSections, accessCode, createdAt, deployedAt, sectionAverages) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -389,30 +276,7 @@ export const api = {
 
   async deleteQuiz(id: string): Promise<void> {
     await writeWithSync(
-      async () => {
-        let subsSnap;
-        if (auth.currentUser) {
-          const userDoc = await getDoc(doc(db, "users", auth.currentUser.uid));
-          const userData = userDoc.exists() ? userDoc.data() as UserProfile : null;
-          const role = userData?.role || "student";
-
-          if (role === "admin") {
-            subsSnap = await getDocs(query(collection(db, "submissions"), where("quizId", "==", id)));
-          } else {
-            subsSnap = await getDocs(query(collection(db, "submissions"), where("professorId", "==", auth.currentUser.uid)));
-          }
-        } else {
-          subsSnap = await getDocs(query(collection(db, "submissions"), where("quizId", "==", id)));
-        }
-
-        for (const subDoc of subsSnap.docs) {
-          if (subDoc.data().quizId === id) {
-            await deleteDoc(doc(db, "submissions", subDoc.id));
-          }
-        }
-
-        await deleteDoc(doc(db, "quizzes", id));
-      },
+      async () => {},
       async () => {
         await d1Query("DELETE FROM submissions WHERE quizId = ?", [id]);
         await d1Query("DELETE FROM quizzes WHERE id = ?", [id]);
@@ -423,32 +287,7 @@ export const api = {
   // Submissions
   async getSubmissions(filters: { quizId?: string; studentId?: string; professorId?: string }): Promise<Submission[]> {
     const remoteSubs = await runWithFailover(
-      async () => {
-        const collRef = collection(db, "submissions");
-        let snap;
-        if (filters.studentId) {
-          snap = await getDocs(query(collRef, where("studentId", "==", filters.studentId)));
-        } else if (filters.professorId) {
-          snap = await getDocs(query(collRef, where("professorId", "==", filters.professorId)));
-        } else if (filters.quizId) {
-          snap = await getDocs(query(collRef, where("quizId", "==", filters.quizId)));
-        } else {
-          snap = await getDocs(collRef);
-        }
-        
-        const submissions: Submission[] = [];
-        snap.forEach((docSnap) => {
-          const data = docSnap.data() as Submission;
-          let match = true;
-          if (filters.studentId && data.studentId !== filters.studentId) match = false;
-          if (filters.quizId && data.quizId !== filters.quizId) match = false;
-          if (filters.professorId && data.professorId !== filters.professorId) match = false;
-          if (match) {
-            submissions.push(data);
-          }
-        });
-        return submissions;
-      },
+      async () => [],
       async () => {
         let querySql = "SELECT * FROM submissions";
         const params: any[] = [];
@@ -510,18 +349,16 @@ export const api = {
   },
 
   async saveSubmission(submission: Submission): Promise<void> {
-    // 1. Save to encrypted offline storage immediately so local UI reads reflect the update even if quota is hit
+    // 1. Save to encrypted offline storage immediately so local UI reads reflect the update
     try {
       offlineStorage.saveOfflineSubmission(submission);
     } catch (err) {
       console.warn("Failed to cache offline submission:", err);
     }
 
-    // 2. Sync to cloud / backend
+    // 2. Sync to cloud D1 SQL
     await writeWithSync(
-      async () => {
-        await setDoc(doc(db, "submissions", submission.id), submission, { merge: true });
-      },
+      async () => {},
       async () => {
         await d1Query(
           "INSERT OR REPLACE INTO submissions (id, quizId, professorId, studentId, studentEmail, answers, submittedAt, score, totalMCQs, gradedScore, gradedFeedback, violations) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -546,9 +383,7 @@ export const api = {
 
   async deleteSubmission(id: string): Promise<void> {
     await writeWithSync(
-      async () => {
-        await deleteDoc(doc(db, "submissions", id));
-      },
+      async () => {},
       async () => {
         await d1Query("DELETE FROM submissions WHERE id = ?", [id]);
       }
@@ -558,14 +393,7 @@ export const api = {
   // Admin / Sections
   async getUsers(): Promise<UserProfile[]> {
     return runWithFailover(
-      async () => {
-        const snap = await getDocs(collection(db, "users"));
-        const users: UserProfile[] = [];
-        snap.forEach((docSnap) => {
-          users.push(docSnap.data() as UserProfile);
-        });
-        return users;
-      },
+      async () => [],
       async () => {
         const rows = await d1Query("SELECT * FROM users ORDER BY createdAt DESC");
         return rows.map(mapUser).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -576,15 +404,7 @@ export const api = {
 
   async getProfessors(): Promise<UserProfile[]> {
     return runWithFailover(
-      async () => {
-        const q = query(collection(db, "users"), where("role", "==", "professor"));
-        const snap = await getDocs(q);
-        const professors: UserProfile[] = [];
-        snap.forEach((docSnap) => {
-          professors.push(docSnap.data() as UserProfile);
-        });
-        return professors;
-      },
+      async () => [],
       async () => {
         const rows = await d1Query("SELECT * FROM users WHERE role = 'professor' ORDER BY createdAt DESC");
         return rows.map(mapUser).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -595,27 +415,7 @@ export const api = {
 
   async deleteUser(uid: string): Promise<void> {
     await writeWithSync(
-      async () => {
-        try {
-          const userRef = doc(db, "users", uid);
-          const userSnap = await getDoc(userRef);
-          if (userSnap.exists()) {
-            const profile = userSnap.data() as UserProfile;
-            if (profile.email) {
-              const emailLower = profile.email.trim().toLowerCase();
-              if (profile.role === "admin") {
-                await deleteDoc(doc(db, "whitelisted_admins", emailLower)).catch(() => {});
-              } else if (profile.role === "professor") {
-                await deleteDoc(doc(db, "whitelisted_professors", emailLower)).catch(() => {});
-              }
-            }
-          }
-        } catch (err) {
-          console.warn("api: Safe lookup for user whitelist cleanup failed:", err);
-        }
-        
-        await deleteDoc(doc(db, "users", uid));
-      },
+      async () => {},
       async () => {
         try {
           const rows = await d1Query("SELECT * FROM users WHERE uid = ?", [uid]);
@@ -640,14 +440,7 @@ export const api = {
 
   async getSections(): Promise<Section[]> {
     return runWithFailover(
-      async () => {
-        const snap = await getDocs(collection(db, "academic_sections"));
-        const sections: Section[] = [];
-        snap.forEach((docSnap) => {
-          sections.push(docSnap.data() as Section);
-        });
-        return sections;
-      },
+      async () => [],
       async () => {
         const rows = await d1Query("SELECT * FROM academic_sections ORDER BY createdAt DESC");
         return rows.map(mapSection).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -658,9 +451,7 @@ export const api = {
 
   async saveSection(section: Section): Promise<void> {
     await writeWithSync(
-      async () => {
-        await setDoc(doc(db, "academic_sections", section.id), section, { merge: true });
-      },
+      async () => {},
       async () => {
         await d1Query(
           "INSERT OR REPLACE INTO academic_sections (id, name, adminUid, createdAt) VALUES (?, ?, ?, ?)",
@@ -672,9 +463,7 @@ export const api = {
 
   async deleteSection(id: string): Promise<void> {
     await writeWithSync(
-      async () => {
-        await deleteDoc(doc(db, "academic_sections", id));
-      },
+      async () => {},
       async () => {
         await d1Query("DELETE FROM academic_sections WHERE id = ?", [id]);
       }
