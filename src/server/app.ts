@@ -124,6 +124,54 @@ const tables = [
   `CREATE TABLE IF NOT EXISTS whitelisted_professors (
     email TEXT PRIMARY KEY,
     updatedAt INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS activity_logs (
+    id TEXT PRIMARY KEY,
+    type TEXT,
+    action TEXT,
+    details TEXT,
+    userEmail TEXT,
+    userRole TEXT,
+    quizId TEXT,
+    severity TEXT,
+    metadata TEXT,
+    timestamp INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS complaints (
+    id TEXT PRIMARY KEY,
+    studentId TEXT,
+    studentName TEXT,
+    studentEmail TEXT,
+    subject TEXT,
+    category TEXT,
+    description TEXT,
+    quizId TEXT,
+    quizTitle TEXT,
+    sectionId TEXT,
+    status TEXT,
+    adminResponse TEXT,
+    resolvedBy TEXT,
+    resolvedAt INTEGER,
+    createdAt INTEGER,
+    updatedAt INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT,
+    updatedAt INTEGER,
+    updatedBy TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS broadcast_notifications (
+    id TEXT PRIMARY KEY,
+    title TEXT,
+    message TEXT,
+    audience TEXT,
+    severity TEXT,
+    isActive INTEGER,
+    showAsPopup INTEGER,
+    createdAt INTEGER,
+    createdBy TEXT,
+    expiresAt INTEGER
   )`
 ];
 
@@ -182,6 +230,18 @@ export async function initD1Tables() {
         // Safe to ignore duplicate column errors
       }
     }
+
+    // Auto-clean complaints resolved or closed more than 7 days ago
+    try {
+      const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      await queryD1(
+        "DELETE FROM complaints WHERE (status = 'resolved' OR status = 'closed') AND resolvedAt IS NOT NULL AND resolvedAt <= ?",
+        [sevenDaysAgo]
+      );
+    } catch (e) {
+      // safe
+    }
+
     isInitialized = true;
     console.log("Cloudflare D1 Tables Initialized successfully!");
   } catch (err) {

@@ -1,59 +1,81 @@
 import { auth } from "../lib/firebase";
-import { UserProfile } from "../types";
-import { LogOut, GraduationCap, UserCircle } from "lucide-react";
+import { UserProfile, NavTab } from "../types";
+import { LogOut, GraduationCap, UserCircle, Menu } from "lucide-react";
 
 interface Props {
   user: UserProfile;
+  currentTab?: NavTab;
+  onOpenMobileMenu?: () => void;
 }
 
-export default function Navbar({ user }: Props) {
+export default function Navbar({ user, currentTab, onOpenMobileMenu }: Props) {
+  const tabTitles: Record<NavTab, string> = {
+    "overview": user.role === "admin" ? "Admin Control Hub" : user.role === "professor" ? "Faculty Assessment Console" : "Student Testing Portal",
+    "accounts": "Accounts & Directory Registry",
+    "access": "Access Management & Protocol Matrix",
+    "logs": "System Audit & Security Logs",
+    "monthly-records": "Monthly Quizzes Taken Record Check",
+    "complaints": "Complaints & Support Resolution Center"
+  };
+
   return (
-    <nav className="h-20 border-b border-slate-800 bg-slate-900/40 backdrop-blur-2xl flex items-center justify-between px-10 sticky top-0 z-40">
-      <div className="flex items-center gap-4">
-        <div className="w-10 h-10 bg-[#0a182d] rounded-xl flex items-center justify-center font-bold text-amber-400 shadow-lg border border-amber-500/40">
-          <GraduationCap className="w-5 h-5 text-amber-400" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-100 uppercase leading-none">
-            UET <span className="text-amber-400">Portal</span>
-          </h1>
-          <p className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.3em] mt-1 leading-none">Management Core</p>
+    <nav className="h-20 border-b border-slate-800 bg-slate-900/60 backdrop-blur-2xl flex items-center justify-between px-4 sm:px-8 sticky top-0 z-20">
+      <div className="flex items-center gap-3">
+        {onOpenMobileMenu && (
+          <button
+            onClick={onOpenMobileMenu}
+            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl border border-slate-700 md:hidden"
+            aria-label="Open Navigation Menu"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        )}
+
+        <div className="flex items-center gap-3">
+          <div className="sm:hidden w-8 h-8 bg-[#0a182d] rounded-lg flex items-center justify-center font-bold text-amber-400 border border-amber-500/40 shrink-0">
+            <GraduationCap className="w-4 h-4 text-amber-400" />
+          </div>
+          <div>
+            <h1 className="text-sm font-bold tracking-tight text-slate-100 uppercase leading-none truncate">
+              {currentTab ? tabTitles[currentTab] : "Management Core"}
+            </h1>
+            <p className="text-[9px] text-indigo-400 font-mono tracking-wider mt-1 leading-none">
+              UET Assessment Enterprise Platform
+            </p>
+          </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-8">
-        <div className="hidden lg:flex items-center gap-3 px-4 py-1.5 bg-slate-950/50 rounded-full border border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-widest shadow-inner">
-          <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]"></div>
-          {user.role === 'admin' ? 'Strategic Registry' : 'Edge Connectivity Operational'}
+      <div className="flex items-center gap-4 sm:gap-6">
+        <div className="hidden md:flex items-center gap-2.5 px-3 py-1.5 bg-slate-950/60 rounded-full border border-slate-800 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+          <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
+          Cloudflare D1 SQL Online
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <div className="text-right hidden sm:block">
             <p className="text-xs font-bold text-slate-100 uppercase tracking-tight">{user.displayName}</p>
-            <p className="text-[10px] text-indigo-400 font-mono lowercase tracking-normal leading-none mt-1">
+            <p className="text-[10px] text-indigo-400 font-mono lowercase tracking-normal leading-none mt-0.5">
               {user.email}
             </p>
           </div>
           <div className="relative group">
-            <div className="absolute inset-0 bg-indigo-600 rounded-2xl blur-lg opacity-0 group-hover:opacity-20 transition-opacity"></div>
             {user.photoURL ? (
-              <img src={user.photoURL} alt={user.displayName} className="w-10 h-10 rounded-2xl border-2 border-slate-800 hover:border-indigo-500 transition-all relative z-10 object-cover" referrerPolicy="no-referrer" />
+              <img src={user.photoURL} alt={user.displayName} className="w-9 h-9 rounded-xl border border-slate-700 object-cover" referrerPolicy="no-referrer" />
             ) : (
-              <div className="w-10 h-10 rounded-2xl bg-slate-800 flex items-center justify-center text-xs text-slate-400 border-2 border-slate-800 hover:border-indigo-500 transition-all relative z-10 font-bold">
-                {user.displayName?.substring(0, 2).toUpperCase() || <UserCircle className="w-6 h-6" />}
+              <div className="w-9 h-9 rounded-xl bg-slate-800 flex items-center justify-center text-xs text-slate-300 border border-slate-700 font-bold">
+                {user.displayName?.substring(0, 2).toUpperCase() || <UserCircle className="w-5 h-5" />}
               </div>
             )}
           </div>
         </div>
-        
-        <div className="h-10 w-px bg-slate-800"></div>
 
         <button
           onClick={() => auth.signOut()}
-          className="p-3 bg-slate-800 hover:bg-red-500/10 text-slate-400 hover:text-red-400 rounded-2xl border border-slate-700 hover:border-red-500/30 transition-all shadow-lg"
-          title="De-authorise Session"
+          className="p-2 sm:p-2.5 bg-slate-800 hover:bg-red-500/10 text-slate-400 hover:text-red-400 rounded-xl border border-slate-700 hover:border-red-500/30 transition-all"
+          title="Sign Out"
         >
-          <LogOut className="w-5 h-5" />
+          <LogOut className="w-4 h-4" />
         </button>
       </div>
     </nav>

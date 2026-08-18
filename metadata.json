@@ -1,6 +1,6 @@
 {
   "name": "Quiz App",
-  "description": "A quiz application with Firebase Auth and Cloudflare database integration.",
+  "description": "Assessment portal with PDF download access security controls, role-based login broadcast popup announcements, Cloudflare D1 persistence, and audit logging.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

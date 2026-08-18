@@ -1,4 +1,17 @@
-import { UserProfile, Quiz, Submission, Section } from "../types";
+import { 
+  UserProfile, 
+  Quiz, 
+  Submission, 
+  Section, 
+  ActivityLog, 
+  LogSeverity, 
+  Complaint, 
+  ComplaintStatus, 
+  AccessPermissions, 
+  BroadcastNotification, 
+  NotificationAudience, 
+  NotificationSeverity 
+} from "../types";
 import { offlineStorage } from "./offlineStorage";
 
 // --- Cloudflare D1 Integration ---
@@ -123,6 +136,64 @@ function mapSubmission(row: any): Submission {
     gradedScore: row.gradedScore !== null && row.gradedScore !== undefined && row.gradedScore !== "" ? Number(row.gradedScore) : undefined,
     gradedFeedback: row.gradedFeedback || undefined,
     violations: violationsList
+  };
+}
+
+function mapLog(row: any): ActivityLog {
+  let parsedMeta: any = undefined;
+  if (typeof row.metadata === "string") {
+    try { parsedMeta = JSON.parse(row.metadata); } catch (e) { parsedMeta = undefined; }
+  } else if (row.metadata && typeof row.metadata === "object") {
+    parsedMeta = row.metadata;
+  }
+
+  return {
+    id: String(row.id || Math.random().toString(36).substring(2, 9)),
+    type: (row.type as any) || "system",
+    action: String(row.action || "System Event"),
+    details: String(row.details || ""),
+    userEmail: row.userEmail ? String(row.userEmail) : undefined,
+    userRole: row.userRole ? String(row.userRole) : undefined,
+    quizId: row.quizId ? String(row.quizId) : undefined,
+    severity: (row.severity as LogSeverity) || "info",
+    timestamp: Number(row.timestamp) || Date.now(),
+    metadata: parsedMeta
+  };
+}
+
+function mapComplaint(row: any): Complaint {
+  return {
+    id: String(row.id || Math.random().toString(36).substring(2, 9)),
+    studentId: String(row.studentId || ""),
+    studentName: String(row.studentName || "Student"),
+    studentEmail: String(row.studentEmail || ""),
+    subject: String(row.subject || ""),
+    category: (row.category as any) || "other",
+    description: String(row.description || ""),
+    quizId: row.quizId ? String(row.quizId) : undefined,
+    quizTitle: row.quizTitle ? String(row.quizTitle) : undefined,
+    sectionId: row.sectionId ? String(row.sectionId) : undefined,
+    status: (row.status as ComplaintStatus) || "open",
+    adminResponse: row.adminResponse ? String(row.adminResponse) : undefined,
+    resolvedBy: row.resolvedBy ? String(row.resolvedBy) : undefined,
+    resolvedAt: row.resolvedAt ? Number(row.resolvedAt) : undefined,
+    createdAt: Number(row.createdAt) || Date.now(),
+    updatedAt: Number(row.updatedAt) || Date.now()
+  };
+}
+
+function mapBroadcastNotification(row: any): BroadcastNotification {
+  return {
+    id: String(row.id || Math.random().toString(36).substring(2, 9)),
+    title: String(row.title || "Notification"),
+    message: String(row.message || ""),
+    audience: (row.audience as NotificationAudience) || "all",
+    severity: (row.severity as NotificationSeverity) || "info",
+    isActive: row.isActive === 1 || row.isActive === true,
+    showAsPopup: row.showAsPopup === 1 || row.showAsPopup === true,
+    createdAt: Number(row.createdAt) || Date.now(),
+    createdBy: row.createdBy ? String(row.createdBy) : undefined,
+    expiresAt: row.expiresAt ? Number(row.expiresAt) : undefined
   };
 }
 
@@ -285,7 +356,7 @@ export const api = {
   },
 
   // Submissions
-  async getSubmissions(filters: { quizId?: string; studentId?: string; professorId?: string }): Promise<Submission[]> {
+  async getSubmissions(filters: { quizId?: string; studentId?: string; professorId?: string } = {}): Promise<Submission[]> {
     const remoteSubs = await runWithFailover(
       async () => [],
       async () => {
@@ -468,6 +539,557 @@ export const api = {
         await d1Query("DELETE FROM academic_sections WHERE id = ?", [id]);
       }
     );
+  },
+
+  // System & Audit Logs
+  async getLogs(limit: number = 200): Promise<ActivityLog[]> {
+    return runWithFailover(
+      async () => [],
+      async () => {
+        try {
+          const rows = await d1Query("SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT ?", [limit]);
+          const d1Logs = rows.map(mapLog);
+
+          // If database logs are empty or sparse, supplement with auto-derived audit logs from submissions, quizzes, and users
+          const autoLogs: ActivityLog[] = [];
+          
+          try {
+            const [quizzes, submissions, users] = await Promise.all([
+              d1Query("SELECT * FROM quizzes ORDER BY createdAt DESC LIMIT 50"),
+              d1Query("SELECT * FROM submissions ORDER BY submittedAt DESC LIMIT 100"),
+              d1Query("SELECT * FROM users ORDER BY createdAt DESC LIMIT 50")
+            ]);
+
+            quizzes.forEach((q: any) => {
+              if (q.createdAt) {
+                autoLogs.push({
+                  id: `quiz_log_${q.id}`,
+                  type: "quiz",
+                  action: "Quiz Created / Configured",
+                  details: `Assessment '${q.title || q.id}' created with ${q.durationMinutes || 10}m duration for target section '${q.targetSection || "All"}'`,
+                  quizId: q.id,
+                  userRole: "professor",
+                  severity: "info",
+                  timestamp: Number(q.createdAt)
+                });
+              }
+              if (q.isActive) {
+                autoLogs.push({
+                  id: `quiz_deploy_${q.id}`,
+                  type: "quiz",
+                  action: "Quiz Active / Protocol Deployed",
+                  details: `Assessment '${q.title || q.id}' is currently marked ACTIVE for candidate testing`,
+                  quizId: q.id,
+                  userRole: "professor",
+                  severity: "info",
+                  timestamp: Number(q.deployedAt || q.createdAt || Date.now())
+                });
+              }
+            });
+
+            submissions.forEach((s: any) => {
+              let violations: any[] = [];
+              try { violations = typeof s.violations === "string" ? JSON.parse(s.violations) : (s.violations || []); } catch (e) {}
+              
+              const hasViolations = violations.length > 0;
+              autoLogs.push({
+                id: `sub_log_${s.id}`,
+                type: hasViolations ? "violation" : "submission",
+                action: hasViolations ? "Submission with Proctoring Alerts" : "Quiz Completed & Submitted",
+                details: `Student ${s.studentEmail || s.studentId} submitted quiz '${s.quizId}' with score ${s.score ?? s.gradedScore ?? "N/A"}${hasViolations ? ` (${violations.length} breach events)` : ""}`,
+                userEmail: s.studentEmail,
+                userRole: "student",
+                quizId: s.quizId,
+                severity: hasViolations ? "security" : "info",
+                timestamp: Number(s.submittedAt),
+                metadata: { violationsCount: violations.length, score: s.score }
+              });
+
+              if (hasViolations) {
+                violations.forEach((v: any, vIdx: number) => {
+                  autoLogs.push({
+                    id: `v_log_${s.id}_${vIdx}`,
+                    type: "violation",
+                    action: "Security Integrity Violation",
+                    details: `Candidate ${s.studentEmail} triggered proctor anomaly: ${v.type || "Tab/Window Switch Detected"}`,
+                    userEmail: s.studentEmail,
+                    userRole: "student",
+                    quizId: s.quizId,
+                    severity: "warning",
+                    timestamp: Number(v.timestamp || s.submittedAt)
+                  });
+                });
+              }
+            });
+
+            users.forEach((u: any) => {
+              if (u.createdAt) {
+                autoLogs.push({
+                  id: `user_reg_${u.uid}`,
+                  type: "account",
+                  action: "Account Registered / Verified",
+                  details: `User ${u.displayName || u.email} granted role '${u.role || "student"}' in database`,
+                  userEmail: u.email,
+                  userRole: u.role,
+                  severity: u.role === "admin" ? "security" : "info",
+                  timestamp: Number(u.createdAt)
+                });
+              }
+            });
+          } catch (deriveErr) {
+            console.warn("Could not derive supplemental logs:", deriveErr);
+          }
+
+          // Merge both d1Logs and autoLogs deduplicating by ID and sorting desc by timestamp
+          const allMap = new Map<string, ActivityLog>();
+          d1Logs.forEach(l => allMap.set(l.id, l));
+          autoLogs.forEach(l => {
+            if (!allMap.has(l.id)) allMap.set(l.id, l);
+          });
+
+          return Array.from(allMap.values())
+            .sort((a, b) => b.timestamp - a.timestamp)
+            .slice(0, limit);
+        } catch (err) {
+          console.warn("Failed to fetch activity logs from D1:", err);
+          return [];
+        }
+      },
+      []
+    );
+  },
+
+  async logActivity(log: Omit<ActivityLog, "id" | "timestamp"> & { id?: string; timestamp?: number }): Promise<void> {
+    const id = log.id || `log_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const timestamp = log.timestamp || Date.now();
+    try {
+      await d1Query(
+        "INSERT INTO activity_logs (id, type, action, details, userEmail, userRole, quizId, severity, metadata, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+          id,
+          log.type,
+          log.action,
+          log.details,
+          log.userEmail || null,
+          log.userRole || null,
+          log.quizId || null,
+          log.severity || "info",
+          log.metadata ? JSON.stringify(log.metadata) : null,
+          timestamp
+        ]
+      );
+    } catch (err) {
+      console.warn("Failed to persist activity log to D1:", err);
+    }
+  },
+
+  async clearLogs(): Promise<void> {
+    try {
+      await d1Query("DELETE FROM activity_logs");
+    } catch (err) {
+      console.warn("Failed to clear activity logs:", err);
+    }
+  },
+
+  async deleteLog(logId: string): Promise<void> {
+    try {
+      await d1Query("DELETE FROM activity_logs WHERE id = ?", [logId]);
+    } catch (err) {
+      console.warn("Failed to delete activity log:", err);
+    }
+  },
+
+  async deleteLogs(logIds: string[]): Promise<void> {
+    if (!logIds || logIds.length === 0) return;
+    try {
+      const placeholders = logIds.map(() => "?").join(",");
+      await d1Query(`DELETE FROM activity_logs WHERE id IN (${placeholders})`, logIds);
+    } catch (err) {
+      console.warn("Failed to delete activity logs in batch:", err);
+    }
+  },
+
+  // Complaints & Grievance Management
+  async purgeExpiredComplaints(): Promise<number> {
+    const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    try {
+      const rows = await d1Query(
+        "SELECT id FROM complaints WHERE (status = 'resolved' OR status = 'closed') AND resolvedAt IS NOT NULL AND resolvedAt <= ?",
+        [sevenDaysAgo]
+      );
+      if (rows && rows.length > 0) {
+        await d1Query(
+          "DELETE FROM complaints WHERE (status = 'resolved' OR status = 'closed') AND resolvedAt IS NOT NULL AND resolvedAt <= ?",
+          [sevenDaysAgo]
+        );
+        console.log(`[Auto-Purge] Automatically deleted ${rows.length} resolved complaints older than 7 days.`);
+      }
+      return rows?.length || 0;
+    } catch (err) {
+      console.warn("Failed to auto-purge expired complaints:", err);
+      return 0;
+    }
+  },
+
+  async getComplaints(filters?: { studentId?: string; status?: string }): Promise<Complaint[]> {
+    // Automatically purge complaints resolved more than 7 days ago
+    await this.purgeExpiredComplaints().catch(() => {});
+
+    return runWithFailover(
+      async () => [],
+      async () => {
+        let sql = "SELECT * FROM complaints";
+        const params: any[] = [];
+        const conditions: string[] = [];
+
+        if (filters?.studentId) {
+          conditions.push("studentId = ?");
+          params.push(filters.studentId);
+        }
+        if (filters?.status && filters.status !== "all") {
+          conditions.push("status = ?");
+          params.push(filters.status);
+        }
+
+        if (conditions.length > 0) {
+          sql += " WHERE " + conditions.join(" AND ");
+        }
+        sql += " ORDER BY createdAt DESC";
+
+        const rows = await d1Query(sql, params);
+        return rows.map(mapComplaint);
+      },
+      []
+    );
+  },
+
+  async saveComplaint(complaint: Omit<Complaint, "id" | "createdAt" | "updatedAt" | "status"> & { id?: string; status?: ComplaintStatus }): Promise<Complaint> {
+    const id = complaint.id || `cmp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const now = Date.now();
+    const fullComplaint: Complaint = {
+      id,
+      studentId: complaint.studentId,
+      studentName: complaint.studentName,
+      studentEmail: complaint.studentEmail,
+      subject: complaint.subject,
+      category: complaint.category,
+      description: complaint.description,
+      quizId: complaint.quizId,
+      quizTitle: complaint.quizTitle,
+      sectionId: complaint.sectionId,
+      status: complaint.status || "open",
+      adminResponse: undefined,
+      resolvedBy: undefined,
+      resolvedAt: undefined,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query(
+          `INSERT OR REPLACE INTO complaints (
+            id, studentId, studentName, studentEmail, subject, category,
+            description, quizId, quizTitle, sectionId, status,
+            adminResponse, resolvedBy, resolvedAt, createdAt, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            fullComplaint.id,
+            fullComplaint.studentId,
+            fullComplaint.studentName,
+            fullComplaint.studentEmail,
+            fullComplaint.subject,
+            fullComplaint.category,
+            fullComplaint.description,
+            fullComplaint.quizId || null,
+            fullComplaint.quizTitle || null,
+            fullComplaint.sectionId || null,
+            fullComplaint.status,
+            fullComplaint.adminResponse || null,
+            fullComplaint.resolvedBy || null,
+            fullComplaint.resolvedAt || null,
+            fullComplaint.createdAt,
+            fullComplaint.updatedAt
+          ]
+        );
+      }
+    );
+
+    // Auto record in activity logs
+    await this.logActivity({
+      type: "complaint",
+      action: "Complaint Filed",
+      details: `Student ${fullComplaint.studentName} (${fullComplaint.studentEmail}) filed a complaint: '${fullComplaint.subject}' [${fullComplaint.category}]`,
+      userEmail: fullComplaint.studentEmail,
+      userRole: "student",
+      quizId: fullComplaint.quizId,
+      severity: "warning"
+    });
+
+    return fullComplaint;
+  },
+
+  async updateComplaintStatus(
+    id: string,
+    status: ComplaintStatus,
+    adminResponse?: string,
+    resolvedBy?: string
+  ): Promise<void> {
+    const now = Date.now();
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query(
+          `UPDATE complaints SET 
+            status = ?, 
+            adminResponse = COALESCE(?, adminResponse), 
+            resolvedBy = COALESCE(?, resolvedBy), 
+            resolvedAt = CASE WHEN ? IN ('resolved', 'closed') THEN ? ELSE resolvedAt END,
+            updatedAt = ? 
+           WHERE id = ?`,
+          [
+            status,
+            adminResponse || null,
+            resolvedBy || null,
+            status,
+            now,
+            now,
+            id
+          ]
+        );
+      }
+    );
+
+    // Log the resolution action
+    await this.logActivity({
+      type: "complaint",
+      action: `Complaint ${status.toUpperCase().replace("_", " ")}`,
+      details: `Complaint ${id} status updated to '${status}' by ${resolvedBy || "Admin"}. Response: ${adminResponse ? `"${adminResponse.substring(0, 60)}..."` : "None"}`,
+      userEmail: resolvedBy,
+      userRole: "admin",
+      severity: status === "resolved" ? "info" : "warning"
+    });
+  },
+
+  async deleteComplaint(id: string, deletedBy?: string): Promise<void> {
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query("DELETE FROM complaints WHERE id = ?", [id]);
+      }
+    );
+
+    // Auto record in activity logs
+    await this.logActivity({
+      type: "complaint",
+      action: "Complaint Deleted",
+      details: `Complaint ticket ${id} was deleted by ${deletedBy || "Admin"}`,
+      userEmail: deletedBy,
+      userRole: "admin",
+      severity: "warning"
+    });
+  },
+
+  async deleteResolvedComplaints(onlyOlderThanDays: number = 7, adminEmail?: string): Promise<number> {
+    const cutoff = Date.now() - (onlyOlderThanDays * 24 * 60 * 60 * 1000);
+    const rows = await d1Query(
+      "SELECT id FROM complaints WHERE (status = 'resolved' OR status = 'closed') AND (resolvedAt IS NULL OR resolvedAt <= ?)",
+      [cutoff]
+    );
+    const count = rows?.length || 0;
+    if (count > 0) {
+      await writeWithSync(
+        async () => {},
+        async () => {
+          await d1Query(
+            "DELETE FROM complaints WHERE (status = 'resolved' OR status = 'closed') AND (resolvedAt IS NULL OR resolvedAt <= ?)",
+            [cutoff]
+          );
+        }
+      );
+
+      await this.logActivity({
+        type: "complaint",
+        action: "Batch Complaint Deletion",
+        details: `Purged ${count} resolved complaint tickets (> ${onlyOlderThanDays} days old) by ${adminEmail || "Admin"}`,
+        userEmail: adminEmail,
+        userRole: "admin",
+        severity: "info"
+      });
+    }
+    return count;
+  },
+
+  // --- Access Permissions & PDF Download Controls ---
+  async getAccessPermissions(): Promise<AccessPermissions> {
+    return runWithFailover(
+      async () => ({
+        allowProfessorAnswerKeyDownload: true,
+        allowProfessorReportPDFDownload: true
+      }),
+      async () => {
+        const rows = await d1Query("SELECT * FROM app_settings WHERE key = 'access_permissions'");
+        if (rows && rows.length > 0) {
+          try {
+            const parsed = JSON.parse(rows[0].value);
+            return {
+              allowProfessorAnswerKeyDownload: parsed.allowProfessorAnswerKeyDownload ?? true,
+              allowProfessorReportPDFDownload: parsed.allowProfessorReportPDFDownload ?? true,
+              updatedAt: rows[0].updatedAt,
+              updatedBy: rows[0].updatedBy
+            };
+          } catch (e) {
+            // default fallback
+          }
+        }
+        return {
+          allowProfessorAnswerKeyDownload: true,
+          allowProfessorReportPDFDownload: true
+        };
+      },
+      {
+        allowProfessorAnswerKeyDownload: true,
+        allowProfessorReportPDFDownload: true
+      }
+    );
+  },
+
+  async updateAccessPermissions(perms: Partial<AccessPermissions>, updatedBy?: string): Promise<AccessPermissions> {
+    const current = await this.getAccessPermissions();
+    const updated: AccessPermissions = {
+      ...current,
+      ...perms,
+      updatedAt: Date.now(),
+      updatedBy: updatedBy || current.updatedBy || "Admin"
+    };
+
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query(
+          "INSERT OR REPLACE INTO app_settings (key, value, updatedAt, updatedBy) VALUES (?, ?, ?, ?)",
+          ["access_permissions", JSON.stringify(updated), updated.updatedAt, updated.updatedBy]
+        );
+      }
+    );
+
+    await this.logActivity({
+      type: "system",
+      action: "Access Security Permissions Updated",
+      details: `Professor PDF downloads updated: Answer Key [${updated.allowProfessorAnswerKeyDownload ? "UNLOCKED" : "LOCKED"}], Student PDF Report [${updated.allowProfessorReportPDFDownload ? "UNLOCKED" : "LOCKED"}] by ${updated.updatedBy}`,
+      userEmail: updatedBy,
+      userRole: "admin",
+      severity: "info"
+    });
+
+    return updated;
+  },
+
+  // --- Role-Based Broadcast Login Notifications ---
+  async getBroadcastNotifications(userRole?: string): Promise<BroadcastNotification[]> {
+    return runWithFailover(
+      async () => [],
+      async () => {
+        let sql = "SELECT * FROM broadcast_notifications";
+        const params: any[] = [];
+
+        if (userRole && userRole !== "admin") {
+          sql += " WHERE isActive = 1 AND (audience = 'all' OR audience = ?)";
+          params.push(userRole);
+        }
+        sql += " ORDER BY createdAt DESC";
+
+        const rows = await d1Query(sql, params);
+        return rows.map(mapBroadcastNotification);
+      },
+      []
+    );
+  },
+
+  async saveBroadcastNotification(notification: Omit<BroadcastNotification, "id" | "createdAt"> & { id?: string }): Promise<BroadcastNotification> {
+    const id = notification.id || `notif_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const now = Date.now();
+    const fullNotification: BroadcastNotification = {
+      id,
+      title: notification.title,
+      message: notification.message,
+      audience: notification.audience,
+      severity: notification.severity,
+      isActive: notification.isActive,
+      showAsPopup: notification.showAsPopup,
+      createdAt: now,
+      createdBy: notification.createdBy,
+      expiresAt: notification.expiresAt
+    };
+
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query(
+          "INSERT OR REPLACE INTO broadcast_notifications (id, title, message, audience, severity, isActive, showAsPopup, createdAt, createdBy, expiresAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          [
+            fullNotification.id,
+            fullNotification.title,
+            fullNotification.message,
+            fullNotification.audience,
+            fullNotification.severity,
+            fullNotification.isActive ? 1 : 0,
+            fullNotification.showAsPopup ? 1 : 0,
+            fullNotification.createdAt,
+            fullNotification.createdBy || null,
+            fullNotification.expiresAt || null
+          ]
+        );
+      }
+    );
+
+    await this.logActivity({
+      type: "system",
+      action: "Broadcast Notification Published",
+      details: `Notification '${fullNotification.title}' created for audience: ${fullNotification.audience.toUpperCase()} (Popup: ${fullNotification.showAsPopup ? "Yes" : "No"})`,
+      userEmail: fullNotification.createdBy,
+      userRole: "admin",
+      severity: fullNotification.severity === "urgent" ? "warning" : "info"
+    });
+
+    return fullNotification;
+  },
+
+  async toggleNotificationStatus(id: string, isActive: boolean, adminEmail?: string): Promise<void> {
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query("UPDATE broadcast_notifications SET isActive = ? WHERE id = ?", [isActive ? 1 : 0, id]);
+      }
+    );
+
+    await this.logActivity({
+      type: "system",
+      action: "Notification Status Toggled",
+      details: `Notification ${id} set to ${isActive ? "ACTIVE" : "INACTIVE"} by ${adminEmail || "Admin"}`,
+      userEmail: adminEmail,
+      userRole: "admin",
+      severity: "info"
+    });
+  },
+
+  async deleteBroadcastNotification(id: string, adminEmail?: string): Promise<void> {
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query("DELETE FROM broadcast_notifications WHERE id = ?", [id]);
+      }
+    );
+
+    await this.logActivity({
+      type: "system",
+      action: "Broadcast Notification Deleted",
+      details: `Notification ticket ${id} deleted by ${adminEmail || "Admin"}`,
+      userEmail: adminEmail,
+      userRole: "admin",
+      severity: "warning"
+    });
   }
 };
 

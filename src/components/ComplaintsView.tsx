@@ -1,0 +1,1029 @@
+import { useState, useEffect, FormEvent, MouseEvent } from "react";
+import { api } from "../lib/api";
+import { Complaint, ComplaintCategory, ComplaintStatus, UserProfile, Quiz, Section } from "../types";
+import { 
+  MessageSquareWarning, 
+  Search, 
+  Plus, 
+  CheckCircle2, 
+  Clock, 
+  AlertCircle, 
+  X, 
+  RefreshCw, 
+  Loader2, 
+  Send, 
+  ShieldCheck, 
+  Trash2, 
+  Download, 
+  GraduationCap, 
+  CheckCircle, 
+  HelpCircle, 
+  Timer, 
+  AlertTriangle,
+  Lock,
+  Info
+} from "lucide-react";
+import * as XLSX from "xlsx";
+
+interface ComplaintsViewProps {
+  currentUser: UserProfile;
+}
+
+export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
+  const isStudent = currentUser.role === "student";
+  const isAdmin = currentUser.role === "admin";
+  const isFaculty = currentUser.role === "professor" || isAdmin;
+
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Filter & Search states
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+
+  // Modal / Form states
+  const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
+
+  // In-App Deletion Modal State (Eliminates window.confirm iframe blocks)
+  const [complaintToDelete, setComplaintToDelete] = useState<Complaint | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showBatchPurgeModal, setShowBatchPurgeModal] = useState<boolean>(false);
+  const [batchPurgeType, setBatchPurgeType] = useState<"older7" | "allResolved">("older7");
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // New Complaint Form
+  const [formData, setFormData] = useState({
+    subject: "",
+    category: "quiz_issue" as ComplaintCategory,
+    quizId: "",
+    sectionId: "",
+    description: ""
+  });
+
+  // Admin Response / Resolution State
+  const [adminResponseText, setAdminResponseText] = useState("");
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [complaintList, quizList, secList] = await Promise.all([
+        api.getComplaints(isStudent ? { studentId: currentUser.uid } : undefined),
+        api.getQuizzes(),
+        api.getSections()
+      ]);
+      setComplaints(complaintList);
+      setQuizzes(quizList);
+      setSections(secList);
+    } catch (err) {
+      console.error("Failed to load complaints data:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [currentUser.uid, currentUser.role]);
+
+  // Handle Form Submission by Student
+  const handleSubmitComplaint = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!formData.subject.trim() || !formData.description.trim()) return;
+
+    try {
+      setSubmitting(true);
+      const targetQuiz = quizzes.find(q => q.id === formData.quizId);
+      
+      const newComplaint = await api.saveComplaint({
+        studentId: currentUser.uid,
+        studentName: currentUser.displayName || "Student",
+        studentEmail: currentUser.email,
+        subject: formData.subject.trim(),
+        category: formData.category,
+        description: formData.description.trim(),
+        quizId: formData.quizId || undefined,
+        quizTitle: targetQuiz?.title || undefined,
+        sectionId: formData.sectionId || currentUser.sections?.[0] || undefined
+      });
+
+      setComplaints(prev => [newComplaint, ...prev]);
+      setShowSubmitModal(false);
+      setFormData({
+        subject: "",
+        category: "quiz_issue",
+        quizId: "",
+        sectionId: "",
+        description: ""
+      });
+      showToast("Complaint submitted successfully to administration.");
+    } catch (err) {
+      console.error("Failed to submit complaint:", err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle Admin / Faculty Status Update & Resolution
+  const handleUpdateStatus = async (complaintId: string, status: ComplaintStatus) => {
+    try {
+      setIsUpdatingStatus(true);
+      const now = Date.now();
+      await api.updateComplaintStatus(
+        complaintId,
+        status,
+        adminResponseText.trim() || undefined,
+        currentUser.email
+      );
+
+      setComplaints(prev =>
+        prev.map(c => {
+          if (c.id === complaintId) {
+            return {
+              ...c,
+              status,
+              adminResponse: adminResponseText.trim() || c.adminResponse,
+              resolvedBy: currentUser.email,
+              resolvedAt: status === "resolved" ? now : c.resolvedAt,
+              updatedAt: now
+            };
+          }
+          return c;
+        })
+      );
+
+      if (selectedComplaint && selectedComplaint.id === complaintId) {
+        setSelectedComplaint(prev => prev ? {
+          ...prev,
+          status,
+          adminResponse: adminResponseText.trim() || prev.adminResponse,
+          resolvedBy: currentUser.email,
+          resolvedAt: status === "resolved" ? now : prev.resolvedAt,
+          updatedAt: now
+        } : null);
+      }
+
+      setAdminResponseText("");
+      showToast(`Complaint status updated to '${status.toUpperCase().replace("_", " ")}'. ${status === "resolved" ? "Delete button is now unlocked." : ""}`);
+    } catch (err) {
+      console.error("Failed to update complaint status:", err);
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  // Initiate In-App Deletion
+  const triggerDelete = (complaint: Complaint, e?: MouseEvent) => {
+    if (e) e.stopPropagation();
+    
+    // Condition: Deletion is unlocked once the issue is resolved
+    if (complaint.status !== "resolved") {
+      showToast("Notice: Issues must be marked as 'Resolved' before they can be deleted.");
+      return;
+    }
+    
+    setComplaintToDelete(complaint);
+  };
+
+  // Confirm and Execute Deletion via In-App Modal (Bypasses window.confirm iframe restriction)
+  const confirmDeleteComplaint = async () => {
+    if (!complaintToDelete) return;
+    try {
+      setIsDeleting(true);
+      await api.deleteComplaint(complaintToDelete.id, currentUser.email);
+      setComplaints(prev => prev.filter(c => c.id !== complaintToDelete.id));
+      if (selectedComplaint?.id === complaintToDelete.id) {
+        setSelectedComplaint(null);
+      }
+      showToast(`Complaint ticket #${complaintToDelete.id.substring(0, 8)} deleted successfully.`);
+      setComplaintToDelete(null);
+    } catch (err) {
+      console.error("Failed to delete complaint:", err);
+      showToast("Error deleting complaint ticket. Please try again.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // Batch Purge In-App Execution
+  const confirmBatchPurge = async () => {
+    try {
+      setIsDeleting(true);
+      const days = batchPurgeType === "older7" ? 7 : 0;
+      const count = await api.deleteResolvedComplaints(days, currentUser.email);
+      await loadData();
+      if (selectedComplaint && selectedComplaint.status === "resolved") {
+        setSelectedComplaint(null);
+      }
+      setShowBatchPurgeModal(false);
+      showToast(`Successfully purged ${count} resolved complaint tickets.`);
+    } catch (err) {
+      console.error("Failed to purge complaints:", err);
+      showToast("Error during batch purge.");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // Filtered Complaints
+  const filteredComplaints = complaints.filter(c => {
+    const matchesSearch = 
+      c.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.studentEmail.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.quizTitle && c.quizTitle.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    const matchesStatus = statusFilter === "all" || c.status === statusFilter;
+    const matchesCategory = categoryFilter === "all" || c.category === categoryFilter;
+
+    return matchesSearch && matchesStatus && matchesCategory;
+  });
+
+  // KPI Calculations
+  const totalCount = complaints.length;
+  const openCount = complaints.filter(c => c.status === "open").length;
+  const inProgressCount = complaints.filter(c => c.status === "in_progress").length;
+  const resolvedCount = complaints.filter(c => c.status === "resolved").length;
+
+  // Export to Excel
+  const exportComplaintsToExcel = () => {
+    const wb = XLSX.utils.book_new();
+    const rows = filteredComplaints.map(c => ({
+      "Ticket ID": c.id,
+      "Date Filed": new Date(c.createdAt).toLocaleString(),
+      "Student Name": c.studentName,
+      "Student Email": c.studentEmail,
+      "Subject": c.subject,
+      "Category": c.category.toUpperCase().replace("_", " "),
+      "Related Quiz": c.quizTitle || "N/A",
+      "Section": c.sectionId || "N/A",
+      "Status": c.status.toUpperCase().replace("_", " "),
+      "Description": c.description,
+      "Admin Resolution Remark": c.adminResponse || "None",
+      "Resolved By": c.resolvedBy || "N/A",
+      "Resolution Date": c.resolvedAt ? new Date(c.resolvedAt).toLocaleString() : "Pending",
+      "Auto-Deletion Scheduled": c.status === "resolved" && c.resolvedAt 
+        ? new Date(c.resolvedAt + 7 * 24 * 60 * 60 * 1000).toLocaleString() 
+        : "N/A"
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, "Complaints");
+    XLSX.writeFile(wb, `UET_Grievance_Complaints_${new Date().toISOString().split("T")[0]}.xlsx`);
+  };
+
+  const getCategoryBadge = (cat: ComplaintCategory) => {
+    switch (cat) {
+      case "quiz_issue":
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">Quiz Problem</span>;
+      case "technical":
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30">Technical Glitch</span>;
+      case "grading":
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/30">Grading Discrepancy</span>;
+      case "access":
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/30">Access & Key</span>;
+      default:
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">General</span>;
+    }
+  };
+
+  const getStatusBadge = (status: ComplaintStatus) => {
+    switch (status) {
+      case "open":
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30">
+            <AlertCircle className="w-3.5 h-3.5" />
+            OPEN
+          </span>
+        );
+      case "in_progress":
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+            <Clock className="w-3.5 h-3.5" />
+            IN PROGRESS
+          </span>
+        );
+      case "resolved":
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            RESOLVED
+          </span>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const renderAutoDeleteBadge = (item: Complaint) => {
+    if (item.status !== "resolved") return null;
+    const resolvedAt = item.resolvedAt || item.updatedAt || item.createdAt;
+    const autoDeleteAt = resolvedAt + (7 * 24 * 60 * 60 * 1000);
+    const msLeft = autoDeleteAt - Date.now();
+    const daysLeft = Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
+
+    return (
+      <span 
+        className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-rose-300 bg-rose-950/40 border border-rose-500/30 px-2 py-0.5 rounded-md"
+        title={`Auto-deletion scheduled on ${new Date(autoDeleteAt).toLocaleString()}`}
+      >
+        <Timer className="w-3 h-3 text-rose-400" />
+        {daysLeft <= 0 ? "Auto-purging" : `Auto-deletes in ${daysLeft}d`}
+      </span>
+    );
+  };
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Toast Message Notification */}
+      {toastMessage && (
+        <div className="fixed top-6 right-6 z-50 bg-slate-900 border border-amber-500/50 text-slate-100 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-top-4 duration-200 max-w-md">
+          <Info className="w-5 h-5 text-amber-400 shrink-0" />
+          <span className="text-xs font-medium">{toastMessage}</span>
+          <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-slate-200 ml-auto">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+        <div className="flex items-center gap-3">
+          <div className="p-3 bg-amber-500/20 text-amber-400 rounded-2xl border border-amber-500/30 shadow-lg shadow-amber-950/50">
+            <MessageSquareWarning className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-black tracking-tight text-slate-100 uppercase">
+              {isStudent ? "Student Support &" : "Complaint"} <span className="text-amber-400">Resolution Center</span>
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {isStudent 
+                ? "Submit issues regarding quizzes, grading discrepancies, access codes, or technical glitches" 
+                : "Review student grievances, examine details, submit administrative responses, and resolve tickets"}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={loadData}
+            className="p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl border border-slate-800 transition-colors"
+            title="Refresh tickets"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </button>
+
+          {isStudent && (
+            <button
+              onClick={() => setShowSubmitModal(true)}
+              className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl shadow-lg shadow-amber-500/20 border border-amber-400 transition-all text-xs flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              File New Complaint
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Auto-Deletion Policy Notice Banner */}
+      <div className="bg-slate-900/90 border border-amber-500/20 rounded-2xl p-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 shrink-0">
+            <Timer className="w-4 h-4" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-200">
+              Automatic 7-Day Resolution Purge & Admin Deletion Policy
+            </p>
+            <p className="text-[11px] text-slate-400">
+              When an issue is marked as <span className="text-emerald-400 font-bold">Resolved</span>, the delete option becomes active for administrators, and the ticket is automatically deleted after 7 days.
+            </p>
+          </div>
+        </div>
+
+        {isAdmin && (
+          <button
+            onClick={() => {
+              setBatchPurgeType("allResolved");
+              setShowBatchPurgeModal(true);
+            }}
+            className="px-3 py-1.5 bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 text-[11px] font-bold rounded-xl border border-slate-700 hover:border-rose-500/30 transition-all shrink-0 flex items-center gap-1.5"
+          >
+            <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+            Delete All Resolved
+          </button>
+        )}
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Complaints</p>
+            <MessageSquareWarning className="w-4 h-4 text-slate-400" />
+          </div>
+          <p className="text-2xl font-black text-slate-100 mt-2">{totalCount}</p>
+          <p className="text-[10px] text-slate-500 mt-1">{isStudent ? "Submitted by you" : "In database"}</p>
+        </div>
+
+        <div className="bg-rose-950/20 border border-rose-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold text-rose-400 uppercase tracking-wider">Pending / Open</p>
+            <AlertCircle className="w-4 h-4 text-rose-400" />
+          </div>
+          <p className="text-2xl font-black text-rose-200 mt-2">{openCount}</p>
+          <p className="text-[10px] text-rose-500/70 mt-1">Requires review & action</p>
+        </div>
+
+        <div className="bg-amber-950/20 border border-amber-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold text-amber-400 uppercase tracking-wider">In Progress</p>
+            <Clock className="w-4 h-4 text-amber-400" />
+          </div>
+          <p className="text-2xl font-black text-amber-200 mt-2">{inProgressCount}</p>
+          <p className="text-[10px] text-amber-500/70 mt-1">Currently investigated</p>
+        </div>
+
+        <div className="bg-emerald-950/20 border border-emerald-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Resolved</p>
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          </div>
+          <p className="text-2xl font-black text-emerald-200 mt-2">{resolvedCount}</p>
+          <p className="text-[10px] text-emerald-500/70 mt-1">Deletable & Auto-purges in 7d</p>
+        </div>
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {["all", "open", "in_progress", "resolved"].map((st) => (
+            <button
+              key={st}
+              onClick={() => setStatusFilter(st)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all uppercase tracking-wider ${
+                statusFilter === st
+                  ? "bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20"
+                  : "bg-slate-900/80 text-slate-400 hover:text-slate-200 border border-slate-800"
+              }`}
+            >
+              {st.replace("_", " ")}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[220px]">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by keyword, student or quiz..."
+              className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-medium"
+          >
+            <option value="all">All Categories</option>
+            <option value="quiz_issue">Quiz Problem</option>
+            <option value="technical">Technical Glitch</option>
+            <option value="grading">Grading Discrepancy</option>
+            <option value="access">Access & Key</option>
+            <option value="other">General Grievance</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Main Complaints List and Detail Panel */}
+      {loading ? (
+        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-16 text-center text-slate-400">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-amber-500 mb-3" />
+          <p className="text-sm font-bold text-slate-200">Loading Support & Grievance Tickets...</p>
+        </div>
+      ) : filteredComplaints.length === 0 ? (
+        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-12 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-3 text-amber-400">
+            <HelpCircle className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-bold text-slate-200">No Complaints Found</h3>
+          <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+            {isStudent 
+              ? "You haven't filed any support complaints matching this filter. Click 'File New Complaint' above to submit an issue." 
+              : "There are no student complaints currently matching your filter criteria."}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Complaints Table/List */}
+          <div className={`space-y-3 ${selectedComplaint ? "lg:col-span-6" : "lg:col-span-12"}`}>
+            {filteredComplaints.map((item) => {
+              const isSelected = selectedComplaint?.id === item.id;
+              const isResolved = item.status === "resolved";
+
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => {
+                    setSelectedComplaint(item);
+                    setAdminResponseText(item.adminResponse || "");
+                  }}
+                  className={`group bg-slate-900/70 border rounded-2xl p-4 transition-all cursor-pointer hover:border-amber-500/50 relative ${
+                    isSelected 
+                      ? "border-amber-500 bg-amber-950/10 shadow-lg shadow-amber-950/30" 
+                      : "border-slate-800/80 hover:bg-slate-800/40"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {getStatusBadge(item.status)}
+                        {getCategoryBadge(item.category)}
+                        {renderAutoDeleteBadge(item)}
+                        <span className="text-[10px] text-slate-500 font-mono">
+                          #{item.id.substring(0, 10)}
+                        </span>
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-100 truncate">
+                        {item.subject}
+                      </h4>
+                      <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                        {item.description}
+                      </p>
+                    </div>
+
+                    <div className="text-right shrink-0 space-y-1">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <span className="text-[10px] text-slate-500 block">
+                          {new Date(item.createdAt).toLocaleDateString()}
+                        </span>
+
+                        {isAdmin && (
+                          <button
+                            onClick={(e) => triggerDelete(item, e)}
+                            className={`p-1.5 rounded-lg border transition-all ${
+                              isResolved 
+                                ? "text-rose-400 hover:text-white hover:bg-rose-600 bg-rose-500/10 border-rose-500/30 cursor-pointer shadow-sm" 
+                                : "text-slate-600 bg-slate-950/40 border-slate-800/50 cursor-not-allowed"
+                            }`}
+                            title={
+                              isResolved 
+                                ? "Admin: Delete resolved ticket" 
+                                : "Delete unlocked after issue is marked as Resolved"
+                            }
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {item.adminResponse && (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                          <CheckCircle className="w-3 h-3" /> Responded
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                    <div className="flex items-center gap-2 truncate">
+                      <GraduationCap className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                      <span className="text-slate-300 font-bold truncate">{item.studentName}</span>
+                      <span className="text-slate-500 truncate font-mono">({item.studentEmail})</span>
+                    </div>
+
+                    {item.quizTitle && (
+                      <span className="text-[10px] text-amber-300/80 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20 truncate max-w-[150px]">
+                        Quiz: {item.quizTitle}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Selected Complaint Detail & Admin Resolution Panel */}
+          {selectedComplaint && (
+            <div className="lg:col-span-6 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-xl sticky top-6">
+              <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
+                    {getStatusBadge(selectedComplaint.status)}
+                    {getCategoryBadge(selectedComplaint.category)}
+                    {renderAutoDeleteBadge(selectedComplaint)}
+                    <span className="text-xs text-slate-500 font-mono">ID: {selectedComplaint.id}</span>
+                  </div>
+                  <h3 className="text-lg font-black text-slate-100">
+                    {selectedComplaint.subject}
+                  </h3>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {isAdmin && (
+                    <button
+                      onClick={() => triggerDelete(selectedComplaint)}
+                      disabled={selectedComplaint.status !== "resolved"}
+                      className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition-all flex items-center gap-1.5 ${
+                        selectedComplaint.status === "resolved"
+                          ? "text-rose-400 hover:text-white bg-rose-500/10 hover:bg-rose-600 border-rose-500/30 cursor-pointer shadow-md shadow-rose-950/50"
+                          : "text-slate-500 bg-slate-950/40 border-slate-800 cursor-not-allowed opacity-60"
+                      }`}
+                      title={
+                        selectedComplaint.status === "resolved"
+                          ? "Permanently Delete Ticket"
+                          : "Issue must be resolved before it can be deleted"
+                      }
+                    >
+                      {selectedComplaint.status !== "resolved" ? (
+                        <Lock className="w-3.5 h-3.5 text-slate-500" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                      Delete
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setSelectedComplaint(null)}
+                    className="p-2 text-slate-400 hover:text-slate-200 bg-slate-800 rounded-xl transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Student and Ticket Meta Info */}
+              <div className="grid grid-cols-2 gap-3 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80 text-xs">
+                <div>
+                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Candidate / Student</p>
+                  <p className="font-bold text-slate-200 mt-0.5">{selectedComplaint.studentName}</p>
+                  <p className="text-[11px] text-slate-400 font-mono truncate">{selectedComplaint.studentEmail}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Filed Timestamp</p>
+                  <p className="text-slate-200 mt-0.5">{new Date(selectedComplaint.createdAt).toLocaleString()}</p>
+                  {selectedComplaint.sectionId && (
+                    <p className="text-[11px] text-indigo-400 mt-0.5">Section: {selectedComplaint.sectionId}</p>
+                  )}
+                </div>
+                {selectedComplaint.quizTitle && (
+                  <div className="col-span-2 pt-2 border-t border-slate-800/60">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Associated Assessment</p>
+                    <p className="font-bold text-amber-300 mt-0.5">{selectedComplaint.quizTitle}</p>
+                  </div>
+                )}
+                {selectedComplaint.status === "resolved" && selectedComplaint.resolvedAt && (
+                  <div className="col-span-2 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400 flex items-center gap-1">
+                      <Timer className="w-3.5 h-3.5 text-rose-400" />
+                      Auto-Purge Expiry:
+                    </span>
+                    <span className="font-mono text-rose-300 font-bold">
+                      {new Date(selectedComplaint.resolvedAt + 7 * 24 * 60 * 60 * 1000).toLocaleString()}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Complaint Description */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Student Description</h4>
+                <div className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-4 text-xs text-slate-300 leading-relaxed whitespace-pre-wrap">
+                  {selectedComplaint.description}
+                </div>
+              </div>
+
+              {/* Official Response History */}
+              {selectedComplaint.adminResponse && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                      Administrative Resolution & Feedback
+                    </h4>
+                    {selectedComplaint.resolvedAt && (
+                      <span className="text-[10px] text-slate-500">
+                        {new Date(selectedComplaint.resolvedAt).toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="bg-emerald-950/20 border border-emerald-500/30 rounded-xl p-4 text-xs text-emerald-200 leading-relaxed whitespace-pre-wrap">
+                    {selectedComplaint.adminResponse}
+                    {selectedComplaint.resolvedBy && (
+                      <p className="text-[10px] text-emerald-400/70 mt-2 font-mono">
+                        Handled by: {selectedComplaint.resolvedBy}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Administrative Resolution & Action Controls (Admin & Faculty) */}
+              {isFaculty && (
+                <div className="space-y-4 pt-4 border-t border-slate-800">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
+                      Resolve or Update Ticket
+                    </h4>
+                    <span className="text-[10px] text-slate-500 font-mono">Status Control</span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-bold text-slate-400 block">
+                      Resolution Remarks / Student Feedback
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={adminResponseText}
+                      onChange={(e) => setAdminResponseText(e.target.value)}
+                      placeholder="Type your official administrative feedback or instructions for the student here..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      disabled={isUpdatingStatus}
+                      onClick={() => handleUpdateStatus(selectedComplaint.id, "in_progress")}
+                      className="px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <Clock className="w-3.5 h-3.5" />
+                      Mark In Progress
+                    </button>
+
+                    <button
+                      disabled={isUpdatingStatus}
+                      onClick={() => handleUpdateStatus(selectedComplaint.id, "resolved")}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-600/20 flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {isUpdatingStatus ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                      Resolve Issue (Unlocks Delete)
+                    </button>
+
+                    {isAdmin && (
+                      <button
+                        onClick={() => triggerDelete(selectedComplaint)}
+                        disabled={selectedComplaint.status !== "resolved"}
+                        className={`px-3 py-2 text-xs font-bold rounded-xl border transition-all ml-auto flex items-center gap-1.5 ${
+                          selectedComplaint.status === "resolved"
+                            ? "bg-rose-600 hover:bg-rose-500 text-white border-rose-500 shadow-md shadow-rose-950/50 cursor-pointer"
+                            : "bg-slate-950 text-slate-600 border-slate-800 cursor-not-allowed opacity-60"
+                        }`}
+                        title={
+                          selectedComplaint.status === "resolved"
+                            ? "Permanently Delete Ticket"
+                            : "Delete unlocks after issue is marked Resolved"
+                        }
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete Ticket
+                      </button>
+                    )}
+                  </div>
+
+                  {isAdmin && selectedComplaint.status !== "resolved" && (
+                    <p className="text-[11px] text-amber-400/80 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-xl flex items-center gap-2">
+                      <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      Deletion is protected: Click <strong>&apos;Resolve Issue&apos;</strong> above to resolve the complaint and enable the Delete button.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* In-App Single Complaint Deletion Modal (100% Reliable in iframe) */}
+      {complaintToDelete && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-rose-500/30 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-rose-500/20 text-rose-400 rounded-2xl border border-rose-500/30">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-100">Permanently Delete Ticket?</h3>
+                <p className="text-xs text-slate-400 font-mono">#{complaintToDelete.id}</p>
+              </div>
+            </div>
+
+            <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-xs space-y-1.5">
+              <p className="text-slate-300 font-bold">{complaintToDelete.subject}</p>
+              <p className="text-slate-400 text-[11px]">
+                Filed by: {complaintToDelete.studentName} ({complaintToDelete.studentEmail})
+              </p>
+              <div className="pt-2 flex items-center gap-2">
+                <span className="text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                  Status: {complaintToDelete.status.toUpperCase()}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-400">
+              This will permanently remove the complaint record and associated logs from the database. This action cannot be undone.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setComplaintToDelete(null)}
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={confirmDeleteComplaint}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs transition-all shadow-lg shadow-rose-600/30 flex items-center gap-2 disabled:opacity-50"
+              >
+                {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* In-App Batch Purge Modal */}
+      {showBatchPurgeModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-rose-500/30 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-rose-500/20 text-rose-400 rounded-2xl border border-rose-500/30">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-100">
+                  {batchPurgeType === "older7" ? "Purge Resolved Complaints (>7 Days)" : "Delete All Resolved Tickets"}
+                </h3>
+                <p className="text-xs text-slate-400">Database cleanup operation</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {batchPurgeType === "older7" 
+                ? "This will delete all tickets that were marked Resolved more than 7 days ago."
+                : "This will immediately delete ALL currently resolved tickets regardless of resolution date."}
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setShowBatchPurgeModal(false)}
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={confirmBatchPurge}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs transition-all shadow-lg shadow-rose-600/30 flex items-center gap-2 disabled:opacity-50"
+              >
+                {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                Execute Purge
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Student Submit Complaint Modal */}
+      {showSubmitModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
+                  <MessageSquareWarning className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-100">File Support Complaint</h3>
+                  <p className="text-[11px] text-slate-400">Direct escalation to faculty & platform administration</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowSubmitModal(false)}
+                className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitComplaint} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-300">
+                  Subject / Summary <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Timer stopped abruptly on Midterm Exam"
+                  value={formData.subject}
+                  onChange={(e) => setFormData(prev => ({ ...prev, subject: e.target.value }))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500 font-medium"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-300">
+                    Category <span className="text-rose-400">*</span>
+                  </label>
+                  <select
+                    value={formData.category}
+                    onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value as ComplaintCategory }))}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="quiz_issue">Quiz Technical Issue</option>
+                    <option value="technical">Platform Glitch</option>
+                    <option value="grading">Grading Discrepancy</option>
+                    <option value="access">Access Code / Password</option>
+                    <option value="other">General Grievance</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-300">
+                    Related Quiz (Optional)
+                  </label>
+                  <select
+                    value={formData.quizId}
+                    onChange={(e) => setFormData(prev => ({ ...prev, quizId: e.target.value }))}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="">None / General</option>
+                    {quizzes.map((q) => (
+                      <option key={q.id} value={q.id}>
+                        {q.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-300">
+                  Detailed Description <span className="text-rose-400">*</span>
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  placeholder="Please describe what happened in detail, including question numbers, timestamps, or unexpected errors..."
+                  value={formData.description}
+                  onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500 leading-relaxed"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowSubmitModal(false)}
+                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-lg shadow-amber-500/20 flex items-center gap-2 disabled:opacity-50"
+                >
+                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  Submit Complaint
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

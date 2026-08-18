@@ -69,3 +69,67 @@ export interface Submission {
     timestamp: number;
   }[];
 }
+
+export type LogSeverity = "info" | "warning" | "error" | "security";
+
+export type ActivityLogType = "auth" | "quiz" | "submission" | "violation" | "account" | "section" | "complaint" | "system";
+
+export interface ActivityLog {
+  id: string;
+  type: ActivityLogType;
+  action: string;
+  details: string;
+  userEmail?: string;
+  userRole?: string;
+  quizId?: string;
+  severity: LogSeverity;
+  timestamp: number;
+  metadata?: Record<string, any>;
+}
+
+export type ComplaintCategory = "quiz_issue" | "technical" | "grading" | "access" | "other";
+export type ComplaintStatus = "open" | "in_progress" | "resolved";
+
+export interface Complaint {
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  subject: string;
+  category: ComplaintCategory;
+  description: string;
+  quizId?: string;
+  quizTitle?: string;
+  sectionId?: string;
+  status: ComplaintStatus;
+  adminResponse?: string;
+  resolvedBy?: string;
+  resolvedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AccessPermissions {
+  allowProfessorAnswerKeyDownload: boolean;
+  allowProfessorReportPDFDownload: boolean;
+  updatedAt?: number;
+  updatedBy?: string;
+}
+
+export type NotificationAudience = "all" | "student" | "professor";
+export type NotificationSeverity = "info" | "warning" | "urgent" | "exam";
+
+export interface BroadcastNotification {
+  id: string;
+  title: string;
+  message: string;
+  audience: NotificationAudience;
+  severity: NotificationSeverity;
+  isActive: boolean;
+  showAsPopup: boolean;
+  createdAt: number;
+  createdBy?: string;
+  expiresAt?: number;
+}
+
+export type NavTab = "overview" | "accounts" | "access" | "logs" | "monthly-records" | "complaints";

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { api, getDynamicAccessCode } from "../lib/api";
-import { UserProfile, Quiz, Question, QuestionType, Submission, Section } from "../types";
+import { UserProfile, Quiz, Question, QuestionType, Submission, Section, AccessPermissions } from "../types";
 import { 
   Plus, 
   Trash2, 
@@ -75,6 +75,10 @@ export default function ProfessorDash({ user }: Props) {
   const [isSavingGrade, setIsSavingGrade] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(Date.now());
+  const [accessPermissions, setAccessPermissions] = useState<AccessPermissions>({
+    allowProfessorAnswerKeyDownload: true,
+    allowProfessorReportPDFDownload: true
+  });
 
   // Form State
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
@@ -97,12 +101,14 @@ export default function ProfessorDash({ user }: Props) {
 
   const loadData = useCallback(async () => {
     try {
-      const [qData, sList, uList, subList] = await Promise.all([
+      const [qData, sList, uList, subList, perms] = await Promise.all([
         api.getQuizzes(isAdmin ? undefined : user.uid),
         api.getSections(),
         api.getUsers(),
-        api.getSubmissions({ professorId: isAdmin ? undefined : user.uid })
+        api.getSubmissions({ professorId: isAdmin ? undefined : user.uid }),
+        api.getAccessPermissions()
       ]);
+      setAccessPermissions(perms);
       
       const quizIds = new Set(qData.map(q => q.id));
       const filteredSubList = subList.filter(sub => quizIds.has(sub.quizId));
@@ -594,7 +600,19 @@ export default function ProfessorDash({ user }: Props) {
     }
   };
 
+  const handleDownloadAnswerKey = (quiz: Quiz) => {
+    if (!isAdmin && !accessPermissions.allowProfessorAnswerKeyDownload) {
+      setError("Access Restricted: Downloading Answer Key PDFs has been locked by the Administrator.");
+      return;
+    }
+    downloadQuizAnswerKey(quiz);
+  };
+
   const handleDownloadReport = async (quiz: Quiz) => {
+    if (!isAdmin && !accessPermissions.allowProfessorReportPDFDownload) {
+      setError("Access Restricted: Downloading Student Performance Report PDFs has been locked by the Administrator.");
+      return;
+    }
     try {
       setError(null);
       const subs = await api.getSubmissions({ 
@@ -856,18 +874,42 @@ export default function ProfessorDash({ user }: Props) {
                     <ShieldAlert className="w-4 h-4 text-indigo-400" />
                   </button>
                   <button
-                    onClick={() => downloadQuizAnswerKey(quiz)}
-                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-emerald-400 hover:border-emerald-500/30 transition-all"
-                    title="Download Answer Key (PDF)"
+                    onClick={() => handleDownloadAnswerKey(quiz)}
+                    className={`p-2.5 rounded-lg border transition-all ${
+                      !isAdmin && !accessPermissions.allowProfessorAnswerKeyDownload
+                        ? "bg-slate-900 border-rose-500/30 text-rose-400/80 hover:border-rose-500/60"
+                        : "bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700 hover:text-emerald-400 hover:border-emerald-500/30"
+                    }`}
+                    title={
+                      !isAdmin && !accessPermissions.allowProfessorAnswerKeyDownload
+                        ? "Answer Key Downloads Locked by Administrator"
+                        : "Download Answer Key (PDF)"
+                    }
                   >
-                    <FileCheck className="w-4 h-4 text-emerald-400" />
+                    {!isAdmin && !accessPermissions.allowProfessorAnswerKeyDownload ? (
+                      <Lock className="w-4 h-4 text-rose-400" />
+                    ) : (
+                      <FileCheck className="w-4 h-4 text-emerald-400" />
+                    )}
                   </button>
                   <button
                     onClick={() => handleDownloadReport(quiz)}
-                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all"
-                    title="Download Report (PDF)"
+                    className={`p-2.5 rounded-lg border transition-all ${
+                      !isAdmin && !accessPermissions.allowProfessorReportPDFDownload
+                        ? "bg-slate-900 border-rose-500/30 text-rose-400/80 hover:border-rose-500/60"
+                        : "bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700 hover:text-slate-100"
+                    }`}
+                    title={
+                      !isAdmin && !accessPermissions.allowProfessorReportPDFDownload
+                        ? "Student PDF Reports Locked by Administrator"
+                        : "Download Report (PDF)"
+                    }
                   >
-                    <Download className="w-4 h-4" />
+                    {!isAdmin && !accessPermissions.allowProfessorReportPDFDownload ? (
+                      <Lock className="w-4 h-4 text-rose-400" />
+                    ) : (
+                      <Download className="w-4 h-4" />
+                    )}
                   </button>
                 </div>
               </div>

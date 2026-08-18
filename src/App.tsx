@@ -7,9 +7,15 @@ import { useState, useEffect } from "react";
 import { auth } from "./lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { api } from "./lib/api";
-import { UserProfile, UserRole } from "./types";
+import { UserProfile, UserRole, NavTab } from "./types";
 import Login from "./components/Login";
 import Navbar from "./components/Navbar";
+import Sidebar from "./components/Sidebar";
+import AccountsView from "./components/AccountsView";
+import AccessManagementView from "./components/AccessManagementView";
+import LogsView from "./components/LogsView";
+import MonthlyRecordsView from "./components/MonthlyRecordsView";
+import ComplaintsView from "./components/ComplaintsView";
 import ProfessorDash from "./components/ProfessorDash";
 import StudentDash from "./components/StudentDash";
 import QuizTaking from "./components/QuizTaking";
@@ -17,12 +23,18 @@ import { motion, AnimatePresence } from "motion/react";
 import { Loader2 } from "lucide-react";
 
 import AdminDash from "./components/AdminDash";
+import BroadcastPopupModal from "./components/BroadcastPopupModal";
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"dash" | "quiz">("dash");
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
+
+  // Tab & Layout state
+  const [currentTab, setCurrentTab] = useState<NavTab>("overview");
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -140,53 +152,97 @@ export default function App() {
     return <Login />;
   }
 
-  // If user exists but role is not confirmed in Firestore (shouldn't happen with setDoc)
-  // But let's handle the initial "pick role" state if we wanted to.
-  // For now, Login handles the role selection before finalizing the profile.
-
   return (
     <div className="min-h-screen bg-slate-950 text-slate-200 flex flex-col font-sans">
-      {view === "dash" && <Navbar user={user} />}
-      
-      <main className="flex-grow">
-        <AnimatePresence mode="wait">
-          {view === "dash" ? (
-            <motion.div
-              key="dash"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="p-6 md:p-12 lg:p-16"
-            >
-              <div className="max-w-7xl mx-auto">
-                {user.role === "admin" ? (
-                  <AdminDash user={user} />
-                ) : user.role === "professor" ? (
-                  <ProfessorDash user={user} />
-                ) : (
-                  <StudentDash user={user} onStartQuiz={startQuiz} />
+      <BroadcastPopupModal user={user} />
+      {view === "dash" && (
+        <Sidebar
+          user={user}
+          currentTab={currentTab}
+          onSelectTab={setCurrentTab}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+          isOpenMobile={isMobileSidebarOpen}
+          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        />
+      )}
+
+      <div
+        className={`flex-1 flex flex-col transition-all duration-300 ${
+          view === "dash" ? (isSidebarCollapsed ? "md:pl-20" : "md:pl-64") : ""
+        }`}
+      >
+        {view === "dash" && (
+          <Navbar 
+            user={user} 
+            currentTab={currentTab}
+            onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
+          />
+        )}
+        
+        <main className="flex-grow">
+          <AnimatePresence mode="wait">
+            {view === "dash" ? (
+              <motion.div
+                key={`${currentTab}_${user.uid}`}
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.2 }}
+                className="p-4 sm:p-8 lg:p-10"
+              >
+                <div className="max-w-7xl mx-auto">
+                  {currentTab === "overview" && (
+                    user.role === "admin" ? (
+                      <AdminDash user={user} />
+                    ) : user.role === "professor" ? (
+                      <ProfessorDash user={user} />
+                    ) : (
+                      <StudentDash user={user} onStartQuiz={startQuiz} />
+                    )
+                  )}
+
+                  {currentTab === "accounts" && (
+                    <AccountsView currentUser={user} />
+                  )}
+
+                  {currentTab === "access" && (
+                    <AccessManagementView currentUser={user} />
+                  )}
+
+                  {currentTab === "logs" && (
+                    <LogsView currentUser={user} />
+                  )}
+
+                  {currentTab === "monthly-records" && (
+                    <MonthlyRecordsView currentUser={user} />
+                  )}
+
+                  {currentTab === "complaints" && (
+                    <ComplaintsView currentUser={user} />
+                  )}
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="quiz"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="h-screen w-screen fixed inset-0 z-50 bg-slate-950 overflow-y-auto"
+              >
+                {activeQuizId && (
+                  <QuizTaking 
+                    quizId={activeQuizId} 
+                    user={user} 
+                    onFinish={exitQuiz} 
+                  />
                 )}
-              </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="quiz"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="h-screen w-screen fixed inset-0 z-50 bg-slate-950 overflow-y-auto"
-            >
-              {activeQuizId && (
-                <QuizTaking 
-                  quizId={activeQuizId} 
-                  user={user} 
-                  onFinish={exitQuiz} 
-                />
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </main>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+      </div>
     </div>
   );
 }
