@@ -674,32 +674,6 @@ export default function AdminDash({ user }: Props) {
           <h1 className="text-4xl font-bold text-slate-100 tracking-tight">University Management</h1>
           <p className="text-slate-400 text-sm mt-2 max-w-lg leading-relaxed">Orchestrate academic infrastructure: Manage sections, delegate professor authority, and maintain student records.</p>
         </div>
-
-        <div className="flex items-center gap-6 relative z-10">
-          <div className="text-right">
-            <p className="text-2xl font-bold text-slate-100 font-mono">{managedUsers.length}</p>
-            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Total Accounts</p>
-          </div>
-          <div className="w-px h-10 bg-slate-800"></div>
-          <div className="text-right">
-             <p className="text-2xl font-bold text-slate-100 font-mono">{managedUsers.filter(u => u.role === 'student').length}</p>
-             <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Students</p>
-          </div>
-          <div className="w-px h-10 bg-slate-800"></div>
-          <div className="text-right">
-             <p className="text-2xl font-bold text-slate-100 font-mono">{managedUsers.filter(u => u.role === 'professor').length}</p>
-             <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Professors</p>
-          </div>
-          {isOwner && (
-            <>
-              <div className="w-px h-10 bg-slate-800"></div>
-              <div className="text-right">
-                 <p className="text-2xl font-bold text-slate-100 font-mono">{managedUsers.filter(u => u.role === 'admin').length}</p>
-                 <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Admins</p>
-              </div>
-            </>
-          )}
-        </div>
       </div>
 
       {/* Database Connection Diagnostics */}

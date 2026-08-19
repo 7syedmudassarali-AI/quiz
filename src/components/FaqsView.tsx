@@ -1,0 +1,369 @@
+import { useState, useMemo, ReactNode } from "react";
+import { UserProfile, NavTab } from "../types";
+import { 
+  HelpCircle, 
+  Search, 
+  ChevronDown, 
+  MessageSquareWarning, 
+  ArrowRight,
+  X
+} from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+
+interface Props {
+  currentUser: UserProfile;
+  onNavigateTab?: (tab: NavTab) => void;
+}
+
+interface FaqItem {
+  id: string;
+  category: "student" | "lockdown" | "access" | "faculty" | "system";
+  categoryLabel: string;
+  question: string;
+  answer: string | ReactNode;
+  tags: string[];
+  roleBadge?: "All Users" | "Students" | "Professors" | "Admins";
+}
+
+export default function FaqsView({ currentUser, onNavigateTab }: Props) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set(["faq-1", "faq-2"]));
+
+  const toggleFaq = (id: string) => {
+    setExpandedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const expandAll = () => {
+    setExpandedIds(new Set(faqList.map(f => f.id)));
+  };
+
+  const collapseAll = () => {
+    setExpandedIds(new Set());
+  };
+
+  const faqList: FaqItem[] = [
+    {
+      id: "faq-1",
+      category: "lockdown",
+      categoryLabel: "Lockdown & Proctoring",
+      question: "What triggers a Security Breach or Cheating Infraction during an exam?",
+      answer: "The platform's secure test-taking environment actively monitors your session for academic integrity. The following actions are logged in real time: (1) Exiting Fullscreen mode, (2) Switching browser tabs or minimizing the browser window, (3) Clicking outside the examination window (window blur), (4) Pressing the Escape key, or (5) Using OS shortcut keys (such as Windows key, Alt+Tab, or Command+Tab). Violations are recorded with exact timestamps and flagged on the faculty and administrative audit dashboard.",
+      tags: ["lockdown", "fullscreen", "cheating", "breach", "violations", "rules"],
+      roleBadge: "Students"
+    },
+    {
+      id: "faq-2",
+      category: "student",
+      categoryLabel: "Taking Assessments",
+      question: "What happens when the assessment timer expires?",
+      answer: "When the allotted assessment countdown timer reaches 00:00, your exam is automatically saved, locked, and submitted to the server immediately with all your answered questions preserved. You do not need to worry about losing progress if time runs out.",
+      tags: ["timer", "submit", "timeout", "auto-submit", "clock"],
+      roleBadge: "Students"
+    },
+    {
+      id: "faq-3",
+      category: "access",
+      categoryLabel: "Access Codes & Permissions",
+      question: "Where do I get the Dynamic Access Code to start a quiz?",
+      answer: "When a professor deploys an assessment with access code protection enabled, a 6-digit dynamic rolling code is generated on their dashboard. Your course instructor or invigilator will provide this code at the start of the testing session.",
+      tags: ["code", "dynamic code", "otp", "start test", "password"],
+      roleBadge: "Students"
+    },
+    {
+      id: "faq-4",
+      category: "student",
+      categoryLabel: "Taking Assessments",
+      question: "Why does a quiz say 'Not Enrolled in Target Section'?",
+      answer: "Quizzes can be targeted to specific class sections (e.g. Section A, Section B, Section CS-101). If your student profile has not been assigned to that section by your professor or administrator, you will not be able to access the exam. If you believe this is an error, submit a complaint via the Support & Complaints tab.",
+      tags: ["section", "target section", "enrollment", "restricted"],
+      roleBadge: "Students"
+    },
+    {
+      id: "faq-5",
+      category: "student",
+      categoryLabel: "Taking Assessments",
+      question: "Can I retake a quiz after submitting it?",
+      answer: "By default, students can only submit an assessment once. If you faced a verified technical outage or emergency, your professor or administrator can reset your submission from the Submissions or 'Average and Cheating' analytics view, allowing you to retake the test.",
+      tags: ["retake", "multiple attempts", "reset", "re-test"],
+      roleBadge: "Students"
+    },
+    {
+      id: "faq-6",
+      category: "faculty",
+      categoryLabel: "Faculty & Test Creation",
+      question: "How do professors deploy a quiz and broadcast dynamic access codes?",
+      answer: "Professors can create quizzes with multiple question types (Single Choice, Multiple Choice, True/False, and Short Text). Once created, click 'Deploy / Launch Test'. You can toggle Dynamic Code generation, set custom time limits, and assign target sections. The live code updates automatically for invigilators.",
+      tags: ["professor", "create quiz", "deploy", "launch", "mcq"],
+      roleBadge: "Professors"
+    },
+    {
+      id: "faq-7",
+      category: "faculty",
+      categoryLabel: "Faculty & Test Creation",
+      question: "How do professors pardon a student's accidental security breach?",
+      answer: "In the 'Average and Cheating' analytics tab or the Submissions drawer, professors can review each candidate's violation history. Click 'Pardon Breach' to clear the infraction record while keeping the student's evaluated answers and grades intact.",
+      tags: ["pardon", "clear breach", "cheating review", "infraction"],
+      roleBadge: "Professors"
+    },
+    {
+      id: "faq-8",
+      category: "lockdown",
+      categoryLabel: "Lockdown & Proctoring",
+      question: "Does the platform require installing external proctoring software or extensions?",
+      answer: "No external browser extensions or software downloads are required. The lockdown and integrity monitoring are built directly into the web platform utilizing the Fullscreen HTML5 API, Page Visibility API, and window focus tracking.",
+      tags: ["extension", "software", "install", "compatibility"],
+      roleBadge: "All Users"
+    },
+    {
+      id: "faq-9",
+      category: "access",
+      categoryLabel: "Access Codes & Permissions",
+      question: "What is the Emergency System Access Lockout in Access Management?",
+      answer: "Administrators can activate an Emergency System Lockout to freeze non-admin logins across the institution during system maintenance, security audits, or semester transitions. Broadcast popups can also be scheduled to inform students upon logging in.",
+      tags: ["lockout", "emergency", "maintenance", "admin", "access"],
+      roleBadge: "Admins"
+    },
+    {
+      id: "faq-10",
+      category: "system",
+      categoryLabel: "System & Support",
+      question: "How do I report a technical issue or dispute an evaluation?",
+      answer: "Navigate to the 'Help & Complaints' tab in the side menu. Choose the issue category (e.g. Technical Glitch, Evaluation Dispute, Login Issue), enter your assessment details, and submit your ticket. Your professor and department administrators will review and respond directly.",
+      tags: ["complaint", "support", "help", "ticket", "dispute"],
+      roleBadge: "All Users"
+    },
+    {
+      id: "faq-11",
+      category: "faculty",
+      categoryLabel: "Faculty & Test Creation",
+      question: "Where can I view class averages and section performance comparisons?",
+      answer: "Click on the 'Average and Cheating' button in the side menu. You can view overall class averages, filter by individual assessment protocols or class sections, and inspect detailed breakdowns of average points scored per test.",
+      tags: ["average", "section analytics", "class performance", "stats"],
+      roleBadge: "Professors"
+    },
+    {
+      id: "faq-12",
+      category: "system",
+      categoryLabel: "System & Support",
+      question: "What browsers are recommended for taking quizzes?",
+      answer: "Modern desktop versions of Google Chrome, Microsoft Edge, Mozilla Firefox, or Apple Safari are strongly recommended. We advise disabling conflicting extensions (e.g. ad blockers, window managers) before initiating a proctored assessment.",
+      tags: ["browser", "chrome", "edge", "firefox", "safari"],
+      roleBadge: "All Users"
+    }
+  ];
+
+  const filteredFaqs = useMemo(() => {
+    return faqList.filter(item => {
+      if (searchQuery.trim()) {
+        const query = searchQuery.toLowerCase();
+        const matchesQ = item.question.toLowerCase().includes(query);
+        const matchesA = typeof item.answer === "string" && item.answer.toLowerCase().includes(query);
+        const matchesTags = item.tags.some(t => t.toLowerCase().includes(query));
+        const matchesCat = item.categoryLabel.toLowerCase().includes(query);
+        if (!matchesQ && !matchesA && !matchesTags && !matchesCat) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [faqList, searchQuery]);
+
+  return (
+    <div id="faqs-view-container" className="space-y-8 animate-in fade-in duration-300 max-w-5xl mx-auto">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+        <div className="flex items-center gap-3">
+          <div className="p-3 bg-indigo-600/20 text-indigo-400 rounded-2xl border border-indigo-500/30 shadow-lg shadow-indigo-950/50">
+            <HelpCircle className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-black tracking-tight text-slate-100 uppercase">
+              Frequently Asked <span className="text-indigo-400">Questions</span>
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Everything you need to know about exam protocols, proctoring security & system usage
+            </p>
+          </div>
+        </div>
+
+        {/* Global Expand / Collapse All Controls */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={expandAll}
+            className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl border border-slate-800 text-xs font-bold transition-all cursor-pointer"
+          >
+            Expand All
+          </button>
+          <button
+            onClick={collapseAll}
+            className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl border border-slate-800 text-xs font-bold transition-all cursor-pointer"
+          >
+            Collapse All
+          </button>
+        </div>
+      </div>
+
+      {/* Search Bar */}
+      <div className="relative">
+        <Search className="w-5 h-5 text-slate-500 absolute left-4 top-1/2 -translate-y-1/2" />
+        <input
+          type="text"
+          placeholder="Search questions by keyword (e.g. 'lockdown', 'timer', 'breach', 'retake', 'access code')..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="w-full bg-slate-900/80 border border-slate-800 rounded-2xl pl-12 pr-10 py-3.5 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all shadow-inner"
+        />
+        {searchQuery && (
+          <button
+            onClick={() => setSearchQuery("")}
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Filter Stats */}
+      <div className="flex items-center justify-between text-xs text-slate-500 font-mono px-1">
+        <span>Showing {filteredFaqs.length} of {faqList.length} questions</span>
+        {searchQuery && (
+          <span>Filtered by &ldquo;{searchQuery}&rdquo;</span>
+        )}
+      </div>
+
+      {/* FAQ Accordion List */}
+      {filteredFaqs.length === 0 ? (
+        <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-12 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+            <Search className="w-6 h-6" />
+          </div>
+          <h3 className="text-sm font-bold text-slate-200">No matching questions found</h3>
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            Try adjusting your search keywords to explore relevant topics.
+          </p>
+          <button
+            onClick={() => setSearchQuery("")}
+            className="px-4 py-2 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 rounded-xl text-xs font-bold border border-indigo-500/30 transition-all cursor-pointer"
+          >
+            Reset Search
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          {filteredFaqs.map((faq) => {
+            const isExpanded = expandedIds.has(faq.id);
+            return (
+              <div
+                key={faq.id}
+                id={faq.id}
+                className={`bg-slate-900/70 border rounded-2xl transition-all overflow-hidden ${
+                  isExpanded 
+                    ? "border-indigo-500/40 shadow-lg shadow-indigo-950/40" 
+                    : "border-slate-800 hover:border-slate-700/80"
+                }`}
+              >
+                <button
+                  onClick={() => toggleFaq(faq.id)}
+                  className="w-full p-5 text-left flex items-start justify-between gap-4 cursor-pointer"
+                  aria-expanded={isExpanded}
+                >
+                  <div className="space-y-1.5 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-400 bg-indigo-500/10 px-2.5 py-0.5 rounded-md border border-indigo-500/20">
+                        {faq.categoryLabel}
+                      </span>
+                      {faq.roleBadge && (
+                        <span className="text-[10px] font-mono text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-700/60">
+                          {faq.roleBadge}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-sm font-bold text-slate-100 leading-snug">
+                      {faq.question}
+                    </h3>
+                  </div>
+
+                  <div className={`p-1.5 rounded-xl border transition-all mt-0.5 ${
+                    isExpanded 
+                      ? "bg-indigo-600/20 text-indigo-300 border-indigo-500/30 rotate-180" 
+                      : "bg-slate-800 text-slate-400 border-slate-700"
+                  }`}>
+                    <ChevronDown className="w-4 h-4" />
+                  </div>
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="border-t border-slate-800/70 bg-slate-950/40"
+                    >
+                      <div className="p-5 text-xs text-slate-300 leading-relaxed font-sans space-y-3">
+                        <p>{faq.answer}</p>
+                        
+                        {/* Tags */}
+                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/40">
+                          <span className="text-[10px] text-slate-500 font-mono">Related:</span>
+                          {faq.tags.map(tag => (
+                            <span 
+                              key={tag}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSearchQuery(tag);
+                              }}
+                              className="text-[10px] font-mono text-slate-400 hover:text-indigo-300 bg-slate-900 px-2 py-0.5 rounded border border-slate-800 cursor-pointer transition-colors"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Still Have Questions / Help Desk Banner */}
+      <div className="bg-gradient-to-r from-slate-900 via-indigo-950/30 to-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 flex-shrink-0">
+            <MessageSquareWarning className="w-6 h-6" />
+          </div>
+          <div>
+            <h4 className="text-sm font-bold text-slate-100 uppercase tracking-tight">
+              Can&apos;t find what you&apos;re looking for?
+            </h4>
+            <p className="text-xs text-slate-400 mt-1">
+              Submit a support ticket or dispute directly to your course instructor and administrators.
+            </p>
+          </div>
+        </div>
+
+        {onNavigateTab && (
+          <button
+            onClick={() => onNavigateTab("complaints")}
+            className="w-full sm:w-auto px-5 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition-all shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          >
+            <span>Go to Help & Complaints</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

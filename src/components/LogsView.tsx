@@ -30,8 +30,8 @@ interface LogsViewProps {
 }
 
 export default function LogsView({ currentUser }: LogsViewProps) {
-  // Allow delete permissions for authorized faculty and administrators
-  const canDelete = currentUser.role === "admin" || currentUser.role === "professor";
+  // Allow delete permissions for authorized administrators
+  const canDelete = currentUser.role === "admin";
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -72,14 +72,14 @@ export default function LogsView({ currentUser }: LogsViewProps) {
   };
 
   useEffect(() => {
-    if (currentUser.role === "student") {
+    if (currentUser.role !== "admin") {
       setLoading(false);
       return;
     }
     loadLogs();
   }, [currentUser.role]);
 
-  if (currentUser.role === "student") {
+  if (currentUser.role !== "admin") {
     return (
       <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center max-w-lg mx-auto my-12">
         <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-4">
@@ -87,7 +87,7 @@ export default function LogsView({ currentUser }: LogsViewProps) {
         </div>
         <h2 className="text-lg font-bold text-slate-100 uppercase">Restricted Access</h2>
         <p className="text-xs text-slate-400 mt-2">
-          System audit and security logs are restricted to faculty professors and administrative personnel only.
+          System audit and security logs are restricted to System Administrators only.
         </p>
       </div>
     );

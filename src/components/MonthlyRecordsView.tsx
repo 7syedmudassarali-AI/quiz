@@ -70,8 +70,26 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
   };
 
   useEffect(() => {
+    if (currentUser.role === "student") {
+      setLoading(false);
+      return;
+    }
     loadData();
-  }, []);
+  }, [currentUser.role]);
+
+  if (currentUser.role === "student") {
+    return (
+      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center max-w-lg mx-auto my-12">
+        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-4">
+          <ShieldAlert className="w-6 h-6 text-amber-400" />
+        </div>
+        <h2 className="text-lg font-bold text-slate-100 uppercase">Restricted Access</h2>
+        <p className="text-xs text-slate-400 mt-2">
+          Monthly Quizzes Record is restricted to faculty professors and administrative personnel only.
+        </p>
+      </div>
+    );
+  }
 
   // Filter submissions by selected Month and Year
   const monthlySubmissions = submissions.filter((sub) => {

@@ -16,6 +16,8 @@ import AccessManagementView from "./components/AccessManagementView";
 import LogsView from "./components/LogsView";
 import MonthlyRecordsView from "./components/MonthlyRecordsView";
 import ComplaintsView from "./components/ComplaintsView";
+import AverageCheatingView from "./components/AverageCheatingView";
+import FaqsView from "./components/FaqsView";
 import ProfessorDash from "./components/ProfessorDash";
 import StudentDash from "./components/StudentDash";
 import QuizTaking from "./components/QuizTaking";
@@ -196,7 +198,7 @@ export default function App() {
                     user.role === "admin" ? (
                       <AdminDash user={user} />
                     ) : user.role === "professor" ? (
-                      <ProfessorDash user={user} />
+                      <ProfessorDash user={user} onNavigateTab={setCurrentTab} />
                     ) : (
                       <StudentDash user={user} onStartQuiz={startQuiz} />
                     )
@@ -204,6 +206,10 @@ export default function App() {
 
                   {currentTab === "accounts" && (
                     <AccountsView currentUser={user} />
+                  )}
+
+                  {currentTab === "average-cheating" && (
+                    <AverageCheatingView currentUser={user} />
                   )}
 
                   {currentTab === "access" && (
@@ -220,6 +226,10 @@ export default function App() {
 
                   {currentTab === "complaints" && (
                     <ComplaintsView currentUser={user} />
+                  )}
+
+                  {currentTab === "faqs" && (
+                    <FaqsView currentUser={user} onNavigateTab={setCurrentTab} />
                   )}
                 </div>
               </motion.div>

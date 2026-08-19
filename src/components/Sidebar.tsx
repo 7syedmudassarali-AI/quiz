@@ -13,7 +13,8 @@ import {
   ShieldCheck,
   CheckCircle2,
   Clock,
-  MessageSquareWarning
+  MessageSquareWarning,
+  HelpCircle
 } from "lucide-react";
 import { UserProfile, NavTab } from "../types";
 import { auth } from "../lib/firebase";
@@ -55,12 +56,20 @@ export default function Sidebar({
       roles: ["admin", "professor", "student"]
     },
     {
+      id: "average-cheating",
+      label: "Average and Cheating",
+      description: "Section stats & proctoring breaches",
+      icon: ShieldAlert,
+      roles: ["admin", "professor"],
+      badge: "Integrity"
+    },
+    {
       id: "accounts",
-      label: "Accounts",
-      description: "Manage users, students & faculty",
+      label: "Account Totals",
+      description: "Total students, professors & admins count",
       icon: Users,
       roles: ["admin", "professor"],
-      badge: user.role === "admin" ? "Registry" : undefined
+      badge: "Headcount"
     },
     {
       id: "access",
@@ -82,7 +91,7 @@ export default function Sidebar({
       label: "Monthly Quizzes Record",
       description: "Monthly test analytics & records",
       icon: CalendarCheck,
-      roles: ["admin", "professor", "student"]
+      roles: ["admin", "professor"]
     },
     {
       id: "complaints",
@@ -91,6 +100,14 @@ export default function Sidebar({
       icon: MessageSquareWarning,
       roles: ["admin", "professor", "student"],
       badge: user.role === "student" ? undefined : "Support"
+    },
+    {
+      id: "faqs",
+      label: "FAQs & Guides",
+      description: "Questions, answers & platform help",
+      icon: HelpCircle,
+      roles: ["professor", "student"],
+      badge: "Help"
     }
   ];
 

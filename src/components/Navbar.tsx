@@ -11,11 +11,13 @@ interface Props {
 export default function Navbar({ user, currentTab, onOpenMobileMenu }: Props) {
   const tabTitles: Record<NavTab, string> = {
     "overview": user.role === "admin" ? "Admin Control Hub" : user.role === "professor" ? "Faculty Assessment Console" : "Student Testing Portal",
-    "accounts": "Accounts & Directory Registry",
+    "average-cheating": "Average & Cheating Analytics",
+    "accounts": "Account Totals & Role Headcount",
     "access": "Access Management & Protocol Matrix",
     "logs": "System Audit & Security Logs",
     "monthly-records": "Monthly Quizzes Taken Record Check",
-    "complaints": "Complaints & Support Resolution Center"
+    "complaints": "Complaints & Support Resolution Center",
+    "faqs": "Frequently Asked Questions & Platform Help"
   };
 
   return (

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { api, getDynamicAccessCode } from "../lib/api";
-import { UserProfile, Quiz, Question, QuestionType, Submission, Section, AccessPermissions } from "../types";
+import { UserProfile, Quiz, Question, QuestionType, Submission, Section, AccessPermissions, NavTab } from "../types";
 import { 
   Plus, 
   Trash2, 
@@ -53,9 +53,10 @@ const safeFormatDate = (val: any, formatStr: string = "MMM d, yyyy • h:mm a") 
 
 interface Props {
   user: UserProfile;
+  onNavigateTab?: (tab: NavTab) => void;
 }
 
-export default function ProfessorDash({ user }: Props) {
+export default function ProfessorDash({ user, onNavigateTab }: Props) {
   const isAdmin = user.role === "admin";
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
@@ -667,7 +668,13 @@ export default function ProfessorDash({ user }: Props) {
         </div>
         <div className="flex flex-wrap gap-4">
           <button
-            onClick={() => setIsSideMenuOpen(true)}
+            onClick={() => {
+              if (onNavigateTab) {
+                onNavigateTab("average-cheating");
+              } else {
+                setIsSideMenuOpen(true);
+              }
+            }}
             className="bg-slate-900 border border-slate-800 text-slate-200 hover:text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-slate-800 transition-all shadow-lg hover:border-slate-700 cursor-pointer"
           >
             <ShieldAlert className="w-5 h-5 text-indigo-400" />
