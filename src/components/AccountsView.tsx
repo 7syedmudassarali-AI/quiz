@@ -138,10 +138,7 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
               <div>
                 <p className="text-4xl font-black text-emerald-300 tracking-tight">{totalStudents}</p>
                 <div className="flex items-center gap-2 mt-2">
-                  <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 font-mono">
-                    {studentPct}% of total
-                  </span>
-                  <span className="text-[10px] text-emerald-500/70 truncate">Enrolled Candidates</span>
+                  <span className="text-[11px] text-emerald-400/80 font-medium">Enrolled Candidates</span>
                 </div>
               </div>
             </div>
@@ -157,10 +154,7 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
               <div>
                 <p className="text-4xl font-black text-amber-300 tracking-tight">{totalProfessors}</p>
                 <div className="flex items-center gap-2 mt-2">
-                  <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20 font-mono">
-                    {profPct}% of total
-                  </span>
-                  <span className="text-[10px] text-amber-500/70 truncate">Faculty Leads</span>
+                  <span className="text-[11px] text-amber-400/80 font-medium">Faculty Leads</span>
                 </div>
               </div>
             </div>
@@ -176,10 +170,7 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
               <div>
                 <p className="text-4xl font-black text-indigo-300 tracking-tight">{totalAdmins}</p>
                 <div className="flex items-center gap-2 mt-2">
-                  <span className="text-[11px] font-bold text-indigo-400 bg-indigo-500/10 px-2.5 py-0.5 rounded-full border border-indigo-500/20 font-mono">
-                    {adminPct}% of total
-                  </span>
-                  <span className="text-[10px] text-indigo-500/70 truncate">System Admins</span>
+                  <span className="text-[11px] text-indigo-400/80 font-medium">System Admins</span>
                 </div>
               </div>
             </div>
