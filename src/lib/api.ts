@@ -830,13 +830,58 @@ export const api = {
     return fullComplaint;
   },
 
+  async sendResolutionEmail(params: {
+    toEmail: string;
+    toName: string;
+    ticketId: string;
+    subject: string;
+    category?: string;
+    quizTitle?: string;
+    adminResponse?: string;
+    status: ComplaintStatus | string;
+    resolvedBy?: string;
+    resolvedAt?: number;
+  }): Promise<{ success: boolean; messageId?: string; error?: string; rawError?: any }> {
+    try {
+      const res = await fetch("/api/brevo/send-resolution-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { 
+          success: false, 
+          error: data.error || `HTTP ${res.status}: Failed to send email via Brevo`,
+          rawError: data
+        };
+      }
+      return { success: true, messageId: data.messageId };
+    } catch (err: any) {
+      console.warn("Failed to send Brevo automated resolution email:", err.message);
+      return { success: false, error: err.message || "Network error contacting email server" };
+    }
+  },
+
   async updateComplaintStatus(
     id: string,
     status: ComplaintStatus,
     adminResponse?: string,
     resolvedBy?: string
-  ): Promise<void> {
+  ): Promise<{ emailSent?: boolean; emailError?: string }> {
     const now = Date.now();
+    
+    // Fetch complaint record first so we have accurate student details for the Brevo email
+    let complaintData: any = null;
+    try {
+      const rows = await d1Query("SELECT * FROM complaints WHERE id = ?", [id]);
+      if (rows && rows.length > 0) {
+        complaintData = rows[0];
+      }
+    } catch (e) {
+      console.warn("Could not pre-fetch complaint details for email:", e);
+    }
+
     await writeWithSync(
       async () => {},
       async () => {
@@ -861,15 +906,45 @@ export const api = {
       }
     );
 
+    // If status is resolved or closed, send automated Brevo email to student
+    let emailSent = false;
+    let emailError: string | undefined = undefined;
+
+    if ((status === "resolved" || status === "closed") && complaintData?.studentEmail) {
+      try {
+        const emailRes = await this.sendResolutionEmail({
+          toEmail: complaintData.studentEmail,
+          toName: complaintData.studentName || "Student",
+          ticketId: id.substring(0, 8),
+          subject: complaintData.subject || "Academic Inquiry / Grievance",
+          category: complaintData.category,
+          quizTitle: complaintData.quizTitle,
+          adminResponse: adminResponse || complaintData.adminResponse,
+          status,
+          resolvedBy: resolvedBy || "Administration",
+          resolvedAt: now
+        });
+        emailSent = emailRes.success;
+        if (!emailRes.success) {
+          emailError = emailRes.error;
+        }
+      } catch (err: any) {
+        emailError = err.message;
+        console.warn("Brevo email dispatch non-blocking error:", err);
+      }
+    }
+
     // Log the resolution action
     await this.logActivity({
       type: "complaint",
       action: `Complaint ${status.toUpperCase().replace("_", " ")}`,
-      details: `Complaint ${id} status updated to '${status}' by ${resolvedBy || "Admin"}. Response: ${adminResponse ? `"${adminResponse.substring(0, 60)}..."` : "None"}`,
+      details: `Complaint ${id} status updated to '${status}' by ${resolvedBy || "Admin"}.${emailSent ? " [Automated Brevo notification email dispatched]" : emailError ? ` [Brevo email dispatch failed: ${emailError}]` : ""}. Response: ${adminResponse ? `"${adminResponse.substring(0, 60)}..."` : "None"}`,
       userEmail: resolvedBy,
       userRole: "admin",
       severity: status === "resolved" ? "info" : "warning"
     });
+
+    return { emailSent, emailError };
   },
 
   async deleteComplaint(id: string, deletedBy?: string): Promise<void> {

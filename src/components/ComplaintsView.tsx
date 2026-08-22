@@ -21,7 +21,11 @@ import {
   Timer, 
   AlertTriangle,
   Lock,
-  Info
+  Info,
+  Mail,
+  ExternalLink,
+  Copy,
+  Wrench
 } from "lucide-react";
 import * as XLSX from "xlsx";
 
@@ -69,9 +73,71 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   const [adminResponseText, setAdminResponseText] = useState("");
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
+  // Brevo Diagnostics & Testing Modal State
+  const [showBrevoModal, setShowBrevoModal] = useState(false);
+  const [testEmailAddress, setTestEmailAddress] = useState(currentUser.email || "7syedmudassarali@gmail.com");
+  const [isTestingBrevo, setIsTestingBrevo] = useState(false);
+  const [brevoTestResult, setBrevoTestResult] = useState<{
+    status?: "idle" | "success" | "error";
+    message?: string;
+    ipDetected?: string;
+  }>({ status: "idle" });
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 4000);
+    setTimeout(() => setToastMessage(null), 5000);
+  };
+
+  const handleTestBrevoEmail = async () => {
+    if (!testEmailAddress.trim() || !testEmailAddress.includes("@")) {
+      showToast("Please enter a valid recipient email address for testing.");
+      return;
+    }
+    try {
+      setIsTestingBrevo(true);
+      setBrevoTestResult({ status: "idle" });
+      const res = await api.sendResolutionEmail({
+        toEmail: testEmailAddress.trim(),
+        toName: currentUser.displayName || "Proctoring Admin",
+        ticketId: "TEST-" + Math.floor(1000 + Math.random() * 9000),
+        subject: "Brevo Email Gateway Test Connection",
+        category: "technical",
+        quizTitle: "Live API Proctor Diagnostics",
+        adminResponse: "This is an automated test message sent from the Proctoring System to verify Brevo SMTP email delivery.",
+        status: "resolved",
+        resolvedBy: currentUser.email,
+        resolvedAt: Date.now()
+      });
+
+      if (res.success) {
+        setBrevoTestResult({
+          status: "success",
+          message: `Email successfully accepted by Brevo API! Message ID: ${res.messageId}`
+        });
+        showToast(`Brevo test email sent successfully to ${testEmailAddress}!`);
+      } else {
+        const errMsg = res.error || "Unknown error";
+        let ip: string | undefined;
+        const ipMatch = errMsg.match(/([0-9a-fA-F:.]+(?:\/[0-9]+)?)/);
+        if (ipMatch) {
+          ip = ipMatch[1];
+        }
+        setBrevoTestResult({
+          status: "error",
+          message: errMsg,
+          ipDetected: ip
+        });
+        showToast("Brevo test failed. See diagnostic details.");
+      }
+    } catch (err: any) {
+      setBrevoTestResult({
+        status: "error",
+        message: err.message || "Failed to contact email dispatch service"
+      });
+      showToast("Brevo test failed: " + err.message);
+    } finally {
+      setIsTestingBrevo(false);
+    }
   };
 
   const loadData = async () => {
@@ -139,7 +205,10 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     try {
       setIsUpdatingStatus(true);
       const now = Date.now();
-      await api.updateComplaintStatus(
+      const targetComplaint = complaints.find(c => c.id === complaintId);
+      const targetEmail = targetComplaint?.studentEmail;
+
+      const res = await api.updateComplaintStatus(
         complaintId,
         status,
         adminResponseText.trim() || undefined,
@@ -154,7 +223,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               status,
               adminResponse: adminResponseText.trim() || c.adminResponse,
               resolvedBy: currentUser.email,
-              resolvedAt: status === "resolved" ? now : c.resolvedAt,
+              resolvedAt: (status === "resolved" || status === "closed") ? now : c.resolvedAt,
               updatedAt: now
             };
           }
@@ -168,15 +237,26 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
           status,
           adminResponse: adminResponseText.trim() || prev.adminResponse,
           resolvedBy: currentUser.email,
-          resolvedAt: status === "resolved" ? now : prev.resolvedAt,
+          resolvedAt: (status === "resolved" || status === "closed") ? now : prev.resolvedAt,
           updatedAt: now
         } : null);
       }
 
       setAdminResponseText("");
-      showToast(`Complaint status updated to '${status.toUpperCase().replace("_", " ")}'. ${status === "resolved" ? "Delete button is now unlocked." : ""}`);
+      const isResolvedOrClosed = status === "resolved" || status === "closed";
+      
+      if (isResolvedOrClosed && targetEmail) {
+        if (res.emailSent) {
+          showToast(`Status updated to '${status.toUpperCase()}'. Automated Brevo email delivered to ${targetEmail}.`);
+        } else {
+          showToast(`Status updated to '${status.toUpperCase()}', but Brevo email was not delivered: ${res.emailError || "Check Brevo IP/Sender settings"}`);
+        }
+      } else {
+        showToast(`Complaint status updated to '${status.toUpperCase().replace("_", " ")}'. ${status === "resolved" ? "Delete button is now unlocked." : ""}`);
+      }
     } catch (err) {
       console.error("Failed to update complaint status:", err);
+      showToast("Error updating complaint status. Please try again.");
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -321,6 +401,13 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             RESOLVED
           </span>
         );
+      case "closed":
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
+            <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" />
+            CLOSED
+          </span>
+        );
       default:
         return null;
     }
@@ -376,6 +463,20 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {isFaculty && (
+            <button
+              onClick={() => {
+                setShowBrevoModal(true);
+                setBrevoTestResult({ status: "idle" });
+              }}
+              className="px-3 py-2 bg-slate-900 hover:bg-cyan-950/60 text-cyan-400 hover:text-cyan-300 rounded-xl border border-slate-800 hover:border-cyan-500/40 transition-all text-xs font-bold flex items-center gap-1.5 shadow-sm"
+              title="Test Brevo transactional email delivery and inspect configuration"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              Brevo Email Setup
+            </button>
+          )}
+
           <button
             onClick={loadData}
             className="p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl border border-slate-800 transition-colors"
@@ -764,6 +865,14 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                     />
                   </div>
 
+                  {/* Brevo Automated Email Banner */}
+                  <div className="flex items-center gap-2 text-[11px] text-cyan-300 bg-cyan-950/40 border border-cyan-500/30 px-3 py-2 rounded-xl">
+                    <Mail className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <span>
+                      <strong>Automated Brevo Email:</strong> Marking this issue as <strong>Resolved</strong> or <strong>Closed</strong> will automatically send a notification email to <span className="font-mono text-cyan-200">{selectedComplaint.studentEmail}</span>.
+                    </span>
+                  </div>
+
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       disabled={isUpdatingStatus}
@@ -778,9 +887,20 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                       disabled={isUpdatingStatus}
                       onClick={() => handleUpdateStatus(selectedComplaint.id, "resolved")}
                       className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-600/20 flex items-center gap-1.5 disabled:opacity-50"
+                      title="Resolves issue, unlocks delete, and emails student via Brevo"
                     >
                       {isUpdatingStatus ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                      Resolve Issue (Unlocks Delete)
+                      Resolve & Email Student
+                    </button>
+
+                    <button
+                      disabled={isUpdatingStatus}
+                      onClick={() => handleUpdateStatus(selectedComplaint.id, "closed")}
+                      className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-50"
+                      title="Closes issue and emails student via Brevo"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5 text-slate-400" />
+                      Close & Email Student
                     </button>
 
                     {isAdmin && (
@@ -1021,6 +1141,143 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Brevo Email Gateway Setup & Diagnostics Modal */}
+      {showBrevoModal && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-cyan-500/30 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="bg-gradient-to-r from-cyan-950 via-slate-900 to-indigo-950 p-5 border-b border-cyan-500/20 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-cyan-500/20 text-cyan-300 rounded-2xl border border-cyan-500/30">
+                  <Mail className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-slate-100 text-base flex items-center gap-2">
+                    Brevo Transactional Email Gateway
+                  </h3>
+                  <p className="text-[11px] text-cyan-400 font-mono">
+                    Automated Student Resolution & Closure Notifications
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowBrevoModal(false)}
+                className="text-slate-400 hover:text-slate-200 p-1 rounded-lg hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              {/* Configuration Status Card */}
+              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400">Sender Address:</span>
+                  <span className="font-mono font-bold text-cyan-300">7syedmudassarali@gmail.com</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400">Sender Name:</span>
+                  <span className="font-medium text-slate-200">Lockdown Proctor Academic Support</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400">Brevo API Key:</span>
+                  <span className="font-mono text-emerald-400 font-bold flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    xkeysib-b378...MYPUYg1
+                  </span>
+                </div>
+              </div>
+
+              {/* Live Test Form */}
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-slate-300 block">
+                  Send Live Test Resolution Email
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    value={testEmailAddress}
+                    onChange={(e) => setTestEmailAddress(e.target.value)}
+                    placeholder="Enter recipient email address..."
+                    className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-cyan-500"
+                  />
+                  <button
+                    onClick={handleTestBrevoEmail}
+                    disabled={isTestingBrevo}
+                    className="px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-cyan-600/20 flex items-center gap-2 disabled:opacity-50 shrink-0"
+                  >
+                    {isTestingBrevo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                    Send Test
+                  </button>
+                </div>
+              </div>
+
+              {/* Test Result Display */}
+              {brevoTestResult.status === "success" && (
+                <div className="p-4 bg-emerald-950/40 border border-emerald-500/30 rounded-2xl space-y-2 animate-in fade-in">
+                  <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span>Brevo Gateway Active & Ready</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 font-mono break-all">
+                    {brevoTestResult.message}
+                  </p>
+                </div>
+              )}
+
+              {brevoTestResult.status === "error" && (
+                <div className="p-4 bg-rose-950/40 border border-rose-500/30 rounded-2xl space-y-3 animate-in fade-in">
+                  <div className="flex items-center gap-2 text-rose-300 font-bold text-xs">
+                    <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                    <span>Brevo API Delivery Alert</span>
+                  </div>
+                  
+                  <div className="text-[11px] text-rose-200 font-mono bg-slate-950/80 p-2.5 rounded-xl border border-rose-500/20 break-all">
+                    {brevoTestResult.message}
+                  </div>
+
+                  {/* Brevo IP Restriction Direct Helper */}
+                  <div className="bg-slate-950/90 border border-amber-500/30 rounded-xl p-3 space-y-2">
+                    <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                      <Wrench className="w-3.5 h-3.5 text-amber-400" />
+                      How to Resolve Brevo IP Restriction:
+                    </p>
+                    <ol className="text-[11px] text-slate-300 space-y-1.5 list-decimal pl-4">
+                      <li>
+                        Log in to Brevo and open the{" "}
+                        <a
+                          href="https://app.brevo.com/security/authorised_ips"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-cyan-400 underline font-bold inline-flex items-center gap-1 hover:text-cyan-300"
+                        >
+                          Authorised IP Addresses Settings <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </li>
+                      <li>
+                        Turn <strong>OFF</strong> the <em>"Authorised IP Addresses"</em> whitelist switch (or add your cloud instance IP), so API requests from cloud deployment containers are permitted.
+                      </li>
+                      <li>
+                        Confirm that <strong>7syedmudassarali@gmail.com</strong> is listed under <strong>Senders & IP → Senders</strong> in Brevo.
+                      </li>
+                    </ol>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowBrevoModal(false)}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

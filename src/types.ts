@@ -88,7 +88,7 @@ export interface ActivityLog {
 }
 
 export type ComplaintCategory = "quiz_issue" | "technical" | "grading" | "access" | "other";
-export type ComplaintStatus = "open" | "in_progress" | "resolved";
+export type ComplaintStatus = "open" | "in_progress" | "resolved" | "closed";
 
 export interface Complaint {
   id: string;

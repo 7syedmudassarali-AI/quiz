@@ -3,6 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import Database from "better-sqlite3";
 import path from "path";
+import { sendBrevoResolutionEmail } from "./email.js";
 
 dotenv.config({ override: true });
 
@@ -285,6 +286,35 @@ app.post(["/api/d1/query", "/d1/query"], async (req, res) => {
     res.json({ success: true, result });
   } catch (err: any) {
     console.error("D1 Proxy Error:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// --- Brevo Transactional Email Proxy ---
+app.post(["/api/brevo/send-resolution-email", "/api/send-email"], async (req, res) => {
+  try {
+    const { toEmail, toName, ticketId, subject, category, quizTitle, adminResponse, status, resolvedBy, resolvedAt } = req.body;
+
+    if (!toEmail) {
+      return res.status(400).json({ success: false, error: "Recipient email is required" });
+    }
+
+    const emailResult = await sendBrevoResolutionEmail({
+      toEmail,
+      toName: toName || "Student",
+      ticketId: ticketId || `ticket_${Date.now()}`,
+      subject: subject || "Issue Resolution Notice",
+      category,
+      quizTitle,
+      adminResponse,
+      status: status || "resolved",
+      resolvedBy,
+      resolvedAt: resolvedAt || Date.now()
+    });
+
+    res.json({ success: true, ...emailResult });
+  } catch (err: any) {
+    console.error("Error sending Brevo resolution email:", err);
     res.status(500).json({ success: false, error: err.message });
   }
 });
