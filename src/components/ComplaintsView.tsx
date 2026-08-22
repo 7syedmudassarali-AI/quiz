@@ -25,7 +25,9 @@ import {
   Mail,
   ExternalLink,
   Copy,
-  Wrench
+  Wrench,
+  Eye,
+  Check
 } from "lucide-react";
 import * as XLSX from "xlsx";
 
@@ -75,6 +77,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
   // Brevo Diagnostics & Testing Modal State
   const [showBrevoModal, setShowBrevoModal] = useState(false);
+  const [brevoModalTab, setBrevoModalTab] = useState<"test" | "preview">("test");
   const [testEmailAddress, setTestEmailAddress] = useState(currentUser.email || "7syedmudassarali@gmail.com");
   const [isTestingBrevo, setIsTestingBrevo] = useState(false);
   const [brevoTestResult, setBrevoTestResult] = useState<{
@@ -1161,99 +1164,248 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               </button>
             </div>
 
-            <div className="p-6 space-y-5">
-              {/* Configuration Status Card */}
-              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400">Sender Address:</span>
-                  <span className="font-mono font-bold text-cyan-300">7syedmudassarali@gmail.com</span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400">Sender Name:</span>
-                  <span className="font-medium text-slate-200">Lockdown Proctor Academic Support</span>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-400">Brevo API Key:</span>
-                  <span className="font-mono text-emerald-400 font-bold flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    xkeysib-b378...MYPUYg1
-                  </span>
-                </div>
-              </div>
+            {/* Modal Tabs */}
+            <div className="flex border-b border-slate-800 px-6 pt-3 bg-slate-950/40">
+              <button
+                onClick={() => setBrevoModalTab("test")}
+                className={`pb-3 px-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 ${
+                  brevoModalTab === "test"
+                    ? "border-cyan-500 text-cyan-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Send className="w-3.5 h-3.5" />
+                Live Connection & Test
+              </button>
+              <button
+                onClick={() => setBrevoModalTab("preview")}
+                className={`pb-3 px-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 ${
+                  brevoModalTab === "preview"
+                    ? "border-cyan-500 text-cyan-300"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                Email Template Preview
+              </button>
+            </div>
 
-              {/* Live Test Form */}
-              <div className="space-y-3">
-                <label className="text-xs font-bold text-slate-300 block">
-                  Send Live Test Resolution Email
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="email"
-                    value={testEmailAddress}
-                    onChange={(e) => setTestEmailAddress(e.target.value)}
-                    placeholder="Enter recipient email address..."
-                    className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-cyan-500"
-                  />
-                  <button
-                    onClick={handleTestBrevoEmail}
-                    disabled={isTestingBrevo}
-                    className="px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-cyan-600/20 flex items-center gap-2 disabled:opacity-50 shrink-0"
-                  >
-                    {isTestingBrevo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                    Send Test
-                  </button>
-                </div>
-              </div>
-
-              {/* Test Result Display */}
-              {brevoTestResult.status === "success" && (
-                <div className="p-4 bg-emerald-950/40 border border-emerald-500/30 rounded-2xl space-y-2 animate-in fade-in">
-                  <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>Brevo Gateway Active & Ready</span>
-                  </div>
-                  <p className="text-[11px] text-slate-300 font-mono break-all">
-                    {brevoTestResult.message}
-                  </p>
-                </div>
-              )}
-
-              {brevoTestResult.status === "error" && (
-                <div className="p-4 bg-rose-950/40 border border-rose-500/30 rounded-2xl space-y-3 animate-in fade-in">
-                  <div className="flex items-center gap-2 text-rose-300 font-bold text-xs">
-                    <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-                    <span>Brevo API Delivery Alert</span>
-                  </div>
-                  
-                  <div className="text-[11px] text-rose-200 font-mono bg-slate-950/80 p-2.5 rounded-xl border border-rose-500/20 break-all">
-                    {brevoTestResult.message}
+            <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+              {brevoModalTab === "test" ? (
+                <>
+                  {/* Configuration Status Card */}
+                  <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-400">Sender Address:</span>
+                      <span className="font-mono font-bold text-cyan-300">7syedmudassarali@gmail.com</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-400">Sender Name:</span>
+                      <span className="font-medium text-slate-200">UET Lahore Academic Support</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-400">Brevo API Key:</span>
+                      <span className="font-mono text-emerald-400 font-bold flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                        xkeysib-b378...MYPUYg1
+                      </span>
+                    </div>
                   </div>
 
-                  {/* Brevo IP Restriction Direct Helper */}
-                  <div className="bg-slate-950/90 border border-amber-500/30 rounded-xl p-3 space-y-2">
-                    <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                      <Wrench className="w-3.5 h-3.5 text-amber-400" />
-                      How to Resolve Brevo IP Restriction:
-                    </p>
-                    <ol className="text-[11px] text-slate-300 space-y-1.5 list-decimal pl-4">
-                      <li>
-                        Log in to Brevo and open the{" "}
-                        <a
-                          href="https://app.brevo.com/security/authorised_ips"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-cyan-400 underline font-bold inline-flex items-center gap-1 hover:text-cyan-300"
-                        >
-                          Authorised IP Addresses Settings <ExternalLink className="w-3 h-3" />
-                        </a>
-                      </li>
-                      <li>
-                        Turn <strong>OFF</strong> the <em>"Authorised IP Addresses"</em> whitelist switch (or add your cloud instance IP), so API requests from cloud deployment containers are permitted.
-                      </li>
-                      <li>
-                        Confirm that <strong>7syedmudassarali@gmail.com</strong> is listed under <strong>Senders & IP → Senders</strong> in Brevo.
-                      </li>
-                    </ol>
+                  {/* Live Test Form */}
+                  <div className="space-y-3">
+                    <label className="text-xs font-bold text-slate-300 block">
+                      Send Live Test Resolution Email
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="email"
+                        value={testEmailAddress}
+                        onChange={(e) => setTestEmailAddress(e.target.value)}
+                        placeholder="Enter recipient email address..."
+                        className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-cyan-500"
+                      />
+                      <button
+                        onClick={handleTestBrevoEmail}
+                        disabled={isTestingBrevo}
+                        className="px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-cyan-600/20 flex items-center gap-2 disabled:opacity-50 shrink-0"
+                      >
+                        {isTestingBrevo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                        Send Test
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Test Result Display */}
+                  {brevoTestResult.status === "success" && (
+                    <div className="p-4 bg-emerald-950/40 border border-emerald-500/30 rounded-2xl space-y-2 animate-in fade-in">
+                      <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span>Brevo Gateway Active & Ready</span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 font-mono break-all">
+                        {brevoTestResult.message}
+                      </p>
+                    </div>
+                  )}
+
+                  {brevoTestResult.status === "error" && (
+                    <div className="p-4 bg-rose-950/40 border border-rose-500/30 rounded-2xl space-y-3 animate-in fade-in">
+                      <div className="flex items-center gap-2 text-rose-300 font-bold text-xs">
+                        <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                        <span>Brevo API Delivery Alert</span>
+                      </div>
+                      
+                      <div className="text-[11px] text-rose-200 font-mono bg-slate-950/80 p-2.5 rounded-xl border border-rose-500/20 break-all">
+                        {brevoTestResult.message}
+                      </div>
+
+                      {/* Brevo IP Restriction Direct Helper */}
+                      <div className="bg-slate-950/90 border border-amber-500/30 rounded-xl p-3 space-y-2">
+                        <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                          <Wrench className="w-3.5 h-3.5 text-amber-400" />
+                          How to Resolve Brevo IP Restriction:
+                        </p>
+                        <ol className="text-[11px] text-slate-300 space-y-1.5 list-decimal pl-4">
+                          <li>
+                            Log in to Brevo and open the{" "}
+                            <a
+                              href="https://app.brevo.com/security/authorised_ips"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-cyan-400 underline font-bold inline-flex items-center gap-1 hover:text-cyan-300"
+                            >
+                              Authorised IP Addresses Settings <ExternalLink className="w-3 h-3" />
+                            </a>
+                          </li>
+                          <li>
+                            Turn <strong>OFF</strong> the <em>"Authorised IP Addresses"</em> whitelist switch (or add your cloud instance IP), so API requests from cloud deployment containers are permitted.
+                          </li>
+                          <li>
+                            Confirm that <strong>7syedmudassarali@gmail.com</strong> is listed under <strong>Senders & IP → Senders</strong> in Brevo.
+                          </li>
+                        </ol>
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                /* Email Template Preview */
+                <div className="space-y-3 animate-in fade-in">
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span>Rendered Student Notification Preview</span>
+                    <span className="text-[11px] text-emerald-400 font-medium">Clean Professional Light Layout</span>
+                  </div>
+
+                  {/* Outer Mail Container */}
+                  <div className="bg-slate-100 p-4 sm:p-5 rounded-2xl border border-slate-700 shadow-inner">
+                    {/* Inner White Card */}
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-slate-700 font-sans space-y-4">
+                      {/* Top Accent Brand Line */}
+                      <div className="h-1 bg-blue-600 w-full" />
+
+                      {/* Header Bar */}
+                      <div className="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-xl">🏛️</span>
+                          <div>
+                            <div className="text-sm font-bold text-slate-900 leading-tight">
+                              UET Lahore
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              Academic Support & Examination Portal
+                            </div>
+                          </div>
+                        </div>
+                        <span className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-md text-[11px] font-mono font-semibold text-slate-600">
+                          #TKT-4892
+                        </span>
+                      </div>
+
+                      <div className="px-5 pb-5 space-y-4">
+                        {/* Status Badge */}
+                        <div>
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+                            <Check className="w-3.5 h-3.5 text-emerald-600" /> Ticket Resolved
+                          </span>
+                        </div>
+
+                        {/* Heading */}
+                        <div>
+                          <h4 className="text-lg font-bold text-slate-900">
+                            Your support ticket has been resolved
+                          </h4>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            Processed on {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                          </p>
+                        </div>
+
+                        {/* Body Text */}
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          Hello <strong className="text-slate-900">Alex Johnson</strong>,<br />
+                          We are following up to let you know that your support ticket regarding <strong className="text-slate-900">"Camera disconnection during Question 4"</strong> has been reviewed and marked as resolved by the administration team.
+                        </p>
+
+                        {/* Official Resolution Note Box */}
+                        <div className="bg-slate-50 border border-slate-200 border-l-4 border-l-emerald-500 rounded-lg p-3.5 space-y-1">
+                          <div className="text-[10px] font-bold text-emerald-900 uppercase tracking-wider">
+                            Resolution & Feedback Note
+                          </div>
+                          <p className="text-xs text-slate-700 leading-relaxed">
+                            We reviewed your session recording and confirmed the momentary video interruption was caused by a network fluctuation. The security flag has been dismissed and your quiz attempt is verified.
+                          </p>
+                        </div>
+
+                        {/* Details Table */}
+                        <div className="border border-slate-200 rounded-lg overflow-hidden text-xs">
+                          <div className="bg-slate-50 px-3.5 py-2 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                            Ticket Information
+                          </div>
+                          <div className="divide-y divide-slate-100 bg-white">
+                            <div className="flex justify-between px-3.5 py-2">
+                              <span className="text-slate-500">Subject</span>
+                              <span className="font-medium text-slate-900">Camera disconnection</span>
+                            </div>
+                            <div className="flex justify-between px-3.5 py-2">
+                              <span className="text-slate-500">Category</span>
+                              <span className="font-semibold text-blue-600">TECHNICAL</span>
+                            </div>
+                            <div className="flex justify-between px-3.5 py-2">
+                              <span className="text-slate-500">Assessment</span>
+                              <span className="text-slate-800">Midterm Examination</span>
+                            </div>
+                            <div className="flex justify-between px-3.5 py-2">
+                              <span className="text-slate-500">Status</span>
+                              <span className="font-bold text-emerald-700">RESOLVED</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Instructions */}
+                        <p className="text-xs text-slate-500 leading-relaxed">
+                          This is an automated administrative notification, please do not reply directly to this email. If you have further questions or require follow-up, please submit a new ticket or reach out to your instructor directly through the UET portal.
+                        </p>
+
+                        {/* Sign-off */}
+                        <div className="text-xs text-slate-600 pt-1">
+                          Best regards,<br />
+                          <strong className="text-slate-900">Academic Support & Integrity Team</strong>
+                        </div>
+                      </div>
+
+                      {/* Footer */}
+                      <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 text-center text-[11px] text-slate-500 space-y-0.5">
+                        <div className="font-medium text-slate-600">
+                          University of Engineering and Technology (UET) Lahore
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          Academic Integrity & Online Examination Portal
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          © {new Date().getFullYear()} UET Lahore. All rights reserved.
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}

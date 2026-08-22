@@ -11,6 +11,16 @@ export interface SendResolutionEmailParams {
   resolvedAt?: number;
 }
 
+function escapeHtml(str: string | undefined | null): string {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams) {
   const apiKey = 
     process.env.BREVO_API_KEY?.trim() || 
@@ -22,7 +32,7 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
     
   const senderName = 
     process.env.BREVO_SENDER_NAME?.trim() || 
-    "Lockdown Proctor Academic Support";
+    "UET Lahore Academic Support";
 
   if (!params.toEmail || !params.toEmail.includes("@")) {
     throw new Error(`Invalid recipient email address: "${params.toEmail}"`);
@@ -30,103 +40,271 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
 
   const isResolved = params.status === "resolved";
   const statusLabel = isResolved ? "Resolved" : "Closed";
-  const statusColor = isResolved ? "#10b981" : "#64748b";
-  const statusBg = isResolved ? "rgba(16, 185, 129, 0.15)" : "rgba(100, 116, 139, 0.15)";
-  const statusBorder = isResolved ? "rgba(16, 185, 129, 0.3)" : "rgba(100, 116, 139, 0.3)";
 
-  const dateStr = new Date(params.resolvedAt || Date.now()).toLocaleString("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short"
+  const dateStr = new Date(params.resolvedAt || Date.now()).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric"
   });
 
+  const studentName = escapeHtml(params.toName || "Student");
+  const ticketSubject = escapeHtml(params.subject || "Support Inquiry");
+  const ticketId = escapeHtml(params.ticketId);
+  const categoryFormatted = escapeHtml((params.category || "General").replace(/_/g, " ").toUpperCase());
+  const assessmentTitle = escapeHtml(params.quizTitle || "N/A");
+  const adminResponseText = escapeHtml(params.adminResponse || "").replace(/\n/g, "<br/>");
+
+  const preheaderText = `Your ticket #${ticketId} regarding "${ticketSubject}" has been marked as resolved.`;
+
   const htmlContent = `
-<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Issue Ticket #${params.ticketId} - ${statusLabel}</title>
-  <style>
-    body { margin: 0; padding: 0; background-color: #0b0f19; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #e2e8f0; }
-    .wrapper { width: 100%; max-width: 620px; margin: 30px auto; background-color: #111827; border: 1px solid #1f2937; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
-    .top-bar { background: linear-gradient(90deg, #4f46e5 0%, #06b6d4 100%); height: 6px; width: 100%; }
-    .header { padding: 32px 32px 24px 32px; border-bottom: 1px solid #1f2937; }
-    .badge { display: inline-block; padding: 6px 14px; border-radius: 9999px; font-weight: 800; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; background-color: ${statusBg}; color: ${statusColor}; border: 1px solid ${statusBorder}; }
-    .title { font-size: 22px; font-weight: 800; color: #f9fafb; margin: 14px 0 6px 0; }
-    .meta { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; color: #9ca3af; }
-    .content { padding: 32px; }
-    .greeting { font-size: 15px; line-height: 1.6; color: #cbd5e1; margin-bottom: 20px; }
-    .card-box { background-color: #0b0f19; border: 1px solid #1f2937; border-radius: 14px; padding: 20px; margin: 22px 0; }
-    .box-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #818cf8; margin-bottom: 10px; }
-    .box-text { font-size: 14px; line-height: 1.65; color: #f3f4f6; white-space: pre-wrap; word-break: break-word; }
-    .details-table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 13px; }
-    .details-table td { padding: 8px 0; border-bottom: 1px solid #1f2937; color: #9ca3af; }
-    .details-table td.val { text-align: right; font-weight: 600; color: #e5e7eb; }
-    .footer { background-color: #0b0f19; border-top: 1px solid #1f2937; padding: 24px 32px; font-size: 12px; color: #6b7280; text-align: center; line-height: 1.6; }
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ticket #${ticketId} Resolved</title>
+  <!--[if mso]>
+  <style type="text/css">
+    body, table, td, h1, h2, h3, p, span, a { font-family: Arial, sans-serif !important; }
+  </style>
+  <![endif]-->
+  <style type="text/css">
+    body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background-color: #f1f5f9 !important;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+      -ms-text-size-adjust: 100%;
+      color: #334155;
+    }
+    table {
+      border-spacing: 0;
+      border-collapse: collapse;
+      mso-table-lspace: 0pt;
+      mso-table-rspace: 0pt;
+    }
+    td {
+      padding: 0;
+    }
+    .email-card {
+      width: 100%;
+      max-width: 580px;
+      margin: 0 auto;
+    }
+    @media screen and (max-width: 600px) {
+      .email-card {
+        width: 100% !important;
+      }
+      .mobile-padding {
+        padding: 24px 20px !important;
+      }
+    }
   </style>
 </head>
-<body>
-  <div class="wrapper">
-    <div class="top-bar"></div>
-    <div class="header">
-      <span class="badge">${statusLabel}</span>
-      <h1 class="title">Support Ticket ${statusLabel}</h1>
-      <div class="meta">Ticket ID: #${params.ticketId} • ${dateStr}</div>
-    </div>
-
-    <div class="content">
-      <p class="greeting">
-        Hello <strong>${params.toName || "Student"}</strong>,<br><br>
-        Your submitted grievance regarding <strong>"${params.subject}"</strong> has been reviewed by university administration and is now marked as <strong>${statusLabel.toUpperCase()}</strong>.
-      </p>
-
-      ${params.adminResponse ? `
-      <div class="card-box" style="border-left: 4px solid #10b981;">
-        <div class="box-title">Official Administrator Resolution & Feedback</div>
-        <div class="box-text">${params.adminResponse}</div>
-      </div>
-      ` : ''}
-
-      <table class="details-table">
-        <tr>
-          <td>Ticket Subject</td>
-          <td class="val">${params.subject}</td>
-        </tr>
-        ${params.category ? `
-        <tr>
-          <td>Category</td>
-          <td class="val">${params.category.replace('_', ' ').toUpperCase()}</td>
-        </tr>
-        ` : ''}
-        ${params.quizTitle ? `
-        <tr>
-          <td>Associated Assessment</td>
-          <td class="val">${params.quizTitle}</td>
-        </tr>
-        ` : ''}
-        ${params.resolvedBy ? `
-        <tr>
-          <td>Processed By</td>
-          <td class="val">${params.resolvedBy}</td>
-        </tr>
-        ` : ''}
-        <tr>
-          <td>Status</td>
-          <td class="val" style="color: ${statusColor};">${statusLabel}</td>
-        </tr>
-      </table>
-
-      <p style="font-size: 13px; line-height: 1.6; color: #9ca3af; margin-top: 24px;">
-        If you have questions or require further assistance regarding this resolution, please feel free to reach out to faculty administration or reply to this ticket.
-      </p>
-    </div>
-
-    <div class="footer">
-      <strong>Lockdown Proctoring & Examination Security System</strong><br>
-      Automated Ticket Resolution Service Powered by Brevo<br>
-      © ${new Date().getFullYear()} University Assessment Portal. All rights reserved.
-    </div>
+<body style="margin:0; padding:0; background-color:#f1f5f9; color:#334155;">
+  <!-- Preheader text hidden in inbox preview -->
+  <div style="display:none; font-size:1px; color:#f1f5f9; line-height:1px; max-height:0px; max-width:0px; opacity:0; overflow:hidden; mso-hide:all;">
+    ${preheaderText}
   </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9; table-layout:fixed;">
+    <tr>
+      <td align="center" style="padding: 36px 16px 48px 16px;">
+        
+        <!-- Main Email Container Card -->
+        <table role="presentation" class="email-card" cellpadding="0" cellspacing="0" border="0" style="max-width:580px; width:100%; background-color:#ffffff; border-radius:14px; border:1px solid #e2e8f0; overflow:hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);">
+          
+          <!-- Top Accent Brand Line -->
+          <tr>
+            <td height="4" style="background-color: #2563eb; line-height:4px; font-size:1px;">&nbsp;</td>
+          </tr>
+
+          <!-- Header Bar -->
+          <tr>
+            <td style="padding: 28px 32px 20px 32px; border-bottom: 1px solid #f1f5f9;" class="mobile-padding">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td valign="middle">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td style="padding-right: 10px; font-size: 20px; line-height: 1;">
+                          🏛️
+                        </td>
+                        <td valign="middle">
+                          <div style="font-size: 15px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;">
+                            UET Lahore
+                          </div>
+                          <div style="font-size: 12px; color: #64748b;">
+                            Academic Support & Examination Portal
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right" valign="middle">
+                    <span style="display: inline-block; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 600; color: #475569; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                      #${ticketId}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Main Body Content Area -->
+          <tr>
+            <td style="padding: 32px 32px 24px 32px;" class="mobile-padding">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                
+                <!-- Status Badge -->
+                <tr>
+                  <td style="padding-bottom: 14px;">
+                    <span style="display: inline-block; background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 9999px; padding: 4px 12px; font-size: 12px; font-weight: 700; color: #047857;">
+                      ✓ Ticket Resolved
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Heading -->
+                <tr>
+                  <td style="padding-bottom: 20px;">
+                    <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; line-height: 1.35; letter-spacing: -0.02em;">
+                      Your support ticket has been resolved
+                    </h1>
+                    <div style="font-size: 13px; color: #64748b; margin-top: 4px;">
+                      Processed on ${dateStr}
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Salutation & Summary -->
+                <tr>
+                  <td style="font-size: 14px; line-height: 1.65; color: #334155; padding-bottom: 22px;">
+                    Hello <strong style="color: #0f172a;">${studentName}</strong>,
+                    <br/><br/>
+                    We are following up to let you know that your support ticket regarding <strong style="color: #0f172a;">"${ticketSubject}"</strong> has been reviewed and marked as resolved by the administration team.
+                  </td>
+                </tr>
+
+                <!-- Official Resolution Note Callout -->
+                ${adminResponseText ? `
+                <tr>
+                  <td style="padding-bottom: 24px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; border-left: 4px solid #10b981; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                      <tr>
+                        <td style="padding: 16px 18px;">
+                          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #065f46; margin-bottom: 6px;">
+                            Resolution & Feedback Note
+                          </div>
+                          <div style="font-size: 14px; line-height: 1.6; color: #1e293b;">
+                            ${adminResponseText}
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                ` : ''}
+
+                <!-- Ticket Details Summary Table -->
+                <tr>
+                  <td style="padding-bottom: 26px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
+                      <tr>
+                        <td colspan="2" style="background-color: #f8fafc; padding: 12px 18px; border-bottom: 1px solid #e2e8f0; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">
+                          Ticket Information
+                        </td>
+                      </tr>
+                      <!-- Row: Subject -->
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b; width: 35%;">
+                          Subject
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #0f172a; text-align: right; width: 65%;">
+                          ${ticketSubject}
+                        </td>
+                      </tr>
+                      <!-- Row: Category -->
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b;">
+                          Category
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #2563eb; text-align: right;">
+                          ${categoryFormatted}
+                        </td>
+                      </tr>
+                      <!-- Row: Assessment (if present) -->
+                      ${params.quizTitle ? `
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b;">
+                          Assessment
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #0f172a; text-align: right;">
+                          ${assessmentTitle}
+                        </td>
+                      </tr>
+                      ` : ''}
+                      <!-- Row: Status -->
+                      <tr>
+                        <td style="padding: 11px 18px; font-size: 13px; color: #64748b;">
+                          Status
+                        </td>
+                        <td style="padding: 11px 18px; font-size: 13px; font-weight: 700; color: #047857; text-align: right;">
+                          ${statusLabel.toUpperCase()}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Additional Instructions & Support Note -->
+                <tr>
+                  <td style="font-size: 13px; line-height: 1.6; color: #64748b; padding-bottom: 20px;">
+                    This is an automated administrative notification, please do not reply directly to this email. If you have further questions or require follow-up, please submit a new ticket or reach out to your instructor directly through the UET portal.
+                  </td>
+                </tr>
+
+                <!-- Sign-off -->
+                <tr>
+                  <td style="font-size: 13px; line-height: 1.5; color: #334155;">
+                    Best regards,<br/>
+                    <strong style="color: #0f172a; font-size: 14px;">Academic Support & Integrity Team</strong>
+                  </td>
+                </tr>
+
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 22px 32px;" class="mobile-padding">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" style="font-size: 12px; line-height: 1.5; color: #64748b; text-align: center;">
+                    <div style="font-weight: 600; color: #475569; margin-bottom: 4px;">
+                      University of Engineering and Technology (UET) Lahore
+                    </div>
+                    <div style="color: #94a3b8; font-size: 11px;">
+                      Academic Integrity & Online Examination Portal
+                    </div>
+                    <div style="color: #cbd5e1; font-size: 11px; margin-top: 8px;">
+                      © ${new Date().getFullYear()} UET Lahore. All rights reserved.
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+        <!-- End Main Card -->
+
+      </td>
+    </tr>
+  </table>
 </body>
 </html>
   `.trim();
@@ -142,7 +320,7 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
         name: params.toName?.trim() || params.toEmail.trim()
       }
     ],
-    subject: `[${statusLabel}] Your Issue Ticket: "${params.subject}" has been ${statusLabel}`,
+    subject: `[Resolved] Ticket #${ticketId}: "${ticketSubject}" - Academic Support`,
     htmlContent: htmlContent
   };
 
