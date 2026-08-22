@@ -869,7 +869,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   <div className="flex items-center gap-2 text-[11px] text-cyan-300 bg-cyan-950/40 border border-cyan-500/30 px-3 py-2 rounded-xl">
                     <Mail className="w-4 h-4 text-cyan-400 shrink-0" />
                     <span>
-                      <strong>Automated Brevo Email:</strong> Marking this issue as <strong>Resolved</strong> or <strong>Closed</strong> will automatically send a notification email to <span className="font-mono text-cyan-200">{selectedComplaint.studentEmail}</span>.
+                      <strong>Automated Brevo Email:</strong> Marking this issue as <strong>Resolved</strong> will automatically send a notification email to <span className="font-mono text-cyan-200">{selectedComplaint.studentEmail}</span>.
                     </span>
                   </div>
 
@@ -891,16 +891,6 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                     >
                       {isUpdatingStatus ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                       Resolve & Email Student
-                    </button>
-
-                    <button
-                      disabled={isUpdatingStatus}
-                      onClick={() => handleUpdateStatus(selectedComplaint.id, "closed")}
-                      className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-50"
-                      title="Closes issue and emails student via Brevo"
-                    >
-                      <CheckCircle className="w-3.5 h-3.5 text-slate-400" />
-                      Close & Email Student
                     </button>
 
                     {isAdmin && (
