@@ -3,7 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import Database from "better-sqlite3";
 import path from "path";
-import { sendBrevoResolutionEmail } from "./email.js";
+import { sendBrevoResolutionEmail, sendBrevoMonthlyReportEmail } from "./email.js";
 
 dotenv.config({ override: true });
 
@@ -318,3 +318,50 @@ app.post(["/api/brevo/send-resolution-email", "/api/send-email"], async (req, re
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
+// --- Brevo Monthly Performance Report Proxy ---
+app.post(["/api/brevo/send-student-report", "/api/send-monthly-report"], async (req, res) => {
+  try {
+    const {
+      toEmail,
+      toName,
+      monthName,
+      testsAttempted,
+      averageScorePct,
+      totalScore,
+      totalMaxScore,
+      totalViolations,
+      finalStatus,
+      sections,
+      testDetails,
+      adminRemarks,
+      generatedAt
+    } = req.body;
+
+    if (!toEmail) {
+      return res.status(400).json({ success: false, error: "Recipient email is required" });
+    }
+
+    const emailResult = await sendBrevoMonthlyReportEmail({
+      toEmail,
+      toName: toName || "Student",
+      monthName: monthName || "Current Month",
+      testsAttempted: Number(testsAttempted) || 0,
+      averageScorePct: Number(averageScorePct) || 0,
+      totalScore: totalScore !== undefined ? Number(totalScore) : undefined,
+      totalMaxScore: totalMaxScore !== undefined ? Number(totalMaxScore) : undefined,
+      totalViolations: Number(totalViolations) || 0,
+      finalStatus: finalStatus || "Good Standing",
+      sections: sections || [],
+      testDetails: testDetails || [],
+      adminRemarks: adminRemarks || undefined,
+      generatedAt: generatedAt || Date.now()
+    });
+
+    res.json({ success: true, ...emailResult });
+  } catch (err: any) {
+    console.error("Error sending Brevo monthly report email:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+

@@ -40,9 +40,14 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   const isAdmin = currentUser.role === "admin";
   const isFaculty = currentUser.role === "professor" || isAdmin;
 
+  const isSuperAdmin = 
+    currentUser.email.trim().toLowerCase() === "7syedmudassarali@gmail.com" ||
+    currentUser.email.trim().toLowerCase() === "syed.mudassaralishah13@gmail.com";
+
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter & Search states
@@ -146,14 +151,16 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [complaintList, quizList, secList] = await Promise.all([
+      const [complaintList, quizList, secList, userList] = await Promise.all([
         api.getComplaints(isStudent ? { studentId: currentUser.uid } : undefined),
         api.getQuizzes(),
-        api.getSections()
+        api.getSections(),
+        api.getUsers()
       ]);
       setComplaints(complaintList);
       setQuizzes(quizList);
       setSections(secList);
+      setAllUsers(userList);
     } catch (err) {
       console.error("Failed to load complaints data:", err);
     } finally {
@@ -318,8 +325,59 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     }
   };
 
-  // Filtered Complaints
-  const filteredComplaints = complaints.filter(c => {
+  // Filter visible sections and managed user accounts based on Super Admin vs Standard Admin
+  const visibleSections = isSuperAdmin 
+    ? sections 
+    : sections.filter(s => s.adminUid === currentUser.uid);
+
+  const visibleSectionIds = new Set(visibleSections.map(s => s.id));
+  const visibleSectionNames = new Set(visibleSections.map(s => s.name.trim().toLowerCase()));
+
+  // Determine allowed complaints based on role & ownership
+  const accessibleComplaints = complaints.filter(c => {
+    // Students only see their own complaints
+    if (isStudent) {
+      return c.studentId === currentUser.uid || c.studentEmail.trim().toLowerCase() === currentUser.email.trim().toLowerCase();
+    }
+
+    // Super Admin sees ALL complaints across the institution
+    if (isSuperAdmin) return true;
+
+    // Standard Admin / Faculty: only see complaints filed by students or professors they created/manage, or for their sections
+    const filerUser = allUsers.find(u => 
+      u.uid === c.studentId || 
+      u.email.trim().toLowerCase() === c.studentEmail.trim().toLowerCase()
+    );
+
+    if (filerUser) {
+      const isDirectlyCreated = (filerUser.allowedAdminUids || []).includes(currentUser.uid);
+      const isStudentInMySection = (filerUser.sections || []).some(sec => 
+        visibleSectionIds.has(sec) || visibleSectionNames.has(sec.trim().toLowerCase())
+      );
+      const isProfInMySection = (filerUser.assignedSections || []).some(sec => 
+        visibleSectionIds.has(sec) || visibleSectionNames.has(sec.trim().toLowerCase())
+      );
+      if (isDirectlyCreated || isStudentInMySection || isProfInMySection) return true;
+    }
+
+    // Check if complaint is linked directly to a section created by this admin
+    if (c.sectionId && (visibleSectionIds.has(c.sectionId) || visibleSectionNames.has(c.sectionId.trim().toLowerCase()))) {
+      return true;
+    }
+
+    // Check if complaint is linked to a quiz created by this admin
+    const quiz = quizzes.find(q => q.id === c.quizId);
+    if (quiz) {
+      if (quiz.creatorId === currentUser.uid) return true;
+      const isQuizInSec = (quiz.targetSections || []).some(sec => visibleSectionIds.has(sec) || visibleSectionNames.has(sec.trim().toLowerCase()));
+      if (isQuizInSec) return true;
+    }
+
+    return false;
+  });
+
+  // Filtered Complaints for search and category/status
+  const filteredComplaints = accessibleComplaints.filter(c => {
     const matchesSearch = 
       c.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -334,10 +392,10 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   });
 
   // KPI Calculations
-  const totalCount = complaints.length;
-  const openCount = complaints.filter(c => c.status === "open").length;
-  const inProgressCount = complaints.filter(c => c.status === "in_progress").length;
-  const resolvedCount = complaints.filter(c => c.status === "resolved").length;
+  const totalCount = accessibleComplaints.length;
+  const openCount = accessibleComplaints.filter(c => c.status === "open").length;
+  const inProgressCount = accessibleComplaints.filter(c => c.status === "in_progress").length;
+  const resolvedCount = accessibleComplaints.filter(c => c.status === "resolved").length;
 
   // Export to Excel
   const exportComplaintsToExcel = () => {

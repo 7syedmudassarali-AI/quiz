@@ -46,7 +46,6 @@ export default function Sidebar({
     description: string;
     icon: typeof LayoutDashboard;
     roles: ("admin" | "professor" | "student")[];
-    badge?: string;
   }[] = [
     {
       id: "overview",
@@ -60,16 +59,14 @@ export default function Sidebar({
       label: "Average and Cheating",
       description: "Section stats & proctoring breaches",
       icon: ShieldAlert,
-      roles: ["admin", "professor"],
-      badge: "Integrity"
+      roles: ["admin", "professor"]
     },
     {
       id: "accounts",
       label: "Account Totals",
       description: "Total students, professors & admins count",
       icon: Users,
-      roles: ["admin", "professor"],
-      badge: "Headcount"
+      roles: ["admin", "professor"]
     },
     {
       id: "access",
@@ -83,8 +80,7 @@ export default function Sidebar({
       label: "Logs & Audit",
       description: "Security violations & activity trail",
       icon: FileText,
-      roles: ["admin"],
-      badge: "Live"
+      roles: ["admin"]
     },
     {
       id: "monthly-records",
@@ -98,16 +94,14 @@ export default function Sidebar({
       label: user.role === "student" ? "Help & Complaints" : "Student Complaints",
       description: user.role === "student" ? "Submit & track support issues" : "Review & resolve complaints",
       icon: MessageSquareWarning,
-      roles: ["admin", "professor", "student"],
-      badge: user.role === "student" ? undefined : "Support"
+      roles: ["admin", "professor", "student"]
     },
     {
       id: "faqs",
       label: "FAQs & Guides",
       description: "Questions, answers & platform help",
       icon: HelpCircle,
-      roles: ["professor", "student"],
-      badge: "Help"
+      roles: ["professor", "student"]
     }
   ];
 
@@ -218,16 +212,9 @@ export default function Sidebar({
 
               {(!isCollapsed || isOpenMobile) && (
                 <div className="flex-1 min-w-0 truncate">
-                  <div className="flex items-center justify-between">
-                    <span className={`text-xs font-bold tracking-tight truncate ${isActive ? "text-slate-100" : "text-slate-300"}`}>
-                      {item.label}
-                    </span>
-                    {item.badge && (
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-bold uppercase shrink-0 ml-1">
-                        {item.badge}
-                      </span>
-                    )}
-                  </div>
+                  <span className={`text-xs font-bold tracking-tight truncate block ${isActive ? "text-slate-100" : "text-slate-300"}`}>
+                    {item.label}
+                  </span>
                   <p className="text-[10px] text-slate-500 truncate mt-0.5">
                     {item.description}
                   </p>

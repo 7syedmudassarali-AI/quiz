@@ -42,6 +42,9 @@ interface AccessManagementViewProps {
 
 export default function AccessManagementView({ currentUser }: AccessManagementViewProps) {
   const isAdmin = currentUser.role === "admin";
+  const isSuperAdmin = 
+    currentUser.email.trim().toLowerCase() === "7syedmudassarali@gmail.com" ||
+    currentUser.email.trim().toLowerCase() === "syed.mudassaralishah13@gmail.com";
   const [loading, setLoading] = useState(true);
   const [permissions, setPermissions] = useState<AccessPermissions>({
     allowProfessorAnswerKeyDownload: true,
@@ -98,7 +101,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
   }, []);
 
   const handleTogglePermission = async (key: keyof AccessPermissions) => {
-    if (!isAdmin) return;
+    if (!isSuperAdmin) return;
     try {
       setIsUpdatingPerms(key);
       const newValue = !permissions[key];
@@ -311,7 +314,9 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                 Access Management & Login Broadcasts
               </h1>
               <p className="text-slate-400 text-xs mt-0.5">
-                Lock/unlock professor PDF exports and broadcast targeted login pop-up announcements
+                {isSuperAdmin
+                  ? "Lock/unlock professor PDF exports and broadcast targeted login pop-up announcements"
+                  : "Create and manage targeted login pop-up announcements for students and faculty"}
               </p>
             </div>
           </div>
@@ -340,85 +345,85 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
         </div>
       </div>
 
-      {/* SECTION 1: Professor PDF & Answer Key Security Locks */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-indigo-400" />
-            <h2 className="text-base font-bold text-slate-200 uppercase tracking-wider">
-              Professor PDF Export Security Controls
-            </h2>
+      {/* SECTION 1: Professor PDF & Answer Key Security Locks (Visible ONLY to Super Admin) */}
+      {isSuperAdmin && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Lock className="w-4 h-4 text-indigo-400" />
+              <h2 className="text-base font-bold text-slate-200 uppercase tracking-wider">
+                Professor PDF Export Security Controls
+              </h2>
+            </div>
+            <span className="text-[11px] text-slate-500">
+              Click toggles to lock or unlock access instantly
+            </span>
           </div>
-          <span className="text-[11px] text-slate-500">
-            {isAdmin ? "Click toggles to lock or unlock access instantly" : "System administrator controlled permissions"}
-          </span>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Card 1: Download Answer Key (PDF) */}
-          <div
-            id="card-lock-answer-key"
-            className={`p-6 rounded-2xl border transition-all duration-300 flex flex-col justify-between ${
-              permissions.allowProfessorAnswerKeyDownload
-                ? "bg-slate-900/90 border-emerald-500/20 hover:border-emerald-500/40"
-                : "bg-slate-900/90 border-rose-500/30 hover:border-rose-500/50"
-            }`}
-          >
-            <div>
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`w-12 h-12 rounded-xl border flex items-center justify-center ${
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Card 1: Download Answer Key (PDF) */}
+            <div
+              id="card-lock-answer-key"
+              className={`p-6 rounded-2xl border transition-all duration-300 flex flex-col justify-between ${
+                permissions.allowProfessorAnswerKeyDownload
+                  ? "bg-slate-900/90 border-emerald-500/20 hover:border-emerald-500/40"
+                  : "bg-slate-900/90 border-rose-500/30 hover:border-rose-500/50"
+              }`}
+            >
+              <div>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-12 h-12 rounded-xl border flex items-center justify-center ${
+                        permissions.allowProfessorAnswerKeyDownload
+                          ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
+                          : "bg-rose-500/10 border-rose-500/20 text-rose-400"
+                      }`}
+                    >
+                      <FileCheck className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-100">
+                        Download Answer Key (PDF)
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Professor quiz solutions and master answer keys
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Status Badge */}
+                  <span
+                    className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border ${
                       permissions.allowProfessorAnswerKeyDownload
-                        ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-                        : "bg-rose-500/10 border-rose-500/20 text-rose-400"
+                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                        : "bg-rose-500/10 text-rose-400 border-rose-500/20"
                     }`}
                   >
-                    <FileCheck className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-slate-100">
-                      Download Answer Key (PDF)
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Professor quiz solutions and master answer keys
-                    </p>
-                  </div>
+                    {permissions.allowProfessorAnswerKeyDownload ? "UNLOCKED" : "LOCKED"}
+                  </span>
                 </div>
 
-                {/* Status Badge */}
-                <span
-                  className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border ${
-                    permissions.allowProfessorAnswerKeyDownload
-                      ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                      : "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                  }`}
-                >
-                  {permissions.allowProfessorAnswerKeyDownload ? "UNLOCKED" : "LOCKED"}
+                <div className="mt-4 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80 text-xs text-slate-400 leading-relaxed">
+                  {permissions.allowProfessorAnswerKeyDownload ? (
+                    <div className="flex items-center gap-2 text-emerald-400/90">
+                      <Unlock className="w-4 h-4 flex-shrink-0" />
+                      <span>Faculty can generate and download official PDF answer keys for all deployed quizzes.</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 text-rose-400/90">
+                      <Lock className="w-4 h-4 flex-shrink-0" />
+                      <span>Answer key PDF downloads are restricted. Professors cannot export quiz solutions.</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between">
+                <span className="text-[10px] text-slate-500">
+                  {permissions.updatedAt ? `Last modified: ${format(new Date(permissions.updatedAt), "MMM d, h:mm a")}` : "Default setting"}
                 </span>
-              </div>
 
-              <div className="mt-4 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80 text-xs text-slate-400 leading-relaxed">
-                {permissions.allowProfessorAnswerKeyDownload ? (
-                  <div className="flex items-center gap-2 text-emerald-400/90">
-                    <Unlock className="w-4 h-4 flex-shrink-0" />
-                    <span>Faculty can generate and download official PDF answer keys for all deployed quizzes.</span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 text-rose-400/90">
-                    <Lock className="w-4 h-4 flex-shrink-0" />
-                    <span>Answer key PDF downloads are restricted. Professors cannot export quiz solutions.</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between">
-              <span className="text-[10px] text-slate-500">
-                {permissions.updatedAt ? `Last modified: ${format(new Date(permissions.updatedAt), "MMM d, h:mm a")}` : "Default setting"}
-              </span>
-
-              {isAdmin ? (
                 <button
                   id="toggle-answer-key-lock-btn"
                   onClick={() => handleTogglePermission("allowProfessorAnswerKeyDownload")}
@@ -443,78 +448,72 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                     </>
                   )}
                 </button>
-              ) : (
-                <span className="text-xs font-semibold text-slate-400">
-                  {permissions.allowProfessorAnswerKeyDownload ? "Available to Faculty" : "Locked by Admin"}
-                </span>
-              )}
+              </div>
             </div>
-          </div>
 
-          {/* Card 2: Download Report (PDF) */}
-          <div
-            id="card-lock-report-pdf"
-            className={`p-6 rounded-2xl border transition-all duration-300 flex flex-col justify-between ${
-              permissions.allowProfessorReportPDFDownload
-                ? "bg-slate-900/90 border-emerald-500/20 hover:border-emerald-500/40"
-                : "bg-slate-900/90 border-rose-500/30 hover:border-rose-500/50"
-            }`}
-          >
-            <div>
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`w-12 h-12 rounded-xl border flex items-center justify-center ${
+            {/* Card 2: Download Report (PDF) */}
+            <div
+              id="card-lock-report-pdf"
+              className={`p-6 rounded-2xl border transition-all duration-300 flex flex-col justify-between ${
+                permissions.allowProfessorReportPDFDownload
+                  ? "bg-slate-900/90 border-emerald-500/20 hover:border-emerald-500/40"
+                  : "bg-slate-900/90 border-rose-500/30 hover:border-rose-500/50"
+              }`}
+            >
+              <div>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-12 h-12 rounded-xl border flex items-center justify-center ${
+                        permissions.allowProfessorReportPDFDownload
+                          ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
+                          : "bg-rose-500/10 border-rose-500/20 text-rose-400"
+                      }`}
+                    >
+                      <Download className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-100">
+                        Download Student Report (PDF)
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Student exam results & academic performance reports
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Status Badge */}
+                  <span
+                    className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border ${
                       permissions.allowProfessorReportPDFDownload
-                        ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-                        : "bg-rose-500/10 border-rose-500/20 text-rose-400"
+                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                        : "bg-rose-500/10 text-rose-400 border-rose-500/20"
                     }`}
                   >
-                    <Download className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-slate-100">
-                      Download Student Report (PDF)
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Student exam results & academic performance reports
-                    </p>
-                  </div>
+                    {permissions.allowProfessorReportPDFDownload ? "UNLOCKED" : "LOCKED"}
+                  </span>
                 </div>
 
-                {/* Status Badge */}
-                <span
-                  className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border ${
-                    permissions.allowProfessorReportPDFDownload
-                      ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                      : "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                  }`}
-                >
-                  {permissions.allowProfessorReportPDFDownload ? "UNLOCKED" : "LOCKED"}
+                <div className="mt-4 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80 text-xs text-slate-400 leading-relaxed">
+                  {permissions.allowProfessorReportPDFDownload ? (
+                    <div className="flex items-center gap-2 text-emerald-400/90">
+                      <Unlock className="w-4 h-4 flex-shrink-0" />
+                      <span>Faculty can compile and export detailed student score & integrity PDF reports.</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 text-rose-400/90">
+                      <Lock className="w-4 h-4 flex-shrink-0" />
+                      <span>Report PDF downloads are restricted. Professors cannot export student score summaries.</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between">
+                <span className="text-[10px] text-slate-500">
+                  {permissions.updatedAt ? `Last modified: ${format(new Date(permissions.updatedAt), "MMM d, h:mm a")}` : "Default setting"}
                 </span>
-              </div>
 
-              <div className="mt-4 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80 text-xs text-slate-400 leading-relaxed">
-                {permissions.allowProfessorReportPDFDownload ? (
-                  <div className="flex items-center gap-2 text-emerald-400/90">
-                    <Unlock className="w-4 h-4 flex-shrink-0" />
-                    <span>Faculty can compile and export detailed student score & integrity PDF reports.</span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 text-rose-400/90">
-                    <Lock className="w-4 h-4 flex-shrink-0" />
-                    <span>Report PDF downloads are restricted. Professors cannot export student score summaries.</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between">
-              <span className="text-[10px] text-slate-500">
-                {permissions.updatedAt ? `Last modified: ${format(new Date(permissions.updatedAt), "MMM d, h:mm a")}` : "Default setting"}
-              </span>
-
-              {isAdmin ? (
                 <button
                   id="toggle-report-pdf-lock-btn"
                   onClick={() => handleTogglePermission("allowProfessorReportPDFDownload")}
@@ -539,15 +538,11 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                     </>
                   )}
                 </button>
-              ) : (
-                <span className="text-xs font-semibold text-slate-400">
-                  {permissions.allowProfessorReportPDFDownload ? "Available to Faculty" : "Locked by Admin"}
-                </span>
-              )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* SECTION 2: Role-Based Broadcast Login Notifications Manager */}
       <div className="space-y-4 pt-4">

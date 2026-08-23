@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { api } from "../lib/api";
 import { Quiz, Submission, UserProfile, Section } from "../types";
 import { 
@@ -20,7 +20,8 @@ import {
   ChevronRight,
   Filter,
   CheckCircle2,
-  X
+  X,
+  Crown
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -32,6 +33,8 @@ interface Props {
 export default function AverageCheatingView({ currentUser }: Props) {
   const isAdmin = currentUser.role === "admin";
   const isFaculty = currentUser.role === "professor" || isAdmin;
+  const isSuperAdmin = currentUser.email.trim().toLowerCase() === "7syedmudassarali@gmail.com" || 
+                       currentUser.email.trim().toLowerCase() === "syed.mudassaralishah13@gmail.com";
 
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
@@ -40,8 +43,6 @@ export default function AverageCheatingView({ currentUser }: Props) {
   const [loading, setLoading] = useState(true);
 
   // Filters
-  const [selectedQuizId, setSelectedQuizId] = useState<string>("all");
-  const [selectedSectionId, setSelectedSectionId] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeViewTab, setActiveViewTab] = useState<"averages" | "breaches">("averages");
 
@@ -133,29 +134,50 @@ export default function AverageCheatingView({ currentUser }: Props) {
     }
   };
 
-  if (!isFaculty) {
-    return (
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center max-w-lg mx-auto my-12">
-        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-4">
-          <ShieldAlert className="w-6 h-6 text-amber-400" />
-        </div>
-        <h2 className="text-lg font-bold text-slate-100 uppercase">Restricted Access</h2>
-        <p className="text-xs text-slate-400 mt-2">
-          Average & Cheating Analytics is restricted to faculty professors and administrative personnel only.
-        </p>
-      </div>
+  // Determine sections visible to the current user:
+  // Super Admin sees all sections; regular admins & professors see only sections they created
+  const visibleSections = useMemo(() => {
+    if (isSuperAdmin) {
+      return sections;
+    }
+    return sections.filter(sec => 
+      sec.adminUid === currentUser.uid || 
+      sec.id.startsWith(`${currentUser.uid}_`)
     );
-  }
+  }, [isSuperAdmin, sections, currentUser.uid]);
 
-  // Filtered submissions based on selected quiz (strictly only for quizzes currently existing in professor panel)
-  const existingQuizIds = new Set(quizzes.map(q => q.id));
-  const filteredSubmissions = allSubmissions.filter(sub => {
-    if (!existingQuizIds.has(sub.quizId)) return false;
-    if (selectedQuizId !== "all" && sub.quizId !== selectedQuizId) return false;
-    return true;
-  });
+  const visibleSecIds = useMemo(() => new Set(visibleSections.map(s => s.id)), [visibleSections]);
+  const visibleSecNames = useMemo(() => new Set(visibleSections.map(s => s.name.trim().toLowerCase())), [visibleSections]);
 
-  // Calculate Breaches Grouped by Section
+  // Filtered submissions based on visible sections scope
+  const existingQuizIds = useMemo(() => new Set(quizzes.map(q => q.id)), [quizzes]);
+  
+  const filteredSubmissions = useMemo(() => {
+    return allSubmissions.filter(sub => {
+      if (!existingQuizIds.has(sub.quizId)) return false;
+
+      // Super Admin sees all submissions
+      if (isSuperAdmin) return true;
+
+      // For regular admins, restrict to students/quizzes within their created sections
+      const student = allUsers.find(u => 
+        u.uid === sub.studentId || 
+        (sub.studentEmail && u.email.trim().toLowerCase() === sub.studentEmail.trim().toLowerCase())
+      );
+      const isStudentInVisibleSec = student?.sections?.some(secIdOrName => 
+        visibleSecIds.has(secIdOrName) || visibleSecNames.has(secIdOrName.trim().toLowerCase())
+      );
+
+      const quiz = quizzes.find(q => q.id === sub.quizId);
+      const isQuizInVisibleSec = (quiz?.targetSections?.some(s => visibleSecIds.has(s) || visibleSecNames.has(s.trim().toLowerCase()))) ||
+                                 (quiz?.targetSection && (visibleSecIds.has(quiz.targetSection) || visibleSecNames.has(quiz.targetSection.trim().toLowerCase())));
+      const isQuizCreatedByMe = quiz?.professorId === currentUser.uid;
+
+      return isStudentInVisibleSec || isQuizInVisibleSec || isQuizCreatedByMe;
+    });
+  }, [allSubmissions, existingQuizIds, isSuperAdmin, allUsers, visibleSecIds, visibleSecNames, quizzes, currentUser.uid]);
+
+  // Calculate Breaches Grouped by Section (restricted to visibleSections)
   const getBreachesBySection = () => {
     const breaches = filteredSubmissions.filter(s => s.violations && s.violations.length > 0);
     const grouped: Record<string, { 
@@ -164,23 +186,27 @@ export default function AverageCheatingView({ currentUser }: Props) {
       studentName: string; 
       studentEmail: string; 
       quizTitle: string; 
-      isQuizActive?: boolean;
+      isQuizActive?: boolean; 
       violationCount: number; 
       violations: { type: string; timestamp: number }[]; 
       submittedAt: number 
     }[]> = {};
 
-    sections.forEach(sec => {
+    visibleSections.forEach(sec => {
       grouped[sec.id] = [];
     });
-    grouped["Unassigned"] = [];
+    if (isSuperAdmin) {
+      grouped["Unassigned"] = [];
+    }
 
     breaches.forEach(sub => {
       const quiz = quizzes.find(q => q.id === sub.quizId);
-      // Strictly skip any submission if the assessment was deleted by the professor
       if (!quiz) return;
 
-      const student = allUsers.find(u => u.uid === sub.studentId || u.email.trim().toLowerCase() === (sub.studentEmail || "").trim().toLowerCase());
+      const student = allUsers.find(u => 
+        u.uid === sub.studentId || 
+        u.email.trim().toLowerCase() === (sub.studentEmail || "").trim().toLowerCase()
+      );
 
       const studentName = student?.displayName || "Student";
       const studentEmail = sub.studentEmail || student?.email || "unknown@domain.com";
@@ -207,19 +233,43 @@ export default function AverageCheatingView({ currentUser }: Props) {
       };
 
       if (student && student.sections && student.sections.length > 0) {
-        student.sections.forEach(secId => {
-          if (!grouped[secId]) grouped[secId] = [];
-          grouped[secId].push(breachObj);
+        let matched = false;
+        student.sections.forEach(secIdOrName => {
+          const foundSec = visibleSections.find(s => 
+            s.id === secIdOrName || 
+            s.name.trim().toLowerCase() === secIdOrName.trim().toLowerCase()
+          );
+          if (foundSec) {
+            if (!grouped[foundSec.id]) grouped[foundSec.id] = [];
+            grouped[foundSec.id].push(breachObj);
+            matched = true;
+          }
         });
+        if (!matched && isSuperAdmin) {
+          if (!grouped["Unassigned"]) grouped["Unassigned"] = [];
+          grouped["Unassigned"].push(breachObj);
+        }
       } else {
-        const quizSecs = quiz.targetSections && quiz.targetSections.length > 0 ? quiz.targetSections : (quiz.targetSection ? [quiz.targetSection] : []);
+        const quizSecs = quiz.targetSections && quiz.targetSections.length > 0 
+          ? quiz.targetSections 
+          : (quiz.targetSection ? [quiz.targetSection] : []);
         const filteredSecs = quizSecs.filter(s => s !== "All" && s !== "unassigned");
+        let matched = false;
         if (filteredSecs.length > 0) {
           filteredSecs.forEach(quizSec => {
-            if (!grouped[quizSec]) grouped[quizSec] = [];
-            grouped[quizSec].push(breachObj);
+            const foundSec = visibleSections.find(s => 
+              s.id === quizSec || 
+              s.name.trim().toLowerCase() === quizSec.trim().toLowerCase()
+            );
+            if (foundSec) {
+              if (!grouped[foundSec.id]) grouped[foundSec.id] = [];
+              grouped[foundSec.id].push(breachObj);
+              matched = true;
+            }
           });
-        } else {
+        }
+        if (!matched && isSuperAdmin) {
+          if (!grouped["Unassigned"]) grouped["Unassigned"] = [];
           grouped["Unassigned"].push(breachObj);
         }
       }
@@ -232,12 +282,14 @@ export default function AverageCheatingView({ currentUser }: Props) {
     return grouped;
   };
 
-  // Calculate Section Performance Averages
+  // Calculate Section Performance Averages (restricted to visibleSections)
   const getSectionAverages = () => {
-    return sections
-      .filter(sec => selectedSectionId === "all" || sec.id === selectedSectionId)
+    return visibleSections
       .map(sec => {
-        const sectionStudents = allUsers.filter(u => u.sections?.includes(sec.id));
+        const sectionStudents = allUsers.filter(u => 
+          u.sections?.includes(sec.id) || 
+          u.sections?.includes(sec.name)
+        );
         const studentUids = new Set(sectionStudents.map(u => u.uid));
         const studentEmails = new Set(sectionStudents.map(u => u.email.trim().toLowerCase()));
 
@@ -262,7 +314,6 @@ export default function AverageCheatingView({ currentUser }: Props) {
 
         secSubmissions.forEach(sub => {
           const quiz = quizzes.find(q => q.id === sub.quizId);
-          // Strictly skip deleted assessment submissions
           if (!quiz) return;
 
           const rawScore = sub.gradedScore !== undefined ? sub.gradedScore : (sub.score !== undefined ? sub.score : 0);
@@ -308,6 +359,20 @@ export default function AverageCheatingView({ currentUser }: Props) {
         };
       });
   };
+
+  if (!isFaculty) {
+    return (
+      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center max-w-lg mx-auto my-12">
+        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-4">
+          <ShieldAlert className="w-6 h-6 text-amber-400" />
+        </div>
+        <h2 className="text-lg font-bold text-slate-100 uppercase">Restricted Access</h2>
+        <p className="text-xs text-slate-400 mt-2">
+          Average & Cheating Analytics is restricted to faculty professors and administrative personnel only.
+        </p>
+      </div>
+    );
+  }
 
   const breachesGrouped = getBreachesBySection();
   const sectionAverages = getSectionAverages();
@@ -355,51 +420,32 @@ export default function AverageCheatingView({ currentUser }: Props) {
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-2xl font-black tracking-tight text-slate-100 uppercase">
-              Average & <span className="text-indigo-400">Cheating Analytics</span>
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-2xl font-black tracking-tight text-slate-100 uppercase">
+                Average & <span className="text-indigo-400">Cheating Analytics</span>
+              </h2>
+              {isSuperAdmin ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                  <Crown className="w-3 h-3 text-amber-400" />
+                  Super Admin View (All Sections)
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                  <Layers className="w-3 h-3 text-indigo-400" />
+                  Created Sections Scope ({visibleSections.length})
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Live proctoring anomalies, section performance averages & academic integrity logs
+              {isSuperAdmin 
+                ? "Full institutional audit: Live proctoring anomalies, all section averages & academic integrity logs"
+                : "Live proctoring anomalies & score averages for academic sections created by your account"}
             </p>
           </div>
         </div>
 
         {/* Global Filter Toolbar */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Protocol Scope Dropdown */}
-          <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 gap-2">
-            <Activity className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
-            <select
-              value={selectedQuizId}
-              onChange={(e) => setSelectedQuizId(e.target.value)}
-              className="bg-transparent text-slate-200 text-xs font-bold focus:outline-none cursor-pointer max-w-[180px] truncate"
-            >
-              <option value="all" className="bg-slate-900 text-slate-200">All Assessment Protocols</option>
-              {quizzes.map((q) => (
-                <option key={q.id} value={q.id} className="bg-slate-900 text-slate-200">
-                  {q.title} {q.isActive ? "• (LIVE)" : "• (Stand Down)"}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Section Filter Dropdown */}
-          <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 gap-2">
-            <Layers className="w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={selectedSectionId}
-              onChange={(e) => setSelectedSectionId(e.target.value)}
-              className="bg-transparent text-slate-200 text-xs font-bold focus:outline-none cursor-pointer"
-            >
-              <option value="all" className="bg-slate-900 text-slate-200">All Sections</option>
-              {sections.map((s) => (
-                <option key={s.id} value={s.id} className="bg-slate-900 text-slate-200">
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
           <button
             onClick={loadData}
             className="p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl border border-slate-800 transition-colors"
@@ -409,6 +455,19 @@ export default function AverageCheatingView({ currentUser }: Props) {
           </button>
         </div>
       </div>
+
+      {/* Notice if admin has not created any sections yet */}
+      {!isSuperAdmin && visibleSections.length === 0 && !loading && (
+        <div className="bg-indigo-950/30 border border-indigo-500/30 rounded-2xl p-6 text-center space-y-3">
+          <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center mx-auto text-indigo-400">
+            <Layers className="w-5 h-5" />
+          </div>
+          <h4 className="text-sm font-bold text-slate-200">No Created Sections Found</h4>
+          <p className="text-xs text-slate-400 max-w-md mx-auto">
+            You can only view averages and proctoring infractions for sections you have created. Create an academic section in your Admin Dashboard to start monitoring records.
+          </p>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -444,8 +503,10 @@ export default function AverageCheatingView({ currentUser }: Props) {
             <p className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider">Sections Tracked</p>
             <Layers className="w-4 h-4 text-indigo-400" />
           </div>
-          <p className="text-2xl font-black text-indigo-300 mt-2">{sections.length}</p>
-          <p className="text-[10px] text-indigo-500/70 mt-1">{quizzes.length} assessment protocols</p>
+          <p className="text-2xl font-black text-indigo-300 mt-2">{visibleSections.length}</p>
+          <p className="text-[10px] text-indigo-500/70 mt-1">
+            {isSuperAdmin ? "All institutional sections" : "Your created sections"}
+          </p>
         </div>
       </div>
 
@@ -516,7 +577,9 @@ export default function AverageCheatingView({ currentUser }: Props) {
 
             {sectionAverages.length === 0 ? (
               <div className="bg-slate-900/40 border border-slate-800/80 p-8 rounded-2xl text-center text-slate-500">
-                No section assignment records found.
+                {!isSuperAdmin && visibleSections.length === 0
+                  ? "You have not created any sections yet. Create a section to view performance averages."
+                  : "No section assignment records found."}
               </div>
             ) : (
               <div className="space-y-4">
@@ -617,7 +680,9 @@ export default function AverageCheatingView({ currentUser }: Props) {
                 </div>
                 <h4 className="text-sm font-bold text-slate-200">High Integrity Standard Maintained</h4>
                 <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                  No lockdown violations or tab-switch infractions detected across the selected scope.
+                  {!isSuperAdmin && visibleSections.length === 0
+                    ? "No created sections to monitor. Create a section to view student infractions."
+                    : "No lockdown violations or tab-switch infractions detected across the selected scope."}
                 </p>
               </div>
             ) : (

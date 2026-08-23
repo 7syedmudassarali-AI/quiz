@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import * as XLSX from "xlsx";
 import { api } from "../lib/api";
 import { Quiz, Submission, UserProfile, Section } from "../types";
@@ -16,7 +16,13 @@ import {
   ChevronDown,
   ChevronUp,
   Layers,
-  GraduationCap
+  GraduationCap,
+  Mail,
+  Send,
+  AlertCircle,
+  Eye,
+  FileText,
+  Sparkles
 } from "lucide-react";
 
 interface MonthlyRecordsViewProps {
@@ -41,6 +47,19 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSectionFilter, setSelectedSectionFilter] = useState<string>("all");
   const [expandedSectionId, setExpandedSectionId] = useState<string | null>(null);
+
+  // Email Report Modal State
+  const [selectedStudentForEmail, setSelectedStudentForEmail] = useState<any | null>(null);
+  const [emailRemarks, setEmailRemarks] = useState("");
+  const [emailModalTab, setEmailModalTab] = useState<"form" | "preview">("form");
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<{ type: "idle" | "success" | "error"; message?: string; messageId?: string }>({ type: "idle" });
+
+  // Batch Email Modal State
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [batchSending, setBatchSending] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number; sent: number; failed: number }>({ current: 0, total: 0, sent: 0, failed: 0 });
+  const [batchLogs, setBatchLogs] = useState<Array<{ student: string; email: string; status: "success" | "error"; msg?: string }>>([]);
 
   const months = [
     "January", "February", "March", "April", "May", "June",
@@ -77,125 +96,155 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
     loadData();
   }, [currentUser.role]);
 
-  if (currentUser.role === "student") {
-    return (
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center max-w-lg mx-auto my-12">
-        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-4">
-          <ShieldAlert className="w-6 h-6 text-amber-400" />
-        </div>
-        <h2 className="text-lg font-bold text-slate-100 uppercase">Restricted Access</h2>
-        <p className="text-xs text-slate-400 mt-2">
-          Monthly Quizzes Record is restricted to faculty professors and administrative personnel only.
-        </p>
-      </div>
-    );
-  }
+  const isSuperAdmin = 
+    currentUser.email.trim().toLowerCase() === "7syedmudassarali@gmail.com" ||
+    currentUser.email.trim().toLowerCase() === "syed.mudassaralishah13@gmail.com";
 
-  // Filter submissions by selected Month and Year
-  const monthlySubmissions = submissions.filter((sub) => {
-    const subDate = new Date(sub.submittedAt);
-    const inMonth = subDate.getFullYear() === selectedYear && subDate.getMonth() === selectedMonth;
-    if (!inMonth) return false;
+  // Filter sections based on Super Admin vs Standard Admin
+  const visibleSections = useMemo(() => {
+    if (isSuperAdmin) return sections;
+    return sections.filter(s => s.adminUid === currentUser.uid);
+  }, [sections, isSuperAdmin, currentUser.uid]);
 
-    if (currentUser.role === "student" && sub.studentEmail.toLowerCase() !== currentUser.email.toLowerCase()) {
-      return false;
-    }
+  const visibleSectionIds = useMemo(() => new Set(visibleSections.map(s => s.id)), [visibleSections]);
+  const visibleSectionNames = useMemo(() => new Set(visibleSections.map(s => s.name.trim().toLowerCase())), [visibleSections]);
 
-    return true;
-  });
+  // Filter student users based on Super Admin vs Standard Admin
+  const studentUsers = useMemo(() => {
+    const allStudents = users.filter(u => u.role === "student" || !u.role);
+    if (isSuperAdmin) return allStudents;
 
-  // Calculate Monthly KPIs
+    return allStudents.filter(u => {
+      const isDirectlyCreated = (u.allowedAdminUids || []).includes(currentUser.uid);
+      const isInMySection = (u.sections || []).some(sec => 
+        visibleSectionIds.has(sec) || visibleSectionNames.has(sec.trim().toLowerCase())
+      );
+      return isDirectlyCreated || isInMySection;
+    });
+  }, [users, isSuperAdmin, currentUser.uid, visibleSectionIds, visibleSectionNames]);
+
+  const relevantStudentUids = useMemo(() => new Set(studentUsers.map(u => u.uid)), [studentUsers]);
+  const relevantStudentEmails = useMemo(() => new Set(studentUsers.map(u => u.email.trim().toLowerCase())), [studentUsers]);
+
+  // Filter submissions by the chosen year & month (and admin scope)
+  const monthlySubmissions = useMemo(() => {
+    return submissions.filter((sub) => {
+      if (!sub.submittedAt) return false;
+      const date = new Date(sub.submittedAt);
+      const matchesDate = date.getFullYear() === selectedYear && date.getMonth() === selectedMonth;
+      if (!matchesDate) return false;
+
+      if (isSuperAdmin) return true;
+      return relevantStudentUids.has(sub.studentId) || relevantStudentEmails.has(sub.studentEmail.trim().toLowerCase());
+    });
+  }, [submissions, selectedYear, selectedMonth, isSuperAdmin, relevantStudentUids, relevantStudentEmails]);
+
+  // Calculate high-level KPIs for the chosen month
   const totalSubmissionsCount = monthlySubmissions.length;
-  const uniqueStudents = new Set(monthlySubmissions.map(s => s.studentEmail.toLowerCase())).size;
-  const flaggedCount = monthlySubmissions.filter(s => s.violations && s.violations.length > 0).length;
-  const totalBreachesCount = monthlySubmissions.reduce((acc, s) => acc + (s.violations ? s.violations.length : 0), 0);
-
+  const uniqueStudents = new Set(monthlySubmissions.map(s => s.studentId || s.studentEmail)).size;
+  
+  let totalBreachesCount = 0;
+  let flaggedCount = 0;
   let totalScoreSum = 0;
   let totalMaxSum = 0;
-  monthlySubmissions.forEach(s => {
-    const sScore = s.gradedScore ?? s.score ?? 0;
-    const sMax = s.total ?? s.totalMCQs ?? 100;
-    totalScoreSum += sScore;
-    totalMaxSum += sMax;
+
+  monthlySubmissions.forEach(sub => {
+    const breaches = sub.violations ? sub.violations.length : 0;
+    totalBreachesCount += breaches;
+    if (breaches > 0) flaggedCount += 1;
+
+    const score = sub.gradedScore ?? sub.score ?? 0;
+    const maxScore = sub.total ?? sub.totalMCQs ?? 100;
+    totalScoreSum += score;
+    totalMaxSum += maxScore;
   });
   const monthlyAvgPct = totalMaxSum > 0 ? Math.round((totalScoreSum / totalMaxSum) * 100) : 0;
 
-  // Filter all student users
-  const studentUsers = users.filter(u => u.role === "student" || !u.role);
+  // Helper map from section ID to section display Name
+  const sectionIdToNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    visibleSections.forEach(s => {
+      map.set(s.id, s.name);
+      map.set(s.name, s.name);
+    });
+    return map;
+  }, [visibleSections]);
 
   // 1. Calculate Section Performance Matrix
-  const sectionMetrics = sections.map((sec) => {
-    // Enrolled students in this section
-    const enrolledStudents = studentUsers.filter(u => 
-      u.sections?.includes(sec.id) || u.sections?.includes(sec.name)
-    );
-    const enrolledUids = new Set(enrolledStudents.map(u => u.uid));
-    const enrolledEmails = new Set(enrolledStudents.map(u => u.email.trim().toLowerCase()));
-
-    // Submissions for this section in the selected month
-    const secSubs = monthlySubmissions.filter(sub => {
-      const targetUser = users.find(u => u.email.trim().toLowerCase() === sub.studentEmail.trim().toLowerCase() || u.uid === sub.studentId);
-      const isUserEnrolled = enrolledUids.has(sub.studentId) || enrolledEmails.has(sub.studentEmail.trim().toLowerCase()) ||
-        targetUser?.sections?.includes(sec.id) || targetUser?.sections?.includes(sec.name);
-      
-      const targetQuiz = quizzes.find(q => q.id === sub.quizId);
-      const isQuizTargeted = targetQuiz?.targetSections?.includes(sec.id) || targetQuiz?.targetSections?.includes(sec.name) ||
-        targetQuiz?.targetSection === sec.name || targetQuiz?.targetSection === sec.id;
-
-      return isUserEnrolled || isQuizTargeted;
-    });
-
-    let secScoreSum = 0;
-    let secMaxSum = 0;
-    let secBreachesCount = 0;
-    let secFlaggedSubs = 0;
-
-    secSubs.forEach(sub => {
-      const sScore = sub.gradedScore ?? sub.score ?? 0;
-      const sMax = sub.total ?? sub.totalMCQs ?? 100;
-      secScoreSum += sScore;
-      secMaxSum += sMax;
-      const vCount = sub.violations ? sub.violations.length : 0;
-      secBreachesCount += vCount;
-      if (vCount > 0) secFlaggedSubs += 1;
-    });
-
-    const avgScorePct = secMaxSum > 0 ? Math.round((secScoreSum / secMaxSum) * 100) : 0;
-
-    // Student breakdown for this section
-    const studentsWithStats = enrolledStudents.map(stu => {
-      const stuSubs = secSubs.filter(s => 
-        s.studentId === stu.uid || s.studentEmail.trim().toLowerCase() === stu.email.trim().toLowerCase()
+  const sectionMetrics = useMemo(() => {
+    return visibleSections.map((sec) => {
+      // Enrolled students in this section
+      const enrolledStudents = studentUsers.filter(u => 
+        u.sections?.includes(sec.id) || u.sections?.includes(sec.name)
       );
-      let stuScoreSum = 0;
-      let stuMaxSum = 0;
-      let stuBreaches = 0;
-      stuSubs.forEach(s => {
-        stuScoreSum += s.gradedScore ?? s.score ?? 0;
-        stuMaxSum += s.total ?? s.totalMCQs ?? 100;
-        stuBreaches += s.violations ? s.violations.length : 0;
+      const enrolledUids = new Set(enrolledStudents.map(u => u.uid));
+      const enrolledEmails = new Set(enrolledStudents.map(u => u.email.trim().toLowerCase()));
+
+      // Submissions for this section in the selected month
+      const secSubs = monthlySubmissions.filter(sub => {
+        const targetUser = studentUsers.find(u => u.email.trim().toLowerCase() === sub.studentEmail.trim().toLowerCase() || u.uid === sub.studentId);
+        const isUserEnrolled = enrolledUids.has(sub.studentId) || enrolledEmails.has(sub.studentEmail.trim().toLowerCase()) ||
+          targetUser?.sections?.includes(sec.id) || targetUser?.sections?.includes(sec.name);
+        
+        const targetQuiz = quizzes.find(q => q.id === sub.quizId);
+        const isQuizTargeted = targetQuiz?.targetSections?.includes(sec.id) || targetQuiz?.targetSections?.includes(sec.name) ||
+          targetQuiz?.targetSection === sec.name || targetQuiz?.targetSection === sec.id;
+
+        return isUserEnrolled || isQuizTargeted;
       });
-      const stuAvgPct = stuMaxSum > 0 ? Math.round((stuScoreSum / stuMaxSum) * 100) : (stuSubs.length > 0 ? 0 : null);
+
+      let secScoreSum = 0;
+      let secMaxSum = 0;
+      let secBreachesCount = 0;
+      let secFlaggedSubs = 0;
+
+      secSubs.forEach(sub => {
+        const sScore = sub.gradedScore ?? sub.score ?? 0;
+        const sMax = sub.total ?? sub.totalMCQs ?? 100;
+        secScoreSum += sScore;
+        secMaxSum += sMax;
+        const vCount = sub.violations ? sub.violations.length : 0;
+        secBreachesCount += vCount;
+        if (vCount > 0) secFlaggedSubs += 1;
+      });
+
+      const avgScorePct = secMaxSum > 0 ? Math.round((secScoreSum / secMaxSum) * 100) : 0;
+
+      // Student breakdown for this section
+      const studentsWithStats = enrolledStudents.map(stu => {
+        const stuSubs = secSubs.filter(s => 
+          s.studentId === stu.uid || s.studentEmail.trim().toLowerCase() === stu.email.trim().toLowerCase()
+        );
+        let stuScoreSum = 0;
+        let stuMaxSum = 0;
+        let stuBreaches = 0;
+        stuSubs.forEach(s => {
+          stuScoreSum += s.gradedScore ?? s.score ?? 0;
+          stuMaxSum += s.total ?? s.totalMCQs ?? 100;
+          stuBreaches += s.violations ? s.violations.length : 0;
+        });
+        const stuAvgPct = stuMaxSum > 0 ? Math.round((stuScoreSum / stuMaxSum) * 100) : (stuSubs.length > 0 ? 0 : null);
+
+        return {
+          ...stu,
+          submissionsCount: stuSubs.length,
+          avgScorePct: stuAvgPct,
+          breachesCount: stuBreaches
+        };
+      });
 
       return {
-        ...stu,
-        submissionsCount: stuSubs.length,
-        avgScorePct: stuAvgPct,
-        breachesCount: stuBreaches
+        sectionId: sec.id,
+        sectionName: sec.name,
+        enrolledCount: enrolledStudents.length,
+        totalSubmissions: secSubs.length,
+        averageScorePct: avgScorePct,
+        securityBreaches: secBreachesCount,
+        flaggedSubmissions: secFlaggedSubs,
+        students: studentsWithStats
       };
     });
-
-    return {
-      sectionId: sec.id,
-      sectionName: sec.name,
-      enrolledCount: enrolledStudents.length,
-      totalSubmissions: secSubs.length,
-      averageScorePct: avgScorePct,
-      securityBreaches: secBreachesCount,
-      flaggedSubmissions: secFlaggedSubs,
-      students: studentsWithStats
-    };
-  });
+  }, [visibleSections, studentUsers, monthlySubmissions, quizzes]);
 
   // Filter section metrics by search / section filter
   const filteredSectionMetrics = sectionMetrics.filter(sec => {
@@ -221,6 +270,15 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
     const avgScorePct = maxSum > 0 ? Math.round((scoreSum / maxSum) * 100) : (stuSubs.length > 0 ? 0 : null);
 
+    let finalStatus = "Pending Tests";
+    if (breaches > 0) {
+      finalStatus = "Flagged for Review";
+    } else if (stuSubs.length > 0) {
+      if ((avgScorePct ?? 0) >= 80) finalStatus = "Excellent Standing";
+      else if ((avgScorePct ?? 0) >= 50) finalStatus = "Good Standing";
+      else finalStatus = "Academic Review";
+    }
+
     return {
       uid: stu.uid,
       displayName: stu.displayName || "Student",
@@ -228,7 +286,9 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
       sections: stu.sections || [],
       totalSubmissions: stuSubs.length,
       averageScorePct: avgScorePct,
+      avgScorePct: avgScorePct,
       securityBreaches: breaches,
+      finalStatus,
       recentSubmissionDate: stuSubs.length > 0 ? Math.max(...stuSubs.map(s => s.submittedAt)) : null
     };
   });
@@ -243,6 +303,127 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
     return matchesSearch && matchesFilter;
   });
+
+  // Helper to build email payload for a student
+  const buildStudentReportPayload = (stu: typeof enrolledStudentSummaries[0], customRemarks?: string) => {
+    const monthName = `${months[selectedMonth]} ${selectedYear}`;
+    
+    // Get submissions for this student in the selected month
+    const stuSubs = monthlySubmissions.filter(s => 
+      s.studentId === stu.uid || s.studentEmail.trim().toLowerCase() === stu.email.trim().toLowerCase()
+    );
+
+    const testDetails = stuSubs.map(s => {
+      const quiz = quizzes.find(q => q.id === s.quizId);
+      const scoreVal = s.gradedScore ?? s.score ?? 0;
+      const maxVal = s.total ?? s.totalMCQs ?? 100;
+      const pct = maxVal > 0 ? Math.round((scoreVal / maxVal) * 100) : 0;
+      const vCount = s.violations ? s.violations.length : 0;
+      return {
+        quizTitle: quiz?.title || s.quizId,
+        dateStr: new Date(s.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+        scoreText: `${scoreVal}/${maxVal} (${pct}%)`,
+        violationsCount: vCount,
+        status: vCount > 0 ? "Flagged" : (pct >= 50 ? "Passed" : "Below Par")
+      };
+    });
+
+    const readableSections = stu.sections.map(s => sectionIdToNameMap.get(s) || s);
+
+    let finalStatus = "No Tests Taken";
+    if (stu.securityBreaches > 0) {
+      finalStatus = "Security Review Required (Flagged)";
+    } else if (stu.totalSubmissions > 0) {
+      if ((stu.avgScorePct ?? 0) >= 80) {
+        finalStatus = "Excellent Standing (Passed)";
+      } else if ((stu.avgScorePct ?? 0) >= 50) {
+        finalStatus = "Good Standing (Passed)";
+      } else {
+        finalStatus = "Academic Review (Needs Improvement)";
+      }
+    }
+
+    return {
+      toEmail: stu.email,
+      toName: stu.displayName,
+      monthName,
+      testsAttempted: stu.totalSubmissions,
+      averageScorePct: stu.avgScorePct ?? 0,
+      totalViolations: stu.securityBreaches,
+      finalStatus,
+      sections: readableSections,
+      testDetails,
+      adminRemarks: customRemarks?.trim() || undefined,
+      generatedAt: Date.now()
+    };
+  };
+
+  const handleOpenEmailModal = (stu: any) => {
+    setSelectedStudentForEmail(stu);
+    setEmailRemarks("");
+    setEmailModalTab("form");
+    setEmailStatus({ type: "idle" });
+  };
+
+  const handleSendSingleEmail = async () => {
+    if (!selectedStudentForEmail) return;
+    setSendingEmail(true);
+    setEmailStatus({ type: "idle" });
+
+    try {
+      const payload = buildStudentReportPayload(selectedStudentForEmail, emailRemarks);
+      const res = await api.sendStudentMonthlyReport(payload);
+      if (res.success) {
+        setEmailStatus({
+          type: "success",
+          message: `Monthly report successfully delivered to ${selectedStudentForEmail.email}`,
+          messageId: res.messageId
+        });
+      } else {
+        setEmailStatus({
+          type: "error",
+          message: res.error || "Failed to dispatch email via Brevo"
+        });
+      }
+    } catch (err: any) {
+      setEmailStatus({
+        type: "error",
+        message: err.message || "An unexpected error occurred"
+      });
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  const handleBatchSend = async () => {
+    const eligible = filteredStudentSummaries.filter(s => s.email && s.email.includes("@"));
+    if (eligible.length === 0) return;
+
+    setBatchSending(true);
+    setBatchProgress({ current: 0, total: eligible.length, sent: 0, failed: 0 });
+    setBatchLogs([]);
+
+    for (let i = 0; i < eligible.length; i++) {
+      const stu = eligible[i];
+      setBatchProgress(prev => ({ ...prev, current: i + 1 }));
+      try {
+        const payload = buildStudentReportPayload(stu);
+        const res = await api.sendStudentMonthlyReport(payload);
+        if (res.success) {
+          setBatchProgress(prev => ({ ...prev, sent: prev.sent + 1 }));
+          setBatchLogs(prev => [...prev, { student: stu.displayName, email: stu.email, status: "success" }]);
+        } else {
+          setBatchProgress(prev => ({ ...prev, failed: prev.failed + 1 }));
+          setBatchLogs(prev => [...prev, { student: stu.displayName, email: stu.email, status: "error", msg: res.error }]);
+        }
+      } catch (e: any) {
+        setBatchProgress(prev => ({ ...prev, failed: prev.failed + 1 }));
+        setBatchLogs(prev => [...prev, { student: stu.displayName, email: stu.email, status: "error", msg: e.message }]);
+      }
+      await new Promise(r => setTimeout(r, 200));
+    }
+    setBatchSending(false);
+  };
 
   // Export to Excel for the selected month (Section breakdown + Enrolled students summary)
   const exportMonthlyReportExcel = () => {
@@ -265,10 +446,11 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
     const studentRows = enrolledStudentSummaries.map(stu => ({
       "Student Name": stu.displayName,
       "Student Email": stu.email,
-      "Allocated Section(s)": stu.sections.join(", ") || "Unassigned",
+      "Allocated Section(s)": stu.sections.map(s => sectionIdToNameMap.get(s) || s).join(", ") || "Unassigned",
       "Total Quizzes Taken": stu.totalSubmissions,
       "Average Score (%)": stu.avgScorePct !== null ? `${stu.avgScorePct}%` : "No submissions",
       "Total Security Breaches Flagged": stu.securityBreaches,
+      "Final Academic Standing": stu.finalStatus,
       "Last Exam Date": stu.recentSubmissionDate ? new Date(stu.recentSubmissionDate).toLocaleDateString() : "N/A"
     }));
     const ws2 = XLSX.utils.json_to_sheet(studentRows);
@@ -276,6 +458,20 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
     XLSX.writeFile(wb, `UET_Monthly_Section_Records_${monthName}_${selectedYear}.xlsx`);
   };
+
+  if (currentUser.role === "student") {
+    return (
+      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center max-w-lg mx-auto my-12">
+        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-4">
+          <ShieldAlert className="w-6 h-6 text-amber-400" />
+        </div>
+        <h2 className="text-lg font-bold text-slate-100 uppercase">Restricted Access</h2>
+        <p className="text-xs text-slate-400 mt-2">
+          Monthly Quizzes Record is restricted to faculty professors and administrative personnel only.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -295,7 +491,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
           </div>
         </div>
 
-        {/* Date Selector Controls */}
+        {/* Date Selector Controls & Export Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1">
             <select
@@ -332,6 +528,15 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
             className="px-3 py-2 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 text-xs font-bold rounded-xl border border-slate-800 transition-colors"
           >
             Current Month
+          </button>
+
+          <button
+            onClick={exportMonthlyReportExcel}
+            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 inline-flex items-center gap-1.5 transition-all shadow-sm"
+            title="Download Monthly Excel Sheet"
+          >
+            <Download className="w-4 h-4 text-emerald-400" />
+            <span>Excel Export</span>
           </button>
 
           <button
@@ -398,7 +603,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
             }`}
           >
             <Layers className="w-4 h-4" />
-            Section Breakdown ({sections.length})
+            Section Breakdown ({visibleSections.length})
           </button>
 
           <button
@@ -441,7 +646,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
             className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-medium"
           >
             <option value="all">All Sections</option>
-            {sections.map((s) => (
+            {visibleSections.map((s) => (
               <option key={s.id} value={s.name}>{s.name}</option>
             ))}
           </select>
@@ -452,7 +657,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
       {loading ? (
         <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-16 text-center text-slate-400">
           <Loader2 className="w-8 h-8 animate-spin mx-auto text-indigo-500 mb-3" />
-          <p className="text-sm font-bold text-slate-200">Querying Monthly Records from Cloudflare D1 SQL...</p>
+          <p className="text-sm font-bold text-slate-200">Querying Monthly Records from Database...</p>
           <p className="text-xs text-slate-500 mt-1">Aggregating section averages, submissions and security breaches</p>
         </div>
       ) : activeTab === "sections" ? (
@@ -490,46 +695,34 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                               </div>
                               <div>
                                 <p className="font-bold text-slate-100 text-xs">{sec.sectionName}</p>
-                                <p className="text-[10px] text-slate-500 font-mono">ID: {sec.sectionId}</p>
                               </div>
                             </div>
                           </td>
 
                           <td className="py-4 px-4">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-800 rounded-lg text-slate-200 font-bold text-xs border border-slate-700">
-                              <Users className="w-3.5 h-3.5 text-indigo-400" />
-                              {sec.enrolledCount} Enrolled
-                            </span>
-                          </td>
-
-                          <td className="py-4 px-4 font-bold text-slate-200">
-                            <span className="px-2.5 py-1 bg-slate-800/70 rounded-lg border border-slate-700/60 text-xs">
-                              {sec.totalSubmissions} Taken
+                            <span className="font-semibold text-slate-300">
+                              {sec.enrolledCount} Candidate{sec.enrolledCount !== 1 ? "s" : ""}
                             </span>
                           </td>
 
                           <td className="py-4 px-4">
-                            <div className="flex items-center gap-3">
-                              <div className="w-24 bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700/50">
-                                <div 
-                                  className={`h-full rounded-full ${
-                                    sec.averageScorePct >= 75 
-                                      ? "bg-emerald-500" 
-                                      : sec.averageScorePct >= 50 
-                                      ? "bg-amber-500" 
-                                      : "bg-rose-500"
-                                  }`} 
-                                  style={{ width: `${Math.min(sec.averageScorePct, 100)}%` }}
-                                ></div>
-                              </div>
-                              <span className={`font-black text-xs ${
-                                sec.averageScorePct >= 75 
-                                  ? "text-emerald-400" 
-                                  : sec.averageScorePct >= 50 
-                                  ? "text-amber-400" 
-                                  : "text-rose-400"
-                              }`}>
-                                {sec.totalSubmissions > 0 ? `${sec.averageScorePct}%` : "N/A"}
+                            <span className="font-bold text-slate-200">
+                              {sec.totalSubmissions} Test{sec.totalSubmissions !== 1 ? "s" : ""}
+                            </span>
+                          </td>
+
+                          <td className="py-4 px-4">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`font-black text-xs ${
+                                  sec.averageScorePct >= 75
+                                    ? "text-emerald-400"
+                                    : sec.averageScorePct >= 50
+                                    ? "text-amber-400"
+                                    : "text-rose-400"
+                                }`}
+                              >
+                                {sec.averageScorePct}%
                               </span>
                             </div>
                           </td>
@@ -590,31 +783,33 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                     No enrolled students assigned to this section yet.
                   </p>
                 ) : (
-                  sectionMetrics.find(s => s.sectionId === expandedSectionId)?.students.map((stu) => (
-                    <div key={stu.uid} className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <p className="font-bold text-slate-200 text-xs truncate">{stu.displayName || "Student"}</p>
-                        {stu.breachesCount > 0 ? (
-                          <span className="text-[10px] font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
-                            {stu.breachesCount} Flagged
+                  sectionMetrics.find(s => s.sectionId === expandedSectionId)?.students.map((stu) => {
+                    return (
+                      <div key={stu.uid} className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <p className="font-bold text-slate-200 text-xs truncate">{stu.displayName || "Student"}</p>
+                          {stu.breachesCount > 0 ? (
+                            <span className="text-[10px] font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
+                              {stu.breachesCount} Flagged
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                              Clean
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-slate-400 font-mono truncate">{stu.email}</p>
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px]">
+                          <span className="text-slate-400">Tests: <strong className="text-slate-200">{stu.submissionsCount}</strong></span>
+                          <span className="text-slate-400">
+                            Avg: <strong className={stu.avgScorePct !== null ? (stu.avgScorePct >= 50 ? "text-emerald-400" : "text-rose-400") : "text-slate-500"}>
+                              {stu.avgScorePct !== null ? `${stu.avgScorePct}%` : "None"}
+                            </strong>
                           </span>
-                        ) : (
-                          <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                            Clean
-                          </span>
-                        )}
+                        </div>
                       </div>
-                      <p className="text-[10px] text-slate-400 font-mono truncate">{stu.email}</p>
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px]">
-                        <span className="text-slate-400">Tests: <strong className="text-slate-200">{stu.submissionsCount}</strong></span>
-                        <span className="text-slate-400">
-                          Avg: <strong className={stu.avgScorePct !== null ? (stu.avgScorePct >= 50 ? "text-emerald-400" : "text-rose-400") : "text-slate-500"}>
-                            {stu.avgScorePct !== null ? `${stu.avgScorePct}%` : "None"}
-                          </strong>
-                        </span>
-                      </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>
@@ -632,13 +827,14 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                   <th className="py-3.5 px-4">Tests Taken</th>
                   <th className="py-3.5 px-4">Average Score</th>
                   <th className="py-3.5 px-4">Security Breaches</th>
-                  <th className="py-3.5 px-4 text-right">Integrity Status</th>
+                  <th className="py-3.5 px-4">Integrity Status</th>
+                  <th className="py-3.5 px-4 text-right">Email Report Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
                 {filteredStudentSummaries.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-500">
+                    <td colSpan={7} className="py-12 text-center text-slate-500">
                       No enrolled students found matching search criteria.
                     </td>
                   </tr>
@@ -663,11 +859,14 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                         <td className="py-3.5 px-4">
                           {stu.sections.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
-                              {stu.sections.map(s => (
-                                <span key={s} className="px-2 py-0.5 bg-slate-800 text-slate-300 rounded text-[10px] font-bold border border-slate-700">
-                                  {s}
-                                </span>
-                              ))}
+                              {stu.sections.map(s => {
+                                const displayName = sectionIdToNameMap.get(s) || s;
+                                return (
+                                  <span key={s} className="px-2 py-0.5 bg-slate-800 text-slate-300 rounded text-[10px] font-bold border border-slate-700">
+                                    {displayName}
+                                  </span>
+                                );
+                              })}
                             </div>
                           ) : (
                             <span className="text-[10px] text-slate-500 italic">Unassigned</span>
@@ -712,7 +911,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 text-right">
+                        <td className="py-3.5 px-4">
                           <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
                             stu.securityBreaches > 0
                               ? "bg-red-950/40 text-red-400 border-red-500/30"
@@ -723,12 +922,447 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                             {stu.securityBreaches > 0 ? "FLAGGED" : stu.totalSubmissions > 0 ? "PASSED" : "PENDING"}
                           </span>
                         </td>
+
+                        <td className="py-3.5 px-4 text-right">
+                          <button
+                            onClick={() => handleOpenEmailModal(stu)}
+                            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold transition-all shadow-md shadow-indigo-600/20 inline-flex items-center gap-1.5"
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>Email Report</span>
+                          </button>
+                        </td>
                       </tr>
                     );
                   })
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 1. INDIVIDUAL STUDENT EMAIL REPORT MODAL */}
+      {/* ========================================================================= */}
+      {selectedStudentForEmail && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl space-y-0 my-8">
+            
+            {/* Modal Header */}
+            <div className="p-5 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center">
+                  <Mail className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-100">
+                    Send Monthly Performance & Integrity Report
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Recipient: <strong className="text-slate-200">{selectedStudentForEmail.displayName}</strong> ({selectedStudentForEmail.email})
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedStudentForEmail(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Tab Switcher */}
+            <div className="flex items-center px-6 pt-4 border-b border-slate-800 bg-slate-900/90 gap-4">
+              <button
+                onClick={() => setEmailModalTab("form")}
+                className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 ${
+                  emailModalTab === "form"
+                    ? "text-indigo-400 border-indigo-500"
+                    : "text-slate-400 border-transparent hover:text-slate-200"
+                }`}
+              >
+                <FileText className="w-4 h-4" />
+                Report Metrics & Faculty Remarks
+              </button>
+
+              <button
+                onClick={() => setEmailModalTab("preview")}
+                className={`pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 ${
+                  emailModalTab === "preview"
+                    ? "text-indigo-400 border-indigo-500"
+                    : "text-slate-400 border-transparent hover:text-slate-200"
+                }`}
+              >
+                <Eye className="w-4 h-4" />
+                Live Email Template Preview
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-6 max-h-[68vh] overflow-y-auto">
+              {emailModalTab === "form" ? (
+                <div className="space-y-6">
+                  {/* Summary Metric Badges */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-slate-400">Tests Given</p>
+                      <p className="text-lg font-black text-slate-100 mt-1">
+                        {selectedStudentForEmail.totalSubmissions}
+                      </p>
+                      <p className="text-[10px] text-slate-500">{months[selectedMonth]} {selectedYear}</p>
+                    </div>
+
+                    <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-slate-400">Avg Score</p>
+                      <p className={`text-lg font-black mt-1 ${
+                        selectedStudentForEmail.avgScorePct !== null
+                          ? selectedStudentForEmail.avgScorePct >= 75
+                            ? "text-emerald-400"
+                            : selectedStudentForEmail.avgScorePct >= 50
+                            ? "text-amber-400"
+                            : "text-rose-400"
+                          : "text-slate-500"
+                      }`}>
+                        {selectedStudentForEmail.avgScorePct !== null ? `${selectedStudentForEmail.avgScorePct}%` : "N/A"}
+                      </p>
+                      <p className="text-[10px] text-slate-500">Class Average</p>
+                    </div>
+
+                    <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-slate-400">Security Breaches</p>
+                      <p className={`text-lg font-black mt-1 ${
+                        selectedStudentForEmail.securityBreaches > 0 ? "text-red-400" : "text-emerald-400"
+                      }`}>
+                        {selectedStudentForEmail.securityBreaches}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        {selectedStudentForEmail.securityBreaches === 0 ? "Clean Integrity" : "Alerts Detected"}
+                      </p>
+                    </div>
+
+                    <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+                      <p className="text-[10px] font-bold uppercase text-slate-400">Final Standing</p>
+                      <p className={`text-xs font-bold mt-1.5 ${
+                        selectedStudentForEmail.securityBreaches > 0 ? "text-red-400" : "text-emerald-400"
+                      }`}>
+                        {selectedStudentForEmail.securityBreaches > 0 ? "Flagged for Review" : selectedStudentForEmail.totalSubmissions > 0 ? "Good Standing" : "Pending"}
+                      </p>
+                      <p className="text-[10px] text-slate-500">Official Evaluation</p>
+                    </div>
+                  </div>
+
+                  {/* Individual Tests Attempted Breakdown */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <CalendarCheck className="w-3.5 h-3.5 text-indigo-400" />
+                      Tests Attempted in {months[selectedMonth]} {selectedYear}
+                    </h4>
+                    {monthlySubmissions.filter(s => s.studentId === selectedStudentForEmail.uid || s.studentEmail.trim().toLowerCase() === selectedStudentForEmail.email.trim().toLowerCase()).length === 0 ? (
+                      <div className="p-4 bg-slate-950/40 border border-slate-800 rounded-xl text-center text-xs text-slate-500 italic">
+                        No submissions recorded for this student in {months[selectedMonth]} {selectedYear}.
+                      </div>
+                    ) : (
+                      <div className="border border-slate-800 rounded-xl overflow-hidden">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-950/80 border-b border-slate-800 text-[10px] font-bold text-slate-400 uppercase">
+                            <tr>
+                              <th className="py-2.5 px-3">Assessment Title</th>
+                              <th className="py-2.5 px-3 text-center">Date</th>
+                              <th className="py-2.5 px-3 text-center">Score</th>
+                              <th className="py-2.5 px-3 text-right">Violations</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/60">
+                            {monthlySubmissions.filter(s => s.studentId === selectedStudentForEmail.uid || s.studentEmail.trim().toLowerCase() === selectedStudentForEmail.email.trim().toLowerCase()).map(sub => {
+                              const q = quizzes.find(item => item.id === sub.quizId);
+                              const vCount = sub.violations ? sub.violations.length : 0;
+                              const scoreVal = sub.gradedScore ?? sub.score ?? 0;
+                              const maxVal = sub.total ?? sub.totalMCQs ?? 100;
+                              const pct = maxVal > 0 ? Math.round((scoreVal / maxVal) * 100) : 0;
+                              return (
+                                <tr key={sub.id} className="hover:bg-slate-800/30">
+                                  <td className="py-2.5 px-3 font-semibold text-slate-200">{q?.title || sub.quizId}</td>
+                                  <td className="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px]">
+                                    {new Date(sub.submittedAt).toLocaleDateString()}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-center font-bold text-emerald-400">
+                                    {scoreVal}/{maxVal} ({pct}%)
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right">
+                                    {vCount > 0 ? (
+                                      <span className="text-red-400 font-bold text-[10px] bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
+                                        {vCount} Flag{vCount > 1 ? "s" : ""}
+                                      </span>
+                                    ) : (
+                                      <span className="text-emerald-400 font-bold text-[10px] bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                                        Clean
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Optional Faculty Notes / Remarks */}
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
+                      Faculty / Administration Comments & Advice (Optional)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={emailRemarks}
+                      onChange={(e) => setEmailRemarks(e.target.value)}
+                      placeholder="Add personalized faculty feedback, commendations, or instructions for the student..."
+                      className="w-full bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+              ) : (
+                /* LIVE EMAIL PREVIEW TAB */
+                <div className="bg-white text-slate-800 rounded-xl p-6 border border-slate-300 shadow-inner space-y-5 font-sans">
+                  <div className="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-2xl">🏛️</span>
+                      <div>
+                        <h4 className="font-bold text-slate-900 text-sm">UET Lahore</h4>
+                        <p className="text-[11px] text-slate-500">Academic Support & Examination Portal</p>
+                      </div>
+                    </div>
+                    <span className="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold px-2.5 py-1 rounded">
+                      {months[selectedMonth]} {selectedYear} Report
+                    </span>
+                  </div>
+
+                  <div>
+                    <div className="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold px-3 py-0.5 rounded-full mb-2">
+                      {selectedStudentForEmail.securityBreaches > 0 ? "Flagged for Integrity Review" : "Good Academic Standing"}
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Monthly Academic & Proctoring Report
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Candidate: <strong>{selectedStudentForEmail.displayName}</strong> ({selectedStudentForEmail.email})
+                    </p>
+                  </div>
+
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    Dear <strong>{selectedStudentForEmail.displayName}</strong>,
+                    <br /><br />
+                    Here is your official evaluation summary for <strong>{months[selectedMonth]} {selectedYear}</strong> covering all assessments taken, overall score average, and proctoring integrity records.
+                  </p>
+
+                  {/* 4 Metric Boxes */}
+                  <div className="grid grid-cols-2 gap-3 text-center">
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                      <p className="text-[10px] uppercase font-bold text-slate-500">Tests Attempted</p>
+                      <p className="text-base font-bold text-slate-900 mt-0.5">{selectedStudentForEmail.totalSubmissions}</p>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                      <p className="text-[10px] uppercase font-bold text-slate-500">Average Score</p>
+                      <p className="text-base font-bold text-blue-600 mt-0.5">
+                        {selectedStudentForEmail.avgScorePct !== null ? `${selectedStudentForEmail.avgScorePct}%` : "N/A"}
+                      </p>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                      <p className="text-[10px] uppercase font-bold text-slate-500">Security Breaches</p>
+                      <p className={`text-base font-bold mt-0.5 ${selectedStudentForEmail.securityBreaches > 0 ? "text-red-600" : "text-emerald-600"}`}>
+                        {selectedStudentForEmail.securityBreaches} ({selectedStudentForEmail.securityBreaches === 0 ? "Clean" : "Alerts"})
+                      </p>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                      <p className="text-[10px] uppercase font-bold text-slate-500">Final Status</p>
+                      <p className={`text-xs font-bold mt-1.5 ${selectedStudentForEmail.securityBreaches > 0 ? "text-red-600" : "text-emerald-600"}`}>
+                        {selectedStudentForEmail.securityBreaches > 0 ? "Flagged for Review" : "Good Standing"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {emailRemarks && (
+                    <div className="bg-blue-50 border-l-4 border-blue-600 p-3 rounded text-xs text-slate-800">
+                      <p className="font-bold text-blue-900 text-[10px] uppercase tracking-wider mb-1">Faculty & Administration Remarks:</p>
+                      <p>{emailRemarks}</p>
+                    </div>
+                  )}
+
+                  <div className="pt-2 text-[11px] text-slate-500 border-t border-slate-200">
+                    Best regards,<br />
+                    <strong className="text-slate-800">Academic Support & Integrity Team</strong>
+                  </div>
+                </div>
+              )}
+
+              {/* Status Alert Messages */}
+              {emailStatus.type === "success" && (
+                <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-3 text-emerald-400 text-xs">
+                  <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+                  <div>
+                    <p className="font-bold">Email Report Dispatched Successfully!</p>
+                    <p className="text-[11px] text-emerald-500/80 mt-0.5">{emailStatus.message}</p>
+                  </div>
+                </div>
+              )}
+
+              {emailStatus.type === "error" && (
+                <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-3 text-red-400 text-xs">
+                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                  <div>
+                    <p className="font-bold">Email Dispatch Failed</p>
+                    <p className="text-[11px] text-red-500/80 mt-0.5">{emailStatus.message}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-5 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between">
+              <button
+                onClick={() => setSelectedStudentForEmail(null)}
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl transition-colors"
+              >
+                Close
+              </button>
+
+              <button
+                onClick={handleSendSingleEmail}
+                disabled={sendingEmail}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/30 inline-flex items-center gap-2 transition-all cursor-pointer"
+              >
+                {sendingEmail ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Dispatching Official Email...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    <span>Send Official Report via Email</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 2. BATCH EMAIL REPORT MODAL */}
+      {/* ========================================================================= */}
+      {batchModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl space-y-0 my-8">
+            
+            {/* Batch Modal Header */}
+            <div className="p-5 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center">
+                  <Mail className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-100">
+                    Batch Email Performance Reports
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Dispatch monthly reports to all enrolled students for {months[selectedMonth]} {selectedYear}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setBatchModalOpen(false)}
+                disabled={batchSending}
+                className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors disabled:opacity-50"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Batch Modal Body */}
+            <div className="p-6 space-y-5 max-h-[60vh] overflow-y-auto">
+              <div className="p-4 bg-indigo-950/30 border border-indigo-500/30 rounded-xl space-y-1.5">
+                <p className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-indigo-400" />
+                  Target Recipients: {filteredStudentSummaries.length} Student Candidates
+                </p>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Each student will receive their individual assessment performance, class average score, proctoring security breach count, and official final standing for {months[selectedMonth]} {selectedYear}.
+                </p>
+              </div>
+
+              {batchSending && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs text-slate-300 font-bold">
+                    <span>Dispatching Reports ({batchProgress.current} / {batchProgress.total})</span>
+                    <span>{Math.round((batchProgress.current / Math.max(1, batchProgress.total)) * 100)}%</span>
+                  </div>
+                  <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                    <div 
+                      className="bg-indigo-500 h-full transition-all duration-300"
+                      style={{ width: `${(batchProgress.current / Math.max(1, batchProgress.total)) * 100}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="text-emerald-400 font-semibold">✓ {batchProgress.sent} Sent</span>
+                    {batchProgress.failed > 0 && (
+                      <span className="text-red-400 font-semibold">✗ {batchProgress.failed} Failed</span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {batchLogs.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-slate-300 uppercase tracking-wider">Dispatch Activity Log</p>
+                  <div className="border border-slate-800 bg-slate-950/60 rounded-xl p-3 max-h-48 overflow-y-auto divide-y divide-slate-800/40 text-xs font-mono">
+                    {batchLogs.map((log, idx) => (
+                      <div key={idx} className="py-1.5 flex items-center justify-between">
+                        <span className="text-slate-300 truncate max-w-[260px]">{log.student} ({log.email})</span>
+                        {log.status === "success" ? (
+                          <span className="text-emerald-400 text-[10px] font-bold">SENT ✓</span>
+                        ) : (
+                          <span className="text-red-400 text-[10px] font-bold truncate max-w-[140px]" title={log.msg}>
+                            FAILED ✗
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Batch Modal Footer */}
+            <div className="p-5 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between">
+              <button
+                onClick={() => setBatchModalOpen(false)}
+                disabled={batchSending}
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl transition-colors disabled:opacity-50"
+              >
+                Close
+              </button>
+
+              <button
+                onClick={handleBatchSend}
+                disabled={batchSending || filteredStudentSummaries.length === 0}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/30 inline-flex items-center gap-2 transition-all cursor-pointer"
+              >
+                {batchSending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Sending ({batchProgress.current}/{batchProgress.total})...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    <span>Send {filteredStudentSummaries.length} Student Reports</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

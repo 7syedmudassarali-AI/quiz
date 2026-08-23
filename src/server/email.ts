@@ -347,3 +347,413 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
     data: responseData
   };
 }
+
+export interface StudentTestDetail {
+  quizTitle: string;
+  dateStr: string;
+  scoreText: string;
+  violationsCount: number;
+  status: string;
+}
+
+export interface SendMonthlyReportEmailParams {
+  toEmail: string;
+  toName: string;
+  monthName: string;
+  testsAttempted: number;
+  averageScorePct: number;
+  totalScore?: number;
+  totalMaxScore?: number;
+  totalViolations: number;
+  finalStatus: string;
+  sections?: string[];
+  testDetails?: StudentTestDetail[];
+  adminRemarks?: string;
+  generatedAt?: number;
+}
+
+export async function sendBrevoMonthlyReportEmail(params: SendMonthlyReportEmailParams) {
+  const apiKey = 
+    process.env.BREVO_API_KEY?.trim() || 
+    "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";
+  
+  const senderEmail = 
+    process.env.BREVO_SENDER_EMAIL?.trim() || 
+    "7syedmudassarali@gmail.com";
+    
+  const senderName = 
+    process.env.BREVO_SENDER_NAME?.trim() || 
+    "UET Lahore Academic Support";
+
+  if (!params.toEmail || !params.toEmail.includes("@")) {
+    throw new Error(`Invalid recipient email address: "${params.toEmail}"`);
+  }
+
+  const studentName = escapeHtml(params.toName || "Student");
+  const monthName = escapeHtml(params.monthName || "Current Month");
+  const testsAttempted = params.testsAttempted || 0;
+  const avgScore = params.averageScorePct !== undefined && params.averageScorePct !== null ? `${params.averageScorePct}%` : "N/A";
+  const breaches = params.totalViolations || 0;
+  const finalStatus = escapeHtml(params.finalStatus || "Good Standing");
+  const sectionsList = params.sections && params.sections.length > 0 ? escapeHtml(params.sections.join(", ")) : "General";
+  const adminRemarksText = escapeHtml(params.adminRemarks || "").replace(/\n/g, "<br/>");
+  
+  const isSecurityClean = breaches === 0;
+  const statusBadgeBg = !isSecurityClean ? "#fef2f2" : (params.averageScorePct >= 50 ? "#ecfdf5" : "#fffbeb");
+  const statusBadgeBorder = !isSecurityClean ? "#fecaca" : (params.averageScorePct >= 50 ? "#a7f3d0" : "#fde68a");
+  const statusBadgeColor = !isSecurityClean ? "#b91c1c" : (params.averageScorePct >= 50 ? "#047857" : "#b45309");
+
+  const preheaderText = `Official Monthly Examination & Integrity Report for ${monthName} - ${studentName}`;
+
+  const testsTableHtml = params.testDetails && params.testDetails.length > 0 ? `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; margin-top: 18px;">
+      <tr>
+        <td colspan="4" style="background-color: #f8fafc; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">
+          Individual Assessment Details (${monthName})
+        </td>
+      </tr>
+      <tr style="background-color: #f1f5f9; border-bottom: 1px solid #e2e8f0;">
+        <th align="left" style="padding: 9px 14px; font-size: 11px; font-weight: 600; color: #64748b;">Assessment</th>
+        <th align="center" style="padding: 9px 10px; font-size: 11px; font-weight: 600; color: #64748b;">Date</th>
+        <th align="center" style="padding: 9px 10px; font-size: 11px; font-weight: 600; color: #64748b;">Score</th>
+        <th align="right" style="padding: 9px 14px; font-size: 11px; font-weight: 600; color: #64748b;">Integrity Status</th>
+      </tr>
+      ${params.testDetails.map((t, idx) => `
+        <tr style="border-bottom: ${idx === params.testDetails!.length - 1 ? 'none' : '1px solid #f1f5f9'};">
+          <td style="padding: 10px 14px; font-size: 12px; font-weight: 600; color: #0f172a;" valign="middle">
+            ${escapeHtml(t.quizTitle)}
+          </td>
+          <td align="center" style="padding: 10px 10px; font-size: 12px; color: #64748b; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;" valign="middle">
+            ${escapeHtml(t.dateStr)}
+          </td>
+          <td align="center" style="padding: 10px 10px; font-size: 12px; font-weight: 700; color: #2563eb;" valign="middle">
+            ${escapeHtml(t.scoreText)}
+          </td>
+          <td align="right" style="padding: 10px 14px;" valign="middle">
+            ${t.violationsCount > 0 ? `
+              <span style="display: inline-block; background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 4px; padding: 2px 6px; font-size: 11px; font-weight: 700; color: #b91c1c;">
+                ${t.violationsCount} Flag${t.violationsCount > 1 ? 's' : ''}
+              </span>
+            ` : `
+              <span style="display: inline-block; background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 4px; padding: 2px 6px; font-size: 11px; font-weight: 700; color: #047857;">
+                Clean
+              </span>
+            `}
+          </td>
+        </tr>
+      `).join("")}
+    </table>
+  ` : `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; margin-top: 16px;">
+      <tr>
+        <td style="padding: 18px; text-align: center; font-size: 13px; color: #64748b;">
+          No tests or examinations recorded for this student during ${monthName}.
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const htmlContent = `
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Monthly Performance Report - ${monthName}</title>
+  <!--[if mso]>
+  <style type="text/css">
+    body, table, td, h1, h2, h3, p, span, a { font-family: Arial, sans-serif !important; }
+  </style>
+  <![endif]-->
+  <style type="text/css">
+    body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background-color: #f1f5f9 !important;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+      -ms-text-size-adjust: 100%;
+      color: #334155;
+    }
+    table {
+      border-spacing: 0;
+      border-collapse: collapse;
+      mso-table-lspace: 0pt;
+      mso-table-rspace: 0pt;
+    }
+    td {
+      padding: 0;
+    }
+    .email-card {
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    @media screen and (max-width: 600px) {
+      .email-card {
+        width: 100% !important;
+      }
+      .mobile-padding {
+        padding: 22px 18px !important;
+      }
+      .metric-cell {
+        display: block !important;
+        width: 100% !important;
+        margin-bottom: 8px !important;
+      }
+    }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:#f1f5f9; color:#334155;">
+  <!-- Preheader text -->
+  <div style="display:none; font-size:1px; color:#f1f5f9; line-height:1px; max-height:0px; max-width:0px; opacity:0; overflow:hidden; mso-hide:all;">
+    ${preheaderText}
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9; table-layout:fixed;">
+    <tr>
+      <td align="center" style="padding: 32px 16px 48px 16px;">
+        
+        <!-- Main Container Card -->
+        <table role="presentation" class="email-card" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; width:100%; background-color:#ffffff; border-radius:14px; border:1px solid #e2e8f0; overflow:hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);">
+          
+          <!-- Top Accent Brand Line -->
+          <tr>
+            <td height="4" style="background-color: #2563eb; line-height:4px; font-size:1px;">&nbsp;</td>
+          </tr>
+
+          <!-- Header Bar -->
+          <tr>
+            <td style="padding: 24px 30px 20px 30px; border-bottom: 1px solid #f1f5f9;" class="mobile-padding">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td valign="middle">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td style="padding-right: 12px; font-size: 22px; line-height: 1;">
+                          🏛️
+                        </td>
+                        <td valign="middle">
+                          <div style="font-size: 16px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;">
+                            UET Lahore
+                          </div>
+                          <div style="font-size: 12px; color: #64748b;">
+                            Academic Support & Examination Portal
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right" valign="middle">
+                    <span style="display: inline-block; background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; color: #1d4ed8; letter-spacing: 0.02em;">
+                      ${monthName} Report
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Main Content Area -->
+          <tr>
+            <td style="padding: 28px 30px 24px 30px;" class="mobile-padding">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                
+                <!-- Status Badge -->
+                <tr>
+                  <td style="padding-bottom: 12px;">
+                    <span style="display: inline-block; background-color: ${statusBadgeBg}; border: 1px solid ${statusBadgeBorder}; border-radius: 9999px; padding: 4px 14px; font-size: 12px; font-weight: 700; color: ${statusBadgeColor};">
+                      ${finalStatus}
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Heading -->
+                <tr>
+                  <td style="padding-bottom: 18px;">
+                    <h1 style="margin: 0; font-size: 21px; font-weight: 700; color: #0f172a; line-height: 1.35; letter-spacing: -0.02em;">
+                      Monthly Academic & Proctoring Report
+                    </h1>
+                    <div style="font-size: 13px; color: #64748b; margin-top: 4px;">
+                      Candidate: <strong style="color: #0f172a;">${studentName}</strong> (${escapeHtml(params.toEmail)}) • Section(s): <strong style="color: #475569;">${sectionsList}</strong>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Salutation -->
+                <tr>
+                  <td style="font-size: 14px; line-height: 1.65; color: #334155; padding-bottom: 20px;">
+                    Dear <strong style="color: #0f172a;">${studentName}</strong>,
+                    <br/><br/>
+                    Here is your official evaluation summary for <strong>${monthName}</strong> covering all assessments taken, overall score average, and proctoring integrity records.
+                  </td>
+                </tr>
+
+                <!-- 4-Block Metrics Grid -->
+                <tr>
+                  <td style="padding-bottom: 22px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <!-- Metric 1: Tests Given -->
+                        <td width="48%" class="metric-cell" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;" valign="top">
+                          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.05em; margin-bottom: 4px;">
+                            Tests Attempted
+                          </div>
+                          <div style="font-size: 22px; font-weight: 800; color: #0f172a;">
+                            ${testsAttempted} <span style="font-size: 13px; font-weight: 500; color: #64748b;">test${testsAttempted !== 1 ? 's' : ''}</span>
+                          </div>
+                        </td>
+                        <td width="4%">&nbsp;</td>
+                        <!-- Metric 2: Average Score -->
+                        <td width="48%" class="metric-cell" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;" valign="top">
+                          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.05em; margin-bottom: 4px;">
+                            Average Score
+                          </div>
+                          <div style="font-size: 22px; font-weight: 800; color: #2563eb;">
+                            ${avgScore}
+                          </div>
+                        </td>
+                      </tr>
+                      <tr><td height="10" colspan="3"></td></tr>
+                      <tr>
+                        <!-- Metric 3: Security Breaches -->
+                        <td width="48%" class="metric-cell" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;" valign="top">
+                          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.05em; margin-bottom: 4px;">
+                            Security Breaches
+                          </div>
+                          <div style="font-size: 22px; font-weight: 800; color: ${breaches > 0 ? '#b91c1c' : '#047857'};">
+                            ${breaches} <span style="font-size: 12px; font-weight: 600; color: ${breaches > 0 ? '#b91c1c' : '#047857'};">(${breaches === 0 ? 'Clean' : 'Flagged'})</span>
+                          </div>
+                        </td>
+                        <td width="4%">&nbsp;</td>
+                        <!-- Metric 4: Final Standing -->
+                        <td width="48%" class="metric-cell" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;" valign="top">
+                          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.05em; margin-bottom: 4px;">
+                            Final Status
+                          </div>
+                          <div style="font-size: 15px; font-weight: 800; color: ${statusBadgeColor}; margin-top: 4px;">
+                            ${finalStatus}
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Detailed Tests Table -->
+                <tr>
+                  <td style="padding-bottom: 22px;">
+                    ${testsTableHtml}
+                  </td>
+                </tr>
+
+                <!-- Optional Faculty Remarks Callout -->
+                ${adminRemarksText ? `
+                <tr>
+                  <td style="padding-bottom: 22px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; border-left: 4px solid #2563eb; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; border-radius: 8px;">
+                      <tr>
+                        <td style="padding: 14px 16px;">
+                          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #1e40af; margin-bottom: 4px;">
+                            Faculty & Administration Remarks
+                          </div>
+                          <div style="font-size: 13px; line-height: 1.6; color: #1e293b;">
+                            ${adminRemarksText}
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                ` : ''}
+
+                <!-- Notice / Disclaimer -->
+                <tr>
+                  <td style="font-size: 13px; line-height: 1.6; color: #64748b; padding-bottom: 20px;">
+                    This is an automated administrative notification, please do not reply directly to this email. If you have further questions or require follow-up, please submit a new ticket or reach out to your instructor directly through the UET portal.
+                  </td>
+                </tr>
+
+                <!-- Sign-off -->
+                <tr>
+                  <td style="font-size: 13px; line-height: 1.5; color: #334155;">
+                    Best regards,<br/>
+                    <strong style="color: #0f172a; font-size: 14px;">Academic Support & Integrity Team</strong>
+                  </td>
+                </tr>
+
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 30px;" class="mobile-padding">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" style="font-size: 12px; line-height: 1.5; color: #64748b; text-align: center;">
+                    <div style="font-weight: 600; color: #475569; margin-bottom: 4px;">
+                      University of Engineering and Technology (UET) Lahore
+                    </div>
+                    <div style="color: #94a3b8; font-size: 11px;">
+                      Academic Integrity & Online Examination Portal
+                    </div>
+                    <div style="color: #cbd5e1; font-size: 11px; margin-top: 8px;">
+                      © ${new Date().getFullYear()} UET Lahore. All rights reserved.
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+        <!-- End Main Card -->
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `.trim();
+
+  const payload = {
+    sender: {
+      name: senderName,
+      email: senderEmail
+    },
+    to: [
+      {
+        email: params.toEmail.trim(),
+        name: params.toName?.trim() || params.toEmail.trim()
+      }
+    ],
+    subject: `[Monthly Report] ${monthName} Performance & Integrity Evaluation - UET Lahore`,
+    htmlContent: htmlContent
+  };
+
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "accept": "application/json",
+      "api-key": apiKey,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("Brevo Monthly Report Dispatch Error:", response.status, errorText);
+    throw new Error(`Brevo HTTP ${response.status}: ${errorText}`);
+  }
+
+  const responseData = await response.json();
+  return {
+    success: true,
+    messageId: responseData.messageId || "sent",
+    data: responseData
+  };
+}
+

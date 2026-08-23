@@ -863,6 +863,48 @@ export const api = {
     }
   },
 
+  async sendStudentMonthlyReport(params: {
+    toEmail: string;
+    toName: string;
+    monthName: string;
+    testsAttempted: number;
+    averageScorePct: number;
+    totalScore?: number;
+    totalMaxScore?: number;
+    totalViolations: number;
+    finalStatus: string;
+    sections?: string[];
+    testDetails?: Array<{
+      quizTitle: string;
+      dateStr: string;
+      scoreText: string;
+      violationsCount: number;
+      status: string;
+    }>;
+    adminRemarks?: string;
+    generatedAt?: number;
+  }): Promise<{ success: boolean; messageId?: string; error?: string; rawError?: any }> {
+    try {
+      const res = await fetch("/api/brevo/send-student-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return {
+          success: false,
+          error: data.error || `HTTP ${res.status}: Failed to send student report via Brevo`,
+          rawError: data
+        };
+      }
+      return { success: true, messageId: data.messageId };
+    } catch (err: any) {
+      console.warn("Failed to send Brevo student report email:", err.message);
+      return { success: false, error: err.message || "Network error contacting email server" };
+    }
+  },
+
   async updateComplaintStatus(
     id: string,
     status: ComplaintStatus,

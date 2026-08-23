@@ -24,6 +24,10 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
   const [sections, setSections] = useState<Section[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const isSuperAdmin = 
+    currentUser.email.trim().toLowerCase() === "7syedmudassarali@gmail.com" ||
+    currentUser.email.trim().toLowerCase() === "syed.mudassaralishah13@gmail.com";
+
   const loadData = async () => {
     try {
       setLoading(true);
@@ -44,23 +48,46 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
     loadData();
   }, []);
 
-  const totalAccounts = users.length;
-  const totalStudents = users.filter(u => u.role === "student").length;
-  const totalProfessors = users.filter(u => u.role === "professor").length;
-  const totalAdmins = users.filter(u => u.role === "admin").length;
+  // Filter sections based on Super Admin vs Standard Admin
+  const visibleSections = isSuperAdmin
+    ? sections
+    : sections.filter(s => s.adminUid === currentUser.uid);
+
+  const visibleSectionIds = new Set(visibleSections.map(s => s.id));
+  const visibleSectionNames = new Set(visibleSections.map(s => s.name.trim().toLowerCase()));
+
+  // Filter users based on Super Admin vs Standard Admin
+  const relevantUsers = isSuperAdmin
+    ? users
+    : users.filter(u => {
+        // Standard admin only sees students and professors they created or manage in their sections
+        if (u.role !== "student" && u.role !== "professor") return false;
+        
+        const isDirectlyCreated = (u.allowedAdminUids || []).includes(currentUser.uid);
+        const isInMySection = u.role === "student"
+          ? (u.sections || []).some(sec => visibleSectionIds.has(sec) || visibleSectionNames.has(sec.trim().toLowerCase()))
+          : (u.assignedSections || []).some(sec => visibleSectionIds.has(sec) || visibleSectionNames.has(sec.trim().toLowerCase()));
+
+        return isDirectlyCreated || isInMySection;
+      });
+
+  const totalStudents = relevantUsers.filter(u => u.role === "student").length;
+  const totalProfessors = relevantUsers.filter(u => u.role === "professor").length;
+  const totalAdmins = isSuperAdmin ? users.filter(u => u.role === "admin").length : 0;
+  const totalAccounts = isSuperAdmin ? users.length : (totalStudents + totalProfessors);
 
   const studentPct = totalAccounts > 0 ? Math.round((totalStudents / totalAccounts) * 100) : 0;
   const profPct = totalAccounts > 0 ? Math.round((totalProfessors / totalAccounts) * 100) : 0;
-  const adminPct = totalAccounts > 0 ? Math.round((totalAdmins / totalAccounts) * 100) : 0;
+  const adminPct = (isSuperAdmin && totalAccounts > 0) ? Math.round((totalAdmins / totalAccounts) * 100) : 0;
 
   // Compute section-wise student and professor headcounts
-  const sectionHeadcounts = sections.map(section => {
-    const studentCount = users.filter(u => 
-      u.role === "student" && (u.sections || []).includes(section.id)
+  const sectionHeadcounts = visibleSections.map(section => {
+    const studentCount = relevantUsers.filter(u => 
+      u.role === "student" && (u.sections || []).some(s => s === section.id || s.trim().toLowerCase() === section.name.trim().toLowerCase())
     ).length;
 
-    const professorCount = users.filter(u => 
-      u.role === "professor" && (u.assignedSections || []).includes(section.id)
+    const professorCount = relevantUsers.filter(u => 
+      u.role === "professor" && (u.assignedSections || []).some(s => s === section.id || s.trim().toLowerCase() === section.name.trim().toLowerCase())
     ).length;
 
     return {
@@ -84,7 +111,9 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
               Account <span className="text-indigo-400">Totals</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Aggregate headcount statistics across students, faculty professors, and administrators
+              {isSuperAdmin
+                ? "Institutional headcount statistics across students, faculty professors, and administrators"
+                : "Headcount statistics for students and faculty professors created by you"}
             </p>
           </div>
         </div>
@@ -107,11 +136,13 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
       ) : (
         <div className="space-y-8">
           {/* Main Headcount KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${isSuperAdmin ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-4`}>
             {/* Total Accounts */}
             <div className="bg-slate-900/70 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Accounts</span>
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  {isSuperAdmin ? "Total Institutional Accounts" : "Your Created Accounts"}
+                </span>
                 <div className="p-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700">
                   <Users className="w-4 h-4" />
                 </div>
@@ -121,7 +152,7 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
                 <div className="flex items-center gap-2 mt-2">
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-full border border-slate-700">
                     <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                    All Active Records
+                    {isSuperAdmin ? "All Active Records" : "Created / Managed by You"}
                   </span>
                 </div>
               </div>
@@ -138,7 +169,9 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
               <div>
                 <p className="text-4xl font-black text-emerald-300 tracking-tight">{totalStudents}</p>
                 <div className="flex items-center gap-2 mt-2">
-                  <span className="text-[11px] text-emerald-400/80 font-medium">Enrolled Candidates</span>
+                  <span className="text-[11px] text-emerald-400/80 font-medium">
+                    {isSuperAdmin ? "Enrolled Candidates" : "Your Enrolled Candidates"}
+                  </span>
                 </div>
               </div>
             </div>
@@ -154,26 +187,30 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
               <div>
                 <p className="text-4xl font-black text-amber-300 tracking-tight">{totalProfessors}</p>
                 <div className="flex items-center gap-2 mt-2">
-                  <span className="text-[11px] text-amber-400/80 font-medium">Faculty Leads</span>
+                  <span className="text-[11px] text-amber-400/80 font-medium">
+                    {isSuperAdmin ? "Faculty Leads" : "Your Appointed Faculty"}
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Admins */}
-            <div className="bg-indigo-950/20 border border-indigo-500/20 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Admins</span>
-                <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">
-                  <ShieldCheck className="w-4 h-4" />
+            {/* Admins (Visible ONLY for Super Admin) */}
+            {isSuperAdmin && (
+              <div className="bg-indigo-950/20 border border-indigo-500/20 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Admins</span>
+                  <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                </div>
+                <div>
+                  <p className="text-4xl font-black text-indigo-300 tracking-tight">{totalAdmins}</p>
+                  <div className="flex items-center gap-2 mt-2">
+                    <span className="text-[11px] text-indigo-400/80 font-medium">System Admins</span>
+                  </div>
                 </div>
               </div>
-              <div>
-                <p className="text-4xl font-black text-indigo-300 tracking-tight">{totalAdmins}</p>
-                <div className="flex items-center gap-2 mt-2">
-                  <span className="text-[11px] text-indigo-400/80 font-medium">System Admins</span>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Composition & Role Ratio Visualizer */}
@@ -186,7 +223,7 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
                 </h3>
               </div>
               <span className="text-xs text-slate-500 font-mono">
-                {totalAccounts} Total Registered
+                {totalAccounts} {isSuperAdmin ? "Total Registered" : "Total Created Accounts"}
               </span>
             </div>
 
@@ -207,7 +244,7 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
                     title={`Professors: ${totalProfessors} (${profPct}%)`}
                   />
                 )}
-                {adminPct > 0 && (
+                {isSuperAdmin && adminPct > 0 && (
                   <div 
                     style={{ width: `${adminPct}%` }}
                     className="bg-indigo-500 h-full rounded-full transition-all duration-500 ml-0.5"
@@ -232,28 +269,30 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
                   <span className="text-slate-500">({profPct}%)</span>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-indigo-500" />
-                  <span className="text-slate-300 font-bold">Admins:</span>
-                  <span className="text-indigo-400 font-mono font-black">{totalAdmins}</span>
-                  <span className="text-slate-500">({adminPct}%)</span>
-                </div>
+                {isSuperAdmin && (
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full bg-indigo-500" />
+                    <span className="text-slate-300 font-bold">Admins:</span>
+                    <span className="text-indigo-400 font-mono font-black">{totalAdmins}</span>
+                    <span className="text-slate-500">({adminPct}%)</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
           {/* Section-Wise Student & Faculty Totals */}
-          {sections.length > 0 && (
+          {visibleSections.length > 0 ? (
             <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <Layers className="w-5 h-5 text-indigo-400" />
                   <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wider">
-                    Section Enrollment Totals
+                    {isSuperAdmin ? "Section Enrollment Totals" : "Your Sections Enrollment"}
                   </h3>
                 </div>
                 <span className="text-xs text-slate-500 font-mono">
-                  {sections.length} Registered Sections
+                  {visibleSections.length} {isSuperAdmin ? "Registered Sections" : "Created Sections"}
                 </span>
               </div>
 
@@ -287,6 +326,13 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
                   </div>
                 ))}
               </div>
+            </div>
+          ) : !isSuperAdmin && (
+            <div className="bg-slate-900/40 border border-slate-800/80 p-8 rounded-3xl text-center space-y-2">
+              <p className="text-sm font-bold text-slate-300">No Academic Sections Created Yet</p>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Create sections in the Overview tab to organize and assign your students and faculty leads.
+              </p>
             </div>
           )}
         </div>
