@@ -48,13 +48,39 @@
 @layer base {
   @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
 
-  body {
+  html, body {
     @apply bg-slate-950 text-slate-200 antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  /* Global invisible scrollbars */
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0px;
+    height: 0px;
+    background: transparent;
   }
 }
 
 @layer components {
+  /* Scrollbar hiding utility */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0px;
+    height: 0px;
+  }
+
   .geo-card {
     @apply bg-slate-900 border border-slate-800 rounded-[2rem] shadow-2xl overflow-hidden relative transition-all duration-300;
   }

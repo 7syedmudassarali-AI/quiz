@@ -177,7 +177,7 @@ export default function Sidebar({
       )}
 
       {/* Navigation List */}
-      <div className={`flex-1 overflow-y-auto py-4 space-y-1.5 ${isCollapsed && !isOpenMobile ? "px-2" : "px-3"}`}>
+      <div className={`flex-1 overflow-y-auto no-scrollbar py-4 space-y-1.5 ${isCollapsed && !isOpenMobile ? "px-2" : "px-3"}`}>
         <div className={`pb-2 text-[10px] font-bold uppercase tracking-widest text-slate-500 ${isCollapsed && !isOpenMobile ? "text-center" : "px-3"}`}>
           {(!isCollapsed || isOpenMobile) ? "Navigation Modules" : "•••"}
         </div>
