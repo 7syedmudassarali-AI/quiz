@@ -67,8 +67,9 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   const [batchPurgeType, setBatchPurgeType] = useState<"older7" | "allResolved">("older7");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // New Complaint Form
+  // New Complaint Form (Professors & Admins filing on behalf of students)
   const [formData, setFormData] = useState({
+    studentId: "",
     subject: "",
     category: "quiz_issue" as ComplaintCategory,
     quizId: "",
@@ -172,7 +173,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     loadData();
   }, [currentUser.uid, currentUser.role]);
 
-  // Handle Form Submission by Student
+  // Handle Form Submission by Faculty / Instructor on behalf of student
   const handleSubmitComplaint = async (e: FormEvent) => {
     e.preventDefault();
     if (!formData.subject.trim() || !formData.description.trim()) return;
@@ -180,31 +181,38 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     try {
       setSubmitting(true);
       const targetQuiz = quizzes.find(q => q.id === formData.quizId);
+      const targetStudent = allUsers.find(u => u.uid === formData.studentId || u.email.trim().toLowerCase() === formData.studentId.trim().toLowerCase());
       
+      const studentUid = targetStudent ? targetStudent.uid : (formData.studentId.trim() || currentUser.uid);
+      const studentName = targetStudent ? targetStudent.displayName : (currentUser.role === "student" ? currentUser.displayName : "Student Candidate");
+      const studentEmail = targetStudent ? targetStudent.email : (formData.studentId.includes("@") ? formData.studentId.trim() : currentUser.email);
+
       const newComplaint = await api.saveComplaint({
-        studentId: currentUser.uid,
-        studentName: currentUser.displayName || "Student",
-        studentEmail: currentUser.email,
+        studentId: studentUid,
+        studentName: studentName || "Student",
+        studentEmail: studentEmail,
         subject: formData.subject.trim(),
         category: formData.category,
         description: formData.description.trim(),
         quizId: formData.quizId || undefined,
         quizTitle: targetQuiz?.title || undefined,
-        sectionId: formData.sectionId || currentUser.sections?.[0] || undefined
+        sectionId: formData.sectionId || (targetStudent?.sections?.[0]) || currentUser.sections?.[0] || undefined
       });
 
       setComplaints(prev => [newComplaint, ...prev]);
       setShowSubmitModal(false);
       setFormData({
+        studentId: "",
         subject: "",
         category: "quiz_issue",
         quizId: "",
         sectionId: "",
         description: ""
       });
-      showToast("Complaint submitted successfully to administration.");
+      showToast("Complaint ticket filed successfully.");
     } catch (err) {
       console.error("Failed to submit complaint:", err);
+      showToast("Failed to submit complaint ticket.");
     } finally {
       setSubmitting(false);
     }
@@ -492,6 +500,24 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     );
   };
 
+  if (isStudent) {
+    return (
+      <div id="student-complaints-view" className="min-h-[60vh] flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
+        <div id="student-complaint-notice-card" className="max-w-lg w-full text-center space-y-4 p-8 sm:p-10 bg-slate-900/90 border border-slate-800/90 rounded-3xl shadow-2xl backdrop-blur-xl">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-950/30">
+            <MessageSquareWarning className="w-8 h-8" />
+          </div>
+          <h2 className="text-lg sm:text-xl font-bold text-slate-100 tracking-tight leading-snug">
+            Tell your professor or instructor to submit a complaint
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+            Direct complaint submission by student accounts is disabled. If you have experienced any quiz or examination issue, please inform your professor or instructor to submit a complaint ticket.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Toast Message Notification */}
@@ -517,7 +543,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
               {isStudent 
-                ? "Submit issues regarding quizzes, grading discrepancies, access codes, or technical glitches" 
+                ? "Direct student submission is disabled. If you have an exam issue, please tell your professor or instructor to submit a complaint." 
                 : "Review student grievances, examine details, submit administrative responses, and resolve tickets"}
             </p>
           </div>
@@ -546,17 +572,34 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </button>
 
-          {isStudent && (
+          {isFaculty && (
             <button
               onClick={() => setShowSubmitModal(true)}
               className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl shadow-lg shadow-amber-500/20 border border-amber-400 transition-all text-xs flex items-center gap-2"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
-              File New Complaint
+              File Complaint / Grievance
             </button>
           )}
         </div>
       </div>
+
+      {/* Student Advisory Banner */}
+      {isStudent && (
+        <div className="bg-amber-500/10 border-2 border-amber-500/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-lg shadow-amber-950/20">
+          <div className="p-3 bg-amber-500/20 text-amber-400 rounded-2xl shrink-0 border border-amber-500/30">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1 flex-1">
+            <h3 className="text-sm sm:text-base font-bold text-amber-300">
+              Tell your professor or instructor to submit a complaint
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Direct complaint submission by student accounts is disabled. If you have experienced a technical glitch, quiz timer discrepancy, question grading error, or access code issue during an assessment, please contact and <strong>tell your professor or instructor to submit a complaint</strong> to the administration on your behalf.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Auto-Deletion Policy Notice Banner */}
       <div className="bg-slate-900/90 border border-amber-500/20 rounded-2xl p-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
@@ -694,7 +737,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
           <h3 className="text-base font-bold text-slate-200">No Complaints Found</h3>
           <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
             {isStudent 
-              ? "You haven't filed any support complaints matching this filter. Click 'File New Complaint' above to submit an issue." 
+              ? "No complaint records on file for your account. If you encounter an issue during tests or quizzes, please tell your professor or instructor to submit a complaint." 
               : "There are no student complaints currently matching your filter criteria."}
           </p>
         </div>
@@ -1086,7 +1129,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
         </div>
       )}
 
-      {/* Student Submit Complaint Modal */}
+      {/* Faculty / Admin Submit Complaint Modal */}
       {showSubmitModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-in zoom-in-95 duration-200">
@@ -1096,8 +1139,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   <MessageSquareWarning className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-100">File Support Complaint</h3>
-                  <p className="text-[11px] text-slate-400">Direct escalation to faculty & platform administration</p>
+                  <h3 className="text-base font-bold text-slate-100">File Student Grievance / Complaint</h3>
+                  <p className="text-[11px] text-slate-400">Instructor submission on behalf of student candidate</p>
                 </div>
               </div>
               <button
@@ -1111,12 +1154,33 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             <form onSubmit={handleSubmitComplaint} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-300">
+                  Student Account / Candidate <span className="text-rose-400">*</span>
+                </label>
+                <select
+                  required
+                  value={formData.studentId}
+                  onChange={(e) => setFormData(prev => ({ ...prev, studentId: e.target.value }))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-medium"
+                >
+                  <option value="">-- Select Student or Candidate --</option>
+                  {allUsers
+                    .filter(u => u.role === "student")
+                    .map(u => (
+                      <option key={u.uid} value={u.uid}>
+                        {u.displayName || u.email} ({u.email}) {u.sections?.length ? `[${u.sections.join(", ")}]` : ""}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-300">
                   Subject / Summary <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Timer stopped abruptly on Midterm Exam"
+                  placeholder="e.g. Midterm exam timer anomaly for Section A"
                   value={formData.subject}
                   onChange={(e) => setFormData(prev => ({ ...prev, subject: e.target.value }))}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500 font-medium"
@@ -1167,7 +1231,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 <textarea
                   required
                   rows={4}
-                  placeholder="Please describe what happened in detail, including question numbers, timestamps, or unexpected errors..."
+                  placeholder="Please describe the issue or grievance in detail, including question numbers, timestamps, or student details..."
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500 leading-relaxed"
@@ -1188,7 +1252,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-lg shadow-amber-500/20 flex items-center gap-2 disabled:opacity-50"
                 >
                   {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  Submit Complaint
+                  Submit Grievance Ticket
                 </button>
               </div>
             </form>

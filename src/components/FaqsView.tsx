@@ -82,7 +82,7 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
       category: "student",
       categoryLabel: "Taking Assessments",
       question: "Why does a quiz say 'Not Enrolled in Target Section'?",
-      answer: "Quizzes can be targeted to specific class sections (e.g. Section A, Section B, Section CS-101). If your student profile has not been assigned to that section by your professor or administrator, you will not be able to access the exam. If you believe this is an error, submit a complaint via the Support & Complaints tab.",
+      answer: "Quizzes can be targeted to specific class sections (e.g. Section A, Section B, Section CS-101). If your student profile has not been assigned to that section by your professor or administrator, you will not be able to access the exam. If you believe this is an error, please tell your professor or instructor to submit a complaint.",
       tags: ["section", "target section", "enrollment", "restricted"],
       roleBadge: "Students"
     },
@@ -136,7 +136,7 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
       category: "system",
       categoryLabel: "System & Support",
       question: "How do I report a technical issue or dispute an evaluation?",
-      answer: "Navigate to the 'Help & Complaints' tab in the side menu. Choose the issue category (e.g. Technical Glitch, Evaluation Dispute, Login Issue), enter your assessment details, and submit your ticket. Your professor and department administrators will review and respond directly.",
+      answer: "Direct complaint filing is disabled for student accounts. If you encounter any technical glitch, timer issue, or grading dispute, please tell your professor or course instructor to submit a complaint ticket with the administration on your behalf.",
       tags: ["complaint", "support", "help", "ticket", "dispute"],
       roleBadge: "All Users"
     },
