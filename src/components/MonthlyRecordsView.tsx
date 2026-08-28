@@ -100,19 +100,39 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
     currentUser.email.trim().toLowerCase() === "7syedmudassarali@gmail.com" ||
     currentUser.email.trim().toLowerCase() === "syed.mudassaralishah13@gmail.com";
 
-  // Filter sections based on Super Admin vs Standard Admin
+  const isProfessor = currentUser.role === "professor";
+  const profSectionSet = useMemo(() => {
+    return new Set([
+      ...(currentUser.assignedSections || []).map(s => s.trim().toLowerCase()),
+      ...(currentUser.sections || []).map(s => s.trim().toLowerCase())
+    ]);
+  }, [currentUser.assignedSections, currentUser.sections]);
+
+  // Filter sections based on Super Admin vs Professor vs Standard Admin
   const visibleSections = useMemo(() => {
     if (isSuperAdmin) return sections;
+    if (isProfessor) {
+      return sections.filter(s => profSectionSet.has(s.id.trim().toLowerCase()) || profSectionSet.has(s.name.trim().toLowerCase()));
+    }
     return sections.filter(s => s.adminUid === currentUser.uid);
-  }, [sections, isSuperAdmin, currentUser.uid]);
+  }, [sections, isSuperAdmin, isProfessor, profSectionSet, currentUser.uid]);
 
   const visibleSectionIds = useMemo(() => new Set(visibleSections.map(s => s.id)), [visibleSections]);
   const visibleSectionNames = useMemo(() => new Set(visibleSections.map(s => s.name.trim().toLowerCase())), [visibleSections]);
 
-  // Filter student users based on Super Admin vs Standard Admin
+  // Filter student users based on Super Admin vs Professor vs Standard Admin
   const studentUsers = useMemo(() => {
     const allStudents = users.filter(u => u.role === "student" || !u.role);
     if (isSuperAdmin) return allStudents;
+    if (isProfessor) {
+      return allStudents.filter(u => 
+        (u.sections || []).some(sec => 
+          profSectionSet.has(sec.trim().toLowerCase()) || 
+          visibleSectionIds.has(sec) || 
+          visibleSectionNames.has(sec.trim().toLowerCase())
+        )
+      );
+    }
 
     return allStudents.filter(u => {
       const isDirectlyCreated = (u.allowedAdminUids || []).includes(currentUser.uid);
@@ -121,12 +141,12 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
       );
       return isDirectlyCreated || isInMySection;
     });
-  }, [users, isSuperAdmin, currentUser.uid, visibleSectionIds, visibleSectionNames]);
+  }, [users, isSuperAdmin, isProfessor, profSectionSet, currentUser.uid, visibleSectionIds, visibleSectionNames]);
 
   const relevantStudentUids = useMemo(() => new Set(studentUsers.map(u => u.uid)), [studentUsers]);
   const relevantStudentEmails = useMemo(() => new Set(studentUsers.map(u => u.email.trim().toLowerCase())), [studentUsers]);
 
-  // Filter submissions by the chosen year & month (and admin scope)
+  // Filter submissions by the chosen year & month (and admin/prof scope)
   const monthlySubmissions = useMemo(() => {
     return submissions.filter((sub) => {
       if (!sub.submittedAt) return false;
@@ -175,7 +195,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
     return visibleSections.map((sec) => {
       // Enrolled students in this section
       const enrolledStudents = studentUsers.filter(u => 
-        u.sections?.includes(sec.id) || u.sections?.includes(sec.name)
+        u.sections?.some(s => s === sec.id || s.trim().toLowerCase() === sec.name.trim().toLowerCase())
       );
       const enrolledUids = new Set(enrolledStudents.map(u => u.uid));
       const enrolledEmails = new Set(enrolledStudents.map(u => u.email.trim().toLowerCase()));

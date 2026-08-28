@@ -3,7 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import Database from "better-sqlite3";
 import path from "path";
-import { sendBrevoResolutionEmail, sendBrevoMonthlyReportEmail } from "./email.js";
+import { sendBrevoResolutionEmail, sendBrevoMonthlyReportEmail, sendBrevoComplaintSubmittedEmail } from "./email.js";
 
 dotenv.config({ override: true });
 
@@ -221,7 +221,12 @@ export async function initD1Tables() {
       { table: "submissions", column: "totalMCQs", type: "INTEGER" },
       { table: "submissions", column: "gradedScore", type: "REAL" },
       { table: "submissions", column: "gradedFeedback", type: "TEXT" },
-      { table: "submissions", column: "violations", type: "TEXT" }
+      { table: "submissions", column: "violations", type: "TEXT" },
+
+      { table: "complaints", column: "submittedBy", type: "TEXT" },
+      { table: "complaints", column: "submittedByName", type: "TEXT" },
+      { table: "complaints", column: "submittedByEmail", type: "TEXT" },
+      { table: "complaints", column: "submittedByRole", type: "TEXT" }
     ];
 
     for (const alt of alterations) {
@@ -293,15 +298,34 @@ app.post(["/api/d1/query", "/d1/query"], async (req, res) => {
 // --- Brevo Transactional Email Proxy ---
 app.post(["/api/brevo/send-resolution-email", "/api/send-email"], async (req, res) => {
   try {
-    const { toEmail, toName, ticketId, subject, category, quizTitle, adminResponse, status, resolvedBy, resolvedAt } = req.body;
+    const { 
+      toEmail, 
+      toName, 
+      professorEmail,
+      professorName,
+      submittedByEmail,
+      submittedByName,
+      ticketId, 
+      subject, 
+      category, 
+      quizTitle, 
+      adminResponse, 
+      status, 
+      resolvedBy, 
+      resolvedAt 
+    } = req.body;
 
-    if (!toEmail) {
+    if (!toEmail && !professorEmail && !submittedByEmail) {
       return res.status(400).json({ success: false, error: "Recipient email is required" });
     }
 
     const emailResult = await sendBrevoResolutionEmail({
-      toEmail,
+      toEmail: toEmail || "",
       toName: toName || "Student",
+      professorEmail,
+      professorName,
+      submittedByEmail,
+      submittedByName,
       ticketId: ticketId || `ticket_${Date.now()}`,
       subject: subject || "Issue Resolution Notice",
       category,
@@ -364,4 +388,43 @@ app.post(["/api/brevo/send-student-report", "/api/send-monthly-report"], async (
     res.status(500).json({ success: false, error: err.message });
   }
 });
+
+// --- Brevo Complaint / Grievance Submission Proxy ---
+app.post(["/api/brevo/send-complaint-submission", "/api/send-complaint-submission"], async (req, res) => {
+  try {
+    const {
+      studentEmail,
+      studentName,
+      professorEmail,
+      professorName,
+      subject,
+      category,
+      quizTitle,
+      description,
+      complaintId
+    } = req.body;
+
+    if (!studentEmail && !professorEmail) {
+      return res.status(400).json({ success: false, error: "At least one recipient email (student or professor) is required" });
+    }
+
+    const emailResult = await sendBrevoComplaintSubmittedEmail({
+      studentEmail,
+      studentName: studentName || "Student Candidate",
+      professorEmail: professorEmail || "Academic Instructor",
+      professorName: professorName || "Professor",
+      subject: subject || "Academic Support / Grievance",
+      category,
+      quizTitle,
+      description: description || "",
+      complaintId
+    });
+
+    res.json({ success: true, ...emailResult });
+  } catch (err: any) {
+    console.error("Error sending Brevo complaint submission email:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 

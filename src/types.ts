@@ -105,6 +105,10 @@ export interface Complaint {
   adminResponse?: string;
   resolvedBy?: string;
   resolvedAt?: number;
+  submittedBy?: string;
+  submittedByName?: string;
+  submittedByEmail?: string;
+  submittedByRole?: string;
   createdAt: number;
   updatedAt: number;
 }

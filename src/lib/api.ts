@@ -177,6 +177,10 @@ function mapComplaint(row: any): Complaint {
     adminResponse: row.adminResponse ? String(row.adminResponse) : undefined,
     resolvedBy: row.resolvedBy ? String(row.resolvedBy) : undefined,
     resolvedAt: row.resolvedAt ? Number(row.resolvedAt) : undefined,
+    submittedBy: row.submittedBy ? String(row.submittedBy) : undefined,
+    submittedByName: row.submittedByName ? String(row.submittedByName) : undefined,
+    submittedByEmail: row.submittedByEmail ? String(row.submittedByEmail) : undefined,
+    submittedByRole: row.submittedByRole ? String(row.submittedByRole) : undefined,
     createdAt: Number(row.createdAt) || Date.now(),
     updatedAt: Number(row.updatedAt) || Date.now()
   };
@@ -781,6 +785,10 @@ export const api = {
       adminResponse: undefined,
       resolvedBy: undefined,
       resolvedAt: undefined,
+      submittedBy: complaint.submittedBy,
+      submittedByName: complaint.submittedByName,
+      submittedByEmail: complaint.submittedByEmail,
+      submittedByRole: complaint.submittedByRole,
       createdAt: now,
       updatedAt: now
     };
@@ -792,8 +800,9 @@ export const api = {
           `INSERT OR REPLACE INTO complaints (
             id, studentId, studentName, studentEmail, subject, category,
             description, quizId, quizTitle, sectionId, status,
-            adminResponse, resolvedBy, resolvedAt, createdAt, updatedAt
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            adminResponse, resolvedBy, resolvedAt, submittedBy, submittedByName,
+            submittedByEmail, submittedByRole, createdAt, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             fullComplaint.id,
             fullComplaint.studentId,
@@ -809,6 +818,10 @@ export const api = {
             fullComplaint.adminResponse || null,
             fullComplaint.resolvedBy || null,
             fullComplaint.resolvedAt || null,
+            fullComplaint.submittedBy || null,
+            fullComplaint.submittedByName || null,
+            fullComplaint.submittedByEmail || null,
+            fullComplaint.submittedByRole || null,
             fullComplaint.createdAt,
             fullComplaint.updatedAt
           ]
@@ -832,7 +845,11 @@ export const api = {
 
   async sendResolutionEmail(params: {
     toEmail: string;
-    toName: string;
+    toName?: string;
+    professorEmail?: string;
+    professorName?: string;
+    submittedByEmail?: string;
+    submittedByName?: string;
     ticketId: string;
     subject: string;
     category?: string;
@@ -841,7 +858,7 @@ export const api = {
     status: ComplaintStatus | string;
     resolvedBy?: string;
     resolvedAt?: number;
-  }): Promise<{ success: boolean; messageId?: string; error?: string; rawError?: any }> {
+  }): Promise<{ success: boolean; messageId?: string; recipientsSent?: string[]; error?: string; rawError?: any }> {
     try {
       const res = await fetch("/api/brevo/send-resolution-email", {
         method: "POST",
@@ -856,7 +873,7 @@ export const api = {
           rawError: data
         };
       }
-      return { success: true, messageId: data.messageId };
+      return { success: true, messageId: data.messageId, recipientsSent: data.recipientsSent };
     } catch (err: any) {
       console.warn("Failed to send Brevo automated resolution email:", err.message);
       return { success: false, error: err.message || "Network error contacting email server" };
@@ -905,12 +922,45 @@ export const api = {
     }
   },
 
+  async sendComplaintSubmissionEmail(params: {
+    studentEmail: string;
+    studentName?: string;
+    professorEmail: string;
+    professorName?: string;
+    subject: string;
+    category?: string;
+    quizTitle?: string;
+    description: string;
+    complaintId?: string;
+  }): Promise<{ success: boolean; messageId?: string; recipientsSent?: string[]; error?: string; rawError?: any }> {
+    try {
+      const res = await fetch("/api/brevo/send-complaint-submission", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return {
+          success: false,
+          error: data.error || `HTTP ${res.status}: Failed to dispatch complaint submission email`,
+          rawError: data
+        };
+      }
+      return { success: true, messageId: data.messageId, recipientsSent: data.recipientsSent };
+    } catch (err: any) {
+      console.warn("Failed to send Brevo complaint submission notification:", err.message);
+      return { success: false, error: err.message || "Network error contacting email server" };
+    }
+  },
+
+
   async updateComplaintStatus(
     id: string,
     status: ComplaintStatus,
     adminResponse?: string,
     resolvedBy?: string
-  ): Promise<{ emailSent?: boolean; emailError?: string }> {
+  ): Promise<{ emailSent?: boolean; recipientsSent?: string[]; emailError?: string }> {
     const now = Date.now();
     
     // Fetch complaint record first so we have accurate student details for the Brevo email
@@ -948,15 +998,21 @@ export const api = {
       }
     );
 
-    // If status is resolved or closed, send automated Brevo email to student
+    // If status is resolved or closed, send automated Brevo email to both student and professor
     let emailSent = false;
+    let recipientsSent: string[] = [];
     let emailError: string | undefined = undefined;
 
-    if ((status === "resolved" || status === "closed") && complaintData?.studentEmail) {
+    if ((status === "resolved" || status === "closed") && (complaintData?.studentEmail || complaintData?.submittedByEmail)) {
       try {
+        const profEmail = complaintData.submittedByEmail || (complaintData.submittedByRole === 'faculty' ? complaintData.submittedByName : undefined);
         const emailRes = await this.sendResolutionEmail({
-          toEmail: complaintData.studentEmail,
+          toEmail: complaintData.studentEmail || "",
           toName: complaintData.studentName || "Student",
+          professorEmail: profEmail,
+          professorName: complaintData.submittedByName,
+          submittedByEmail: complaintData.submittedByEmail,
+          submittedByName: complaintData.submittedByName,
           ticketId: id.substring(0, 8),
           subject: complaintData.subject || "Academic Inquiry / Grievance",
           category: complaintData.category,
@@ -967,6 +1023,7 @@ export const api = {
           resolvedAt: now
         });
         emailSent = emailRes.success;
+        recipientsSent = emailRes.recipientsSent || [];
         if (!emailRes.success) {
           emailError = emailRes.error;
         }
@@ -980,13 +1037,13 @@ export const api = {
     await this.logActivity({
       type: "complaint",
       action: `Complaint ${status.toUpperCase().replace("_", " ")}`,
-      details: `Complaint ${id} status updated to '${status}' by ${resolvedBy || "Admin"}.${emailSent ? " [Automated Brevo notification email dispatched]" : emailError ? ` [Brevo email dispatch failed: ${emailError}]` : ""}. Response: ${adminResponse ? `"${adminResponse.substring(0, 60)}..."` : "None"}`,
+      details: `Complaint ${id} status updated to '${status}' by ${resolvedBy || "Admin"}.${emailSent ? ` [Automated Brevo notification email dispatched to: ${recipientsSent.join(", ") || "student & professor"}]` : emailError ? ` [Brevo email dispatch failed: ${emailError}]` : ""}. Response: ${adminResponse ? `"${adminResponse.substring(0, 60)}..."` : "None"}`,
       userEmail: resolvedBy,
       userRole: "admin",
       severity: status === "resolved" ? "info" : "warning"
     });
 
-    return { emailSent, emailError };
+    return { emailSent, recipientsSent, emailError };
   },
 
   async deleteComplaint(id: string, deletedBy?: string): Promise<void> {

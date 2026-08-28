@@ -37,8 +37,9 @@ interface ComplaintsViewProps {
 
 export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   const isStudent = currentUser.role === "student";
+  const isProfessor = currentUser.role === "professor";
   const isAdmin = currentUser.role === "admin";
-  const isFaculty = currentUser.role === "professor" || isAdmin;
+  const isFaculty = isProfessor || isAdmin;
 
   const isSuperAdmin = 
     currentUser.email.trim().toLowerCase() === "7syedmudassarali@gmail.com" ||
@@ -84,6 +85,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   // Brevo Diagnostics & Testing Modal State
   const [showBrevoModal, setShowBrevoModal] = useState(false);
   const [brevoModalTab, setBrevoModalTab] = useState<"test" | "preview">("test");
+  const [previewType, setPreviewType] = useState<"submission" | "resolved">("submission");
   const [testEmailAddress, setTestEmailAddress] = useState(currentUser.email || "7syedmudassarali@gmail.com");
   const [isTestingBrevo, setIsTestingBrevo] = useState(false);
   const [brevoTestResult, setBrevoTestResult] = useState<{
@@ -181,23 +183,49 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     try {
       setSubmitting(true);
       const targetQuiz = quizzes.find(q => q.id === formData.quizId);
+      const isSelf = formData.studentId === currentUser.uid || formData.studentId === currentUser.email;
       const targetStudent = allUsers.find(u => u.uid === formData.studentId || u.email.trim().toLowerCase() === formData.studentId.trim().toLowerCase());
       
-      const studentUid = targetStudent ? targetStudent.uid : (formData.studentId.trim() || currentUser.uid);
-      const studentName = targetStudent ? targetStudent.displayName : (currentUser.role === "student" ? currentUser.displayName : "Student Candidate");
-      const studentEmail = targetStudent ? targetStudent.email : (formData.studentId.includes("@") ? formData.studentId.trim() : currentUser.email);
+      const studentUid = isSelf ? currentUser.uid : (targetStudent ? targetStudent.uid : (formData.studentId.trim() || currentUser.uid));
+      const studentName = isSelf ? (currentUser.displayName || currentUser.email) : (targetStudent ? (targetStudent.displayName || targetStudent.email) : (currentUser.role === "student" ? currentUser.displayName : "Student Candidate"));
+      const studentEmail = isSelf ? currentUser.email : (targetStudent ? targetStudent.email : (formData.studentId.includes("@") ? formData.studentId.trim() : currentUser.email));
 
       const newComplaint = await api.saveComplaint({
         studentId: studentUid,
-        studentName: studentName || "Student",
+        studentName: studentName || "User",
         studentEmail: studentEmail,
         subject: formData.subject.trim(),
         category: formData.category,
         description: formData.description.trim(),
         quizId: formData.quizId || undefined,
         quizTitle: targetQuiz?.title || undefined,
-        sectionId: formData.sectionId || (targetStudent?.sections?.[0]) || currentUser.sections?.[0] || undefined
+        sectionId: formData.sectionId || (targetStudent?.sections?.[0]) || currentUser.sections?.[0] || undefined,
+        submittedBy: currentUser.uid,
+        submittedByName: currentUser.displayName || currentUser.email,
+        submittedByEmail: currentUser.email,
+        submittedByRole: currentUser.role
       });
+
+      // Send automated email notification to both student and professor
+      let emailDispatched = false;
+      try {
+        const emailRes = await api.sendComplaintSubmissionEmail({
+          studentEmail: studentEmail,
+          studentName: studentName,
+          professorEmail: currentUser.email,
+          professorName: currentUser.displayName || currentUser.email,
+          subject: formData.subject.trim(),
+          category: formData.category,
+          quizTitle: targetQuiz?.title,
+          description: formData.description.trim(),
+          complaintId: newComplaint.id
+        });
+        if (emailRes.success) {
+          emailDispatched = true;
+        }
+      } catch (e) {
+        console.warn("Could not dispatch complaint confirmation emails:", e);
+      }
 
       setComplaints(prev => [newComplaint, ...prev]);
       setShowSubmitModal(false);
@@ -209,7 +237,12 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
         sectionId: "",
         description: ""
       });
-      showToast("Complaint ticket filed successfully.");
+      
+      if (emailDispatched) {
+        showToast(`Complaint filed! Notification email sent to student (${studentEmail}) & professor (${currentUser.email}).`);
+      } else {
+        showToast("Complaint ticket filed successfully. You can track its status here.");
+      }
     } catch (err) {
       console.error("Failed to submit complaint:", err);
       showToast("Failed to submit complaint ticket.");
@@ -218,13 +251,18 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     }
   };
 
-  // Handle Admin / Faculty Status Update & Resolution
+  // Handle Admin Status Update & Resolution
   const handleUpdateStatus = async (complaintId: string, status: ComplaintStatus) => {
+    if (!isAdmin) {
+      showToast("Access Denied: Only administrators can update complaint status or resolve tickets.");
+      return;
+    }
     try {
       setIsUpdatingStatus(true);
       const now = Date.now();
       const targetComplaint = complaints.find(c => c.id === complaintId);
       const targetEmail = targetComplaint?.studentEmail;
+      const targetProfEmail = targetComplaint?.submittedByEmail || (targetComplaint?.submittedByRole === "faculty" ? targetComplaint?.submittedByName : undefined);
 
       const res = await api.updateComplaintStatus(
         complaintId,
@@ -263,11 +301,14 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
       setAdminResponseText("");
       const isResolvedOrClosed = status === "resolved" || status === "closed";
       
-      if (isResolvedOrClosed && targetEmail) {
+      if (isResolvedOrClosed && (targetEmail || targetProfEmail)) {
         if (res.emailSent) {
-          showToast(`Status updated to '${status.toUpperCase()}'. Automated Brevo email delivered to ${targetEmail}.`);
+          const sentRecipients = res.recipientsSent && res.recipientsSent.length > 0 
+            ? res.recipientsSent.join(" & ") 
+            : [targetEmail, targetProfEmail].filter(Boolean).join(" & ");
+          showToast(`Status updated to '${status.toUpperCase()}'. Resolution email delivered to: ${sentRecipients}.`);
         } else {
-          showToast(`Status updated to '${status.toUpperCase()}', but Brevo email was not delivered: ${res.emailError || "Check Brevo IP/Sender settings"}`);
+          showToast(`Status updated to '${status.toUpperCase()}', but Brevo email was not delivered: ${res.emailError || "Check Brevo configuration"}`);
         }
       } else {
         showToast(`Complaint status updated to '${status.toUpperCase().replace("_", " ")}'. ${status === "resolved" ? "Delete button is now unlocked." : ""}`);
@@ -280,9 +321,14 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     }
   };
 
-  // Initiate In-App Deletion
+  // Initiate In-App Deletion (Admin Only)
   const triggerDelete = (complaint: Complaint, e?: MouseEvent) => {
     if (e) e.stopPropagation();
+
+    if (!isAdmin) {
+      showToast("Access Denied: Only administrators have permission to delete complaint records.");
+      return;
+    }
     
     // Condition: Deletion is unlocked once the issue is resolved
     if (complaint.status !== "resolved") {
@@ -343,15 +389,46 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
   // Determine allowed complaints based on role & ownership
   const accessibleComplaints = complaints.filter(c => {
-    // Students only see their own complaints
-    if (isStudent) {
-      return c.studentId === currentUser.uid || c.studentEmail.trim().toLowerCase() === currentUser.email.trim().toLowerCase();
-    }
-
     // Super Admin sees ALL complaints across the institution
     if (isSuperAdmin) return true;
 
-    // Standard Admin / Faculty: only see complaints filed by students or professors they created/manage, or for their sections
+    // Check if directly submitted by the current user (Professor or Admin)
+    const isSubmittedByMe = 
+      c.submittedBy === currentUser.uid || 
+      (c.submittedByEmail && c.submittedByEmail.trim().toLowerCase() === currentUser.email.trim().toLowerCase());
+    if (isSubmittedByMe) return true;
+
+    // Professor Scope: see all submitted complaints, complaints for their assigned sections, and quizzes they authored
+    if (isProfessor) {
+      const profSections = new Set([
+        ...(currentUser.assignedSections || []).map(s => s.trim().toLowerCase()),
+        ...(currentUser.sections || []).map(s => s.trim().toLowerCase())
+      ]);
+
+      // Check if complaint is for a quiz created by this professor
+      const quiz = quizzes.find(q => q.id === c.quizId);
+      if (quiz && (quiz.creatorId === currentUser.uid || quiz.professorId === currentUser.uid)) {
+        return true;
+      }
+
+      // Check if complaint section matches professor's sections
+      if (c.sectionId && profSections.has(c.sectionId.trim().toLowerCase())) {
+        return true;
+      }
+
+      // Check if candidate student belongs to one of the professor's assigned sections
+      const studentUser = allUsers.find(u => 
+        u.uid === c.studentId || 
+        u.email.trim().toLowerCase() === c.studentEmail.trim().toLowerCase()
+      );
+      if (studentUser && (studentUser.sections || []).some(s => profSections.has(s.trim().toLowerCase()))) {
+        return true;
+      }
+
+      return false;
+    }
+
+    // Standard Admin: only see complaints filed by students or professors they created/manage, or for their sections
     const filerUser = allUsers.find(u => 
       u.uid === c.studentId || 
       u.email.trim().toLowerCase() === c.studentEmail.trim().toLowerCase()
@@ -376,7 +453,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     // Check if complaint is linked to a quiz created by this admin
     const quiz = quizzes.find(q => q.id === c.quizId);
     if (quiz) {
-      if (quiz.creatorId === currentUser.uid) return true;
+      if (quiz.creatorId === currentUser.uid || quiz.professorId === currentUser.uid) return true;
       const isQuizInSec = (quiz.targetSections || []).some(sec => visibleSectionIds.has(sec) || visibleSectionNames.has(sec.trim().toLowerCase()));
       if (isQuizInSec) return true;
     }
@@ -539,18 +616,20 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
           </div>
           <div>
             <h2 className="text-2xl font-black tracking-tight text-slate-100 uppercase">
-              {isStudent ? "Student Support &" : "Complaint"} <span className="text-amber-400">Resolution Center</span>
+              {isStudent ? "Student Support &" : isProfessor ? "Instructor Grievance &" : "Complaint"} <span className="text-amber-400">Resolution Center</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
               {isStudent 
                 ? "Direct student submission is disabled. If you have an exam issue, please tell your professor or instructor to submit a complaint." 
+                : isProfessor
+                ? "Track complaint statuses for your students, submit grievances on their behalf, and inspect administrative resolutions in real-time"
                 : "Review student grievances, examine details, submit administrative responses, and resolve tickets"}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {isFaculty && (
+          {isAdmin && (
             <button
               onClick={() => {
                 setShowBrevoModal(true);
@@ -768,8 +847,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                         {getStatusBadge(item.status)}
                         {getCategoryBadge(item.category)}
                         {renderAutoDeleteBadge(item)}
-                        <span className="text-[10px] text-slate-500 font-mono">
-                          #{item.id.substring(0, 10)}
+                        <span className="text-[10px] text-indigo-400 font-mono bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 truncate max-w-[280px]" title={`Submitted by: ${item.submittedByEmail || (item.submittedBy === currentUser.uid ? currentUser.email : item.submittedByName || "Professor")}`}>
+                          Submitted by: {item.submittedByEmail || (item.submittedBy === currentUser.uid ? currentUser.email : item.submittedByName || "Professor")}
                         </span>
                       </div>
                       <h4 className="text-sm font-bold text-slate-100 truncate">
@@ -840,7 +919,9 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                     {getStatusBadge(selectedComplaint.status)}
                     {getCategoryBadge(selectedComplaint.category)}
                     {renderAutoDeleteBadge(selectedComplaint)}
-                    <span className="text-xs text-slate-500 font-mono">ID: {selectedComplaint.id}</span>
+                    <span className="text-xs text-indigo-300 font-mono bg-indigo-500/10 px-2.5 py-1 rounded-lg border border-indigo-500/20 font-medium">
+                      Submitted by: {selectedComplaint.submittedByEmail || (selectedComplaint.submittedBy === currentUser.uid ? currentUser.email : selectedComplaint.submittedByName || "Professor")}
+                    </span>
                   </div>
                   <h3 className="text-lg font-black text-slate-100">
                     {selectedComplaint.subject}
@@ -900,6 +981,22 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                     <p className="font-bold text-amber-300 mt-0.5">{selectedComplaint.quizTitle}</p>
                   </div>
                 )}
+                {(selectedComplaint.submittedByName || selectedComplaint.submittedByEmail) && (
+                  <div className="col-span-2 pt-2 border-t border-slate-800/60 flex items-center justify-between">
+                    <div>
+                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Filed By (Submitter)</p>
+                      <p className="font-bold text-indigo-300 mt-0.5">
+                        {selectedComplaint.submittedByName || selectedComplaint.submittedByEmail} 
+                        {selectedComplaint.submittedByEmail ? ` (${selectedComplaint.submittedByEmail})` : ""}
+                      </p>
+                    </div>
+                    {(selectedComplaint.submittedBy === currentUser.uid || (selectedComplaint.submittedByEmail && selectedComplaint.submittedByEmail.toLowerCase() === currentUser.email.toLowerCase())) && (
+                      <span className="text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30 font-bold">
+                        You submitted this ticket
+                      </span>
+                    )}
+                  </div>
+                )}
                 {selectedComplaint.status === "resolved" && selectedComplaint.resolvedAt && (
                   <div className="col-span-2 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[11px]">
                     <span className="text-slate-400 flex items-center gap-1">
@@ -946,14 +1043,14 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 </div>
               )}
 
-              {/* Administrative Resolution & Action Controls (Admin & Faculty) */}
-              {isFaculty && (
+              {/* Administrative Resolution & Action Controls (Admin Only) */}
+              {isAdmin ? (
                 <div className="space-y-4 pt-4 border-t border-slate-800">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
                       Resolve or Update Ticket
                     </h4>
-                    <span className="text-[10px] text-slate-500 font-mono">Status Control</span>
+                    <span className="text-[10px] text-slate-500 font-mono">Admin Action</span>
                   </div>
 
                   <div className="space-y-2">
@@ -970,11 +1067,16 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   </div>
 
                   {/* Brevo Automated Email Banner */}
-                  <div className="flex items-center gap-2 text-[11px] text-cyan-300 bg-cyan-950/40 border border-cyan-500/30 px-3 py-2 rounded-xl">
-                    <Mail className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>
-                      <strong>Automated Brevo Email:</strong> Marking this issue as <strong>Resolved</strong> will automatically send a notification email to <span className="font-mono text-cyan-200">{selectedComplaint.studentEmail}</span>.
-                    </span>
+                  <div className="flex items-start gap-2.5 text-[11px] text-cyan-300 bg-cyan-950/40 border border-cyan-500/30 p-3 rounded-xl">
+                    <Mail className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                    <div className="leading-relaxed">
+                      <strong className="text-cyan-200">Automated Resolution Email:</strong> Marking this issue as <strong>Resolved</strong> will dispatch official resolution notices to both candidate <span className="font-mono text-cyan-200">{selectedComplaint.studentEmail}</span>
+                      {selectedComplaint.submittedByEmail ? (
+                        <> and submitting professor <span className="font-mono text-cyan-200">{selectedComplaint.submittedByEmail}</span></>
+                      ) : (
+                        <> and the submitting professor</>
+                      )}.
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -988,44 +1090,69 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                     </button>
 
                     <button
+                      id="btn-resolve-and-email"
                       disabled={isUpdatingStatus}
                       onClick={() => handleUpdateStatus(selectedComplaint.id, "resolved")}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-600/20 flex items-center gap-1.5 disabled:opacity-50"
-                      title="Resolves issue, unlocks delete, and emails student via Brevo"
+                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/30 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      title={`Resolves issue, enables deletion, and dispatches automated Brevo resolution emails to ${selectedComplaint.studentEmail} & ${selectedComplaint.submittedByEmail || "submitting professor"}`}
                     >
-                      {isUpdatingStatus ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                      Resolve & Email Student
+                      {isUpdatingStatus ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>Resolve &amp; Email Student + Professor</span>
                     </button>
 
-                    {isAdmin && (
-                      <button
-                        onClick={() => triggerDelete(selectedComplaint)}
-                        disabled={selectedComplaint.status !== "resolved"}
-                        className={`px-3 py-2 text-xs font-bold rounded-xl border transition-all ml-auto flex items-center gap-1.5 ${
-                          selectedComplaint.status === "resolved"
-                            ? "bg-rose-600 hover:bg-rose-500 text-white border-rose-500 shadow-md shadow-rose-950/50 cursor-pointer"
-                            : "bg-slate-950 text-slate-600 border-slate-800 cursor-not-allowed opacity-60"
-                        }`}
-                        title={
-                          selectedComplaint.status === "resolved"
-                            ? "Permanently Delete Ticket"
-                            : "Delete unlocks after issue is marked Resolved"
-                        }
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Delete Ticket
-                      </button>
-                    )}
+                    <button
+                      onClick={() => triggerDelete(selectedComplaint)}
+                      disabled={selectedComplaint.status !== "resolved"}
+                      className={`px-3 py-2 text-xs font-bold rounded-xl border transition-all ml-auto flex items-center gap-1.5 ${
+                        selectedComplaint.status === "resolved"
+                          ? "bg-rose-600 hover:bg-rose-500 text-white border-rose-500 shadow-md shadow-rose-950/50 cursor-pointer"
+                          : "bg-slate-950 text-slate-600 border-slate-800 cursor-not-allowed opacity-60"
+                      }`}
+                      title={
+                        selectedComplaint.status === "resolved"
+                          ? "Permanently Delete Ticket"
+                          : "Delete unlocks after issue is marked Resolved"
+                      }
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete Ticket
+                    </button>
                   </div>
 
-                  {isAdmin && selectedComplaint.status !== "resolved" && (
+                  {selectedComplaint.status !== "resolved" && (
                     <p className="text-[11px] text-amber-400/80 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-xl flex items-center gap-2">
                       <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                       Deletion is protected: Click <strong>&apos;Resolve Issue&apos;</strong> above to resolve the complaint and enable the Delete button.
                     </p>
                   )}
                 </div>
-              )}
+              ) : isProfessor ? (
+                <div className="pt-4 border-t border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                      <Clock className="w-3.5 h-3.5 text-amber-400" />
+                      Complaint Status & Resolution Tracking
+                    </h4>
+                    <span className="text-[10px] text-amber-400 font-semibold bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                      Instructor View (Read-Only)
+                    </span>
+                  </div>
+
+                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3.5 text-xs text-slate-400 space-y-2">
+                    <p className="leading-relaxed">
+                      Only institutional administrators can modify ticket statuses, mark complaints as in progress or resolved, and delete records.
+                    </p>
+                    <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-300">
+                      <span className="text-slate-500">Current Ticket Status:</span>
+                      {getStatusBadge(selectedComplaint.status)}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
         </div>
@@ -1131,9 +1258,10 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
       {/* Faculty / Admin Submit Complaint Modal */}
       {showSubmitModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-slate-800 p-4 sm:p-5 shrink-0 bg-slate-900">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
                   <MessageSquareWarning className="w-5 h-5" />
@@ -1144,30 +1272,38 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setShowSubmitModal(false)}
-                className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800"
+                className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmitComplaint} className="space-y-4">
+            {/* Scrollable Form Body */}
+            <form onSubmit={handleSubmitComplaint} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold text-slate-300">
-                  Student Account / Candidate <span className="text-rose-400">*</span>
+                  Select Email <span className="text-rose-400">*</span>
                 </label>
                 <select
                   required
                   value={formData.studentId}
                   onChange={(e) => setFormData(prev => ({ ...prev, studentId: e.target.value }))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-medium"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-medium font-mono"
                 >
-                  <option value="">-- Select Student or Candidate --</option>
+                  <option value="">-- Select Email --</option>
+                  {(isProfessor || isAdmin) && (
+                    <option value={currentUser.uid}>
+                      Myself ({currentUser.email})
+                    </option>
+                  )}
                   {allUsers
-                    .filter(u => u.role === "student")
+                    .filter(u => (u.role === "student" || !u.role) && u.email !== currentUser.email)
+                    .sort((a, b) => (a.email || "").localeCompare(b.email || ""))
                     .map(u => (
                       <option key={u.uid} value={u.uid}>
-                        {u.displayName || u.email} ({u.email}) {u.sections?.length ? `[${u.sections.join(", ")}]` : ""}
+                        {u.email}
                       </option>
                     ))}
                 </select>
@@ -1187,7 +1323,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-300">
                     Category <span className="text-rose-400">*</span>
@@ -1230,15 +1366,23 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 </label>
                 <textarea
                   required
-                  rows={4}
+                  rows={3}
                   placeholder="Please describe the issue or grievance in detail, including question numbers, timestamps, or student details..."
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500 leading-relaxed"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500 leading-relaxed resize-none"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+              <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-xl flex items-start gap-2.5 text-xs text-indigo-200">
+                <Mail className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold text-indigo-300">Automated Dual Email Dispatch:</span> Upon filing, an official notification copy will automatically be emailed to both the selected student's email and your professor email ({currentUser.email}).
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800 shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowSubmitModal(false)}
@@ -1415,8 +1559,34 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 /* Email Template Preview */
                 <div className="space-y-3 animate-in fade-in">
                   <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span>Rendered Student Notification Preview</span>
+                    <span className="font-medium text-slate-300">Transaction Email Template Preview</span>
                     <span className="text-[11px] text-emerald-400 font-medium">Clean Professional Light Layout</span>
+                  </div>
+
+                  {/* Template selector pills */}
+                  <div className="flex items-center gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewType("submission")}
+                      className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all ${
+                        previewType === "submission"
+                          ? "bg-indigo-600 text-white shadow"
+                          : "text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      ● New Grievance Submission Email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewType("resolved")}
+                      className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all ${
+                        previewType === "resolved"
+                          ? "bg-emerald-600 text-white shadow"
+                          : "text-slate-400 hover:text-slate-200"
+                      }`}
+                    >
+                      ✓ Ticket Resolution Email
+                    </button>
                   </div>
 
                   {/* Outer Mail Container */}
@@ -1424,7 +1594,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                     {/* Inner White Card */}
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-slate-700 font-sans space-y-4">
                       {/* Top Accent Brand Line */}
-                      <div className="h-1 bg-blue-600 w-full" />
+                      <div className={`h-1 w-full ${previewType === "submission" ? "bg-indigo-600" : "bg-blue-600"}`} />
 
                       {/* Header Bar */}
                       <div className="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between">
@@ -1439,81 +1609,174 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                             </div>
                           </div>
                         </div>
-                        <span className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-md text-[11px] font-mono font-semibold text-slate-600">
-                          #TKT-4892
+                        <span className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-md text-[11px] font-mono font-semibold text-indigo-700">
+                          Submitted by: {currentUser.email}
                         </span>
                       </div>
 
-                      <div className="px-5 pb-5 space-y-4">
-                        {/* Status Badge */}
-                        <div>
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
-                            <Check className="w-3.5 h-3.5 text-emerald-600" /> Ticket Resolved
-                          </span>
-                        </div>
+                      {previewType === "submission" ? (
+                        <div className="px-5 pb-5 space-y-4">
+                          {/* Status Badge */}
+                          <div>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-xs font-bold text-blue-800">
+                              ● Grievance Ticket Filed
+                            </span>
+                          </div>
 
-                        {/* Heading */}
-                        <div>
-                          <h4 className="text-lg font-bold text-slate-900">
-                            Your support ticket has been resolved
-                          </h4>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            Processed on {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                          {/* Heading */}
+                          <div>
+                            <h4 className="text-lg font-bold text-slate-900">
+                              Academic grievance ticket recorded
+                            </h4>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Recorded on {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                            </p>
+                          </div>
+
+                          {/* Body Text */}
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            Hello <strong className="text-slate-900">Alex Johnson (student@uet.edu.pk)</strong>,<br />
+                            This is an automated notification to inform you that Professor <strong className="text-indigo-700">{currentUser.email}</strong> has submitted an official academic grievance ticket regarding <strong className="text-slate-900">"Potential unauthorized window blur during Question 7"</strong>.
                           </p>
-                        </div>
 
-                        {/* Body Text */}
-                        <p className="text-xs text-slate-600 leading-relaxed">
-                          Hello <strong className="text-slate-900">Alex Johnson</strong>,<br />
-                          We are following up to let you know that your support ticket regarding <strong className="text-slate-900">"Camera disconnection during Question 4"</strong> has been reviewed and marked as resolved by the administration team.
-                        </p>
-
-                        {/* Official Resolution Note Box */}
-                        <div className="bg-slate-50 border border-slate-200 border-l-4 border-l-emerald-500 rounded-lg p-3.5 space-y-1">
-                          <div className="text-[10px] font-bold text-emerald-900 uppercase tracking-wider">
-                            Resolution & Feedback Note
+                          {/* Statement Box */}
+                          <div className="bg-slate-50 border border-slate-200 border-l-4 border-l-indigo-600 rounded-lg p-3.5 space-y-1">
+                            <div className="text-[10px] font-bold text-indigo-900 uppercase tracking-wider">
+                              Professor Statement & Grievance Description
+                            </div>
+                            <p className="text-xs text-slate-700 leading-relaxed">
+                              Multiple window blur anomalies were detected during the final assessment window. Student is requested to clarify system state during the 5-minute proctor review.
+                            </p>
                           </div>
-                          <p className="text-xs text-slate-700 leading-relaxed">
-                            We reviewed your session recording and confirmed the momentary video interruption was caused by a network fluctuation. The security flag has been dismissed and your quiz attempt is verified.
+
+                          {/* Details Table */}
+                          <div className="border border-slate-200 rounded-lg overflow-hidden text-xs">
+                            <div className="bg-slate-50 px-3.5 py-2 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                              Ticket Information
+                            </div>
+                            <div className="divide-y divide-slate-100 bg-white">
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Submitted By</span>
+                                <span className="font-semibold font-mono text-indigo-700">{currentUser.email}</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Candidate Email</span>
+                                <span className="font-mono text-slate-800">student@uet.edu.pk</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Subject</span>
+                                <span className="font-medium text-slate-900">Potential unauthorized window blur</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Category</span>
+                                <span className="font-semibold text-blue-600">PROCTORING / CHEATING</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Assessment</span>
+                                <span className="text-slate-800">Midterm Examination</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Status</span>
+                                <span className="font-bold text-amber-600">OPEN / UNDER REVIEW</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Instructions */}
+                          <p className="text-xs text-slate-500 leading-relaxed">
+                            This is an automated notification from the examination portal. Administrative officers and department coordinators will review the grievance and provide an update through the portal upon resolution.
                           </p>
-                        </div>
 
-                        {/* Details Table */}
-                        <div className="border border-slate-200 rounded-lg overflow-hidden text-xs">
-                          <div className="bg-slate-50 px-3.5 py-2 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                            Ticket Information
-                          </div>
-                          <div className="divide-y divide-slate-100 bg-white">
-                            <div className="flex justify-between px-3.5 py-2">
-                              <span className="text-slate-500">Subject</span>
-                              <span className="font-medium text-slate-900">Camera disconnection</span>
-                            </div>
-                            <div className="flex justify-between px-3.5 py-2">
-                              <span className="text-slate-500">Category</span>
-                              <span className="font-semibold text-blue-600">TECHNICAL</span>
-                            </div>
-                            <div className="flex justify-between px-3.5 py-2">
-                              <span className="text-slate-500">Assessment</span>
-                              <span className="text-slate-800">Midterm Examination</span>
-                            </div>
-                            <div className="flex justify-between px-3.5 py-2">
-                              <span className="text-slate-500">Status</span>
-                              <span className="font-bold text-emerald-700">RESOLVED</span>
-                            </div>
+                          {/* Sign-off */}
+                          <div className="text-xs text-slate-600 pt-1">
+                            Best regards,<br />
+                            <strong className="text-slate-900">Academic Support & Integrity Team</strong>
                           </div>
                         </div>
+                      ) : (
+                        <div className="px-5 pb-5 space-y-4">
+                          {/* Status Badge */}
+                          <div>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+                              <Check className="w-3.5 h-3.5 text-emerald-600" /> Ticket Resolved
+                            </span>
+                          </div>
 
-                        {/* Instructions */}
-                        <p className="text-xs text-slate-500 leading-relaxed">
-                          This is an automated administrative notification, please do not reply directly to this email. If you have further questions or require follow-up, please submit a new ticket or reach out to your instructor directly through the UET portal.
-                        </p>
+                          {/* Heading */}
+                          <div>
+                            <h4 className="text-lg font-bold text-slate-900">
+                              Your support ticket has been resolved
+                            </h4>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Processed on {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                            </p>
+                          </div>
 
-                        {/* Sign-off */}
-                        <div className="text-xs text-slate-600 pt-1">
-                          Best regards,<br />
-                          <strong className="text-slate-900">Academic Support & Integrity Team</strong>
+                          {/* Body Text */}
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            Hello <strong className="text-slate-900">Alex Johnson (student@uet.edu.pk)</strong>,<br />
+                            We are following up to let you know that the academic support ticket regarding <strong className="text-slate-900">"Camera disconnection during Question 4"</strong> (submitted by Professor <strong className="text-indigo-700">{currentUser.email}</strong>) has been reviewed and marked as <strong className="text-emerald-700">RESOLVED</strong> by the administration team.
+                          </p>
+
+                          {/* Official Resolution Note Box */}
+                          <div className="bg-slate-50 border border-slate-200 border-l-4 border-l-emerald-500 rounded-lg p-3.5 space-y-1">
+                            <div className="text-[10px] font-bold text-emerald-900 uppercase tracking-wider">
+                              Resolution & Feedback Note
+                            </div>
+                            <p className="text-xs text-slate-700 leading-relaxed">
+                              We reviewed your session recording and confirmed the momentary video interruption was caused by a network fluctuation. The security flag has been dismissed and your quiz attempt is verified.
+                            </p>
+                          </div>
+
+                          {/* Details Table */}
+                          <div className="border border-slate-200 rounded-lg overflow-hidden text-xs">
+                            <div className="bg-slate-50 px-3.5 py-2 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                              Ticket Information
+                            </div>
+                            <div className="divide-y divide-slate-100 bg-white">
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Submitted By</span>
+                                <span className="font-semibold font-mono text-indigo-700">{currentUser.email}</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Candidate Email</span>
+                                <span className="font-mono text-slate-800">student@uet.edu.pk</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Subject</span>
+                                <span className="font-medium text-slate-900">Camera disconnection</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Category</span>
+                                <span className="font-semibold text-blue-600">TECHNICAL</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Assessment</span>
+                                <span className="text-slate-800">Midterm Examination</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Resolved By</span>
+                                <span className="font-medium text-slate-800">Administrator</span>
+                              </div>
+                              <div className="flex justify-between px-3.5 py-2">
+                                <span className="text-slate-500">Status</span>
+                                <span className="font-bold text-emerald-700">RESOLVED</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Instructions */}
+                          <p className="text-xs text-slate-500 leading-relaxed">
+                            This is an automated administrative notification delivered to both the candidate (<strong>student@uet.edu.pk</strong>) and submitting professor (<strong>{currentUser.email}</strong>). If you have further questions or require follow-up, please submit a new ticket or reach out through the UET portal.
+                          </p>
+
+                          {/* Sign-off */}
+                          <div className="text-xs text-slate-600 pt-1">
+                            Best regards,<br />
+                            <strong className="text-slate-900">Academic Support & Integrity Team</strong>
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       {/* Footer */}
                       <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 text-center text-[11px] text-slate-500 space-y-0.5">

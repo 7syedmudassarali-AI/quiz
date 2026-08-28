@@ -134,17 +134,31 @@ export default function AverageCheatingView({ currentUser }: Props) {
     }
   };
 
+  const isProfessor = currentUser.role === "professor";
+  const profSectionSet = useMemo(() => {
+    return new Set([
+      ...(currentUser.assignedSections || []).map(s => s.trim().toLowerCase()),
+      ...(currentUser.sections || []).map(s => s.trim().toLowerCase())
+    ]);
+  }, [currentUser.assignedSections, currentUser.sections]);
+
   // Determine sections visible to the current user:
-  // Super Admin sees all sections; regular admins & professors see only sections they created
+  // Super Admin sees all sections; Professors see sections assigned to them; regular admins see only sections they created
   const visibleSections = useMemo(() => {
     if (isSuperAdmin) {
       return sections;
+    }
+    if (isProfessor) {
+      return sections.filter(sec => 
+        profSectionSet.has(sec.id.trim().toLowerCase()) || 
+        profSectionSet.has(sec.name.trim().toLowerCase())
+      );
     }
     return sections.filter(sec => 
       sec.adminUid === currentUser.uid || 
       sec.id.startsWith(`${currentUser.uid}_`)
     );
-  }, [isSuperAdmin, sections, currentUser.uid]);
+  }, [isSuperAdmin, isProfessor, sections, profSectionSet, currentUser.uid]);
 
   const visibleSecIds = useMemo(() => new Set(visibleSections.map(s => s.id)), [visibleSections]);
   const visibleSecNames = useMemo(() => new Set(visibleSections.map(s => s.name.trim().toLowerCase())), [visibleSections]);
@@ -159,13 +173,15 @@ export default function AverageCheatingView({ currentUser }: Props) {
       // Super Admin sees all submissions
       if (isSuperAdmin) return true;
 
-      // For regular admins, restrict to students/quizzes within their created sections
+      // For professors & regular admins, restrict to students/quizzes within their sections
       const student = allUsers.find(u => 
         u.uid === sub.studentId || 
         (sub.studentEmail && u.email.trim().toLowerCase() === sub.studentEmail.trim().toLowerCase())
       );
       const isStudentInVisibleSec = student?.sections?.some(secIdOrName => 
-        visibleSecIds.has(secIdOrName) || visibleSecNames.has(secIdOrName.trim().toLowerCase())
+        visibleSecIds.has(secIdOrName) || 
+        visibleSecNames.has(secIdOrName.trim().toLowerCase()) ||
+        (isProfessor && profSectionSet.has(secIdOrName.trim().toLowerCase()))
       );
 
       const quiz = quizzes.find(q => q.id === sub.quizId);
@@ -175,7 +191,7 @@ export default function AverageCheatingView({ currentUser }: Props) {
 
       return isStudentInVisibleSec || isQuizInVisibleSec || isQuizCreatedByMe;
     });
-  }, [allSubmissions, existingQuizIds, isSuperAdmin, allUsers, visibleSecIds, visibleSecNames, quizzes, currentUser.uid]);
+  }, [allSubmissions, existingQuizIds, isSuperAdmin, isProfessor, allUsers, visibleSecIds, visibleSecNames, profSectionSet, quizzes, currentUser.uid]);
 
   // Calculate Breaches Grouped by Section (restricted to visibleSections)
   const getBreachesBySection = () => {
@@ -287,8 +303,7 @@ export default function AverageCheatingView({ currentUser }: Props) {
     return visibleSections
       .map(sec => {
         const sectionStudents = allUsers.filter(u => 
-          u.sections?.includes(sec.id) || 
-          u.sections?.includes(sec.name)
+          u.sections?.some(s => s === sec.id || s.trim().toLowerCase() === sec.name.trim().toLowerCase())
         );
         const studentUids = new Set(sectionStudents.map(u => u.uid));
         const studentEmails = new Set(sectionStudents.map(u => u.email.trim().toLowerCase()));

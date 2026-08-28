@@ -27,6 +27,10 @@ import {
   Image as ImageIcon,
   Search,
   FileCheck,
+  Copy,
+  Check,
+  GraduationCap,
+  Layers
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -178,14 +182,19 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
       if (isAdmin) {
         setSections(sList);
       } else {
-        const assigned = user.assignedSections || [];
-        const filtered = sList.filter(s => assigned.includes(s.id) || assigned.includes(s.name));
+        const assigned = (user.assignedSections || []).map(s => s.trim().toLowerCase());
+        const userSecs = (user.sections || []).map(s => s.trim().toLowerCase());
+        const profSecSet = new Set([...assigned, ...userSecs]);
+        const filtered = sList.filter(s => 
+          profSecSet.has(s.id.trim().toLowerCase()) || 
+          profSecSet.has(s.name.trim().toLowerCase())
+        );
         setSections(filtered);
       }
     } catch (err) {
       console.error("Failed to load academic sections and quizzes:", err);
     }
-  }, [user.uid, isAdmin, user.assignedSections]);
+  }, [user.uid, isAdmin, user.assignedSections, user.sections]);
 
   const handleDeleteSubmission = async (subId: string) => {
     if (!subId) return;
@@ -288,7 +297,9 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
   const getSectionAverages = () => {
     return sections.map(sec => {
       // Find students in this section
-      const sectionStudents = allUsers.filter(u => u.sections?.includes(sec.id));
+      const sectionStudents = allUsers.filter(u => 
+        u.sections?.some(s => s === sec.id || s.trim().toLowerCase() === sec.name.trim().toLowerCase())
+      );
       
       const studentUids = new Set(sectionStudents.map(u => u.uid));
       const studentEmails = new Set(sectionStudents.map(u => u.email.trim().toLowerCase()));

@@ -1,6 +1,10 @@
 export interface SendResolutionEmailParams {
   toEmail: string;
-  toName: string;
+  toName?: string;
+  professorEmail?: string;
+  professorName?: string;
+  submittedByEmail?: string;
+  submittedByName?: string;
   ticketId: string;
   subject: string;
   category?: string;
@@ -34,8 +38,30 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
     process.env.BREVO_SENDER_NAME?.trim() || 
     "UET Lahore Academic Support";
 
-  if (!params.toEmail || !params.toEmail.includes("@")) {
-    throw new Error(`Invalid recipient email address: "${params.toEmail}"`);
+  const studentEmail = params.toEmail?.trim() || "";
+  const profEmail = (params.professorEmail || params.submittedByEmail)?.trim() || "";
+
+  const recipients: Array<{ email: string; name: string }> = [];
+
+  if (studentEmail && studentEmail.includes("@")) {
+    recipients.push({
+      email: studentEmail,
+      name: params.toName?.trim() || studentEmail
+    });
+  }
+
+  if (profEmail && profEmail.includes("@")) {
+    const isDuplicate = recipients.some(r => r.email.toLowerCase() === profEmail.toLowerCase());
+    if (!isDuplicate) {
+      recipients.push({
+        email: profEmail,
+        name: (params.professorName || params.submittedByName)?.trim() || profEmail
+      });
+    }
+  }
+
+  if (recipients.length === 0) {
+    throw new Error(`Invalid recipient email addresses provided (Student: "${studentEmail}", Professor: "${profEmail}")`);
   }
 
   const isResolved = params.status === "resolved";
@@ -47,14 +73,17 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
     year: "numeric"
   });
 
-  const studentName = escapeHtml(params.toName || "Student");
+  const studentName = escapeHtml(params.toName || studentEmail || "Student");
+  const studentEmailSafe = escapeHtml(studentEmail || "student@uet.edu.pk");
+  const profEmailSafe = escapeHtml(profEmail || "professor@uet.edu.pk");
   const ticketSubject = escapeHtml(params.subject || "Support Inquiry");
   const ticketId = escapeHtml(params.ticketId);
   const categoryFormatted = escapeHtml((params.category || "General").replace(/_/g, " ").toUpperCase());
   const assessmentTitle = escapeHtml(params.quizTitle || "N/A");
   const adminResponseText = escapeHtml(params.adminResponse || "").replace(/\n/g, "<br/>");
+  const resolvedBySafe = escapeHtml(params.resolvedBy || "Academic Administration");
 
-  const preheaderText = `Your ticket #${ticketId} regarding "${ticketSubject}" has been marked as resolved.`;
+  const preheaderText = `Ticket #${ticketId} regarding "${ticketSubject}" (submitted by ${profEmailSafe}) has been marked as resolved.`;
 
   const htmlContent = `
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -62,7 +91,7 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Ticket #${ticketId} Resolved</title>
+  <title>Ticket #${ticketId} Resolved - Submitted by ${profEmailSafe}</title>
   <!--[if mso]>
   <style type="text/css">
     body, table, td, h1, h2, h3, p, span, a { font-family: Arial, sans-serif !important; }
@@ -118,7 +147,7 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
           
           <!-- Top Accent Brand Line -->
           <tr>
-            <td height="4" style="background-color: #2563eb; line-height:4px; font-size:1px;">&nbsp;</td>
+            <td height="4" style="background-color: #059669; line-height:4px; font-size:1px;">&nbsp;</td>
           </tr>
 
           <!-- Header Bar -->
@@ -144,8 +173,8 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
                     </table>
                   </td>
                   <td align="right" valign="middle">
-                    <span style="display: inline-block; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 600; color: #475569; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
-                      #${ticketId}
+                    <span style="display: inline-block; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 600; color: #4338ca; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                      Submitted by: ${profEmailSafe}
                     </span>
                   </td>
                 </tr>
@@ -184,7 +213,7 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
                   <td style="font-size: 14px; line-height: 1.65; color: #334155; padding-bottom: 22px;">
                     Hello <strong style="color: #0f172a;">${studentName}</strong>,
                     <br/><br/>
-                    We are following up to let you know that your support ticket regarding <strong style="color: #0f172a;">"${ticketSubject}"</strong> has been reviewed and marked as resolved by the administration team.
+                    We are following up to let you know that the academic support ticket regarding <strong style="color: #0f172a;">"${ticketSubject}"</strong> (submitted by Professor <strong style="color: #4338ca;">${profEmailSafe}</strong>) has been reviewed and marked as <strong style="color: #047857;">${statusLabel.toUpperCase()}</strong> by the administration team.
                   </td>
                 </tr>
 
@@ -217,12 +246,30 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
                           Ticket Information
                         </td>
                       </tr>
+                      <!-- Row: Submitted By -->
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b; width: 38%;">
+                          Submitted By
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 700; color: #4338ca; text-align: right; width: 62%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                          ${profEmailSafe}
+                        </td>
+                      </tr>
+                      <!-- Row: Candidate Email -->
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b;">
+                          Candidate Email
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #0f172a; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                          ${studentEmailSafe}
+                        </td>
+                      </tr>
                       <!-- Row: Subject -->
                       <tr>
-                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b; width: 35%;">
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b;">
                           Subject
                         </td>
-                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #0f172a; text-align: right; width: 65%;">
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #0f172a; text-align: right;">
                           ${ticketSubject}
                         </td>
                       </tr>
@@ -246,6 +293,15 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
                         </td>
                       </tr>
                       ` : ''}
+                      <!-- Row: Resolved By -->
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b;">
+                          Resolved By
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #0f172a; text-align: right;">
+                          ${resolvedBySafe}
+                        </td>
+                      </tr>
                       <!-- Row: Status -->
                       <tr>
                         <td style="padding: 11px 18px; font-size: 13px; color: #64748b;">
@@ -262,7 +318,7 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
                 <!-- Additional Instructions & Support Note -->
                 <tr>
                   <td style="font-size: 13px; line-height: 1.6; color: #64748b; padding-bottom: 20px;">
-                    This is an automated administrative notification, please do not reply directly to this email. If you have further questions or require follow-up, please submit a new ticket or reach out to your instructor directly through the UET portal.
+                    This is an automated administrative notification delivered to both the candidate (<strong>${studentEmailSafe}</strong>) and submitting professor (<strong>${profEmailSafe}</strong>). If you have further questions or require follow-up, please submit a new ticket or reach out through the UET portal.
                   </td>
                 </tr>
 
@@ -314,13 +370,8 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
       name: senderName,
       email: senderEmail
     },
-    to: [
-      {
-        email: params.toEmail.trim(),
-        name: params.toName?.trim() || params.toEmail.trim()
-      }
-    ],
-    subject: `[Resolved] Ticket #${ticketId}: "${ticketSubject}" - Academic Support`,
+    to: recipients,
+    subject: `[Resolved] Ticket #${ticketId}: "${ticketSubject}" - Submitted by ${profEmailSafe}`,
     htmlContent: htmlContent
   };
 
@@ -344,6 +395,7 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
   return {
     success: true,
     messageId: responseData.messageId || "sent",
+    recipientsSent: recipients.map(r => r.email),
     data: responseData
   };
 }
@@ -756,4 +808,374 @@ export async function sendBrevoMonthlyReportEmail(params: SendMonthlyReportEmail
     data: responseData
   };
 }
+
+export interface SendComplaintSubmissionEmailParams {
+  studentEmail: string;
+  studentName?: string;
+  professorEmail: string;
+  professorName?: string;
+  subject: string;
+  category?: string;
+  quizTitle?: string;
+  description: string;
+  complaintId?: string;
+}
+
+export async function sendBrevoComplaintSubmittedEmail(params: SendComplaintSubmissionEmailParams) {
+  const apiKey = 
+    process.env.BREVO_API_KEY?.trim() || 
+    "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";
+  
+  const senderEmail = 
+    process.env.BREVO_SENDER_EMAIL?.trim() || 
+    "7syedmudassarali@gmail.com";
+    
+  const senderName = 
+    process.env.BREVO_SENDER_NAME?.trim() || 
+    "UET Lahore Academic Support";
+
+  const studentEmail = params.studentEmail?.trim();
+  const profEmail = params.professorEmail?.trim();
+
+  if (!studentEmail && !profEmail) {
+    throw new Error("At least one valid recipient email is required");
+  }
+
+  // Collect unique recipients
+  const recipientsMap = new Map<string, string>();
+  if (studentEmail && studentEmail.includes("@")) {
+    recipientsMap.set(studentEmail.toLowerCase(), params.studentName || studentEmail);
+  }
+  if (profEmail && profEmail.includes("@")) {
+    recipientsMap.set(profEmail.toLowerCase(), params.professorName || profEmail);
+  }
+
+  const recipients = Array.from(recipientsMap.entries()).map(([email, name]) => ({
+    email,
+    name
+  }));
+
+  if (recipients.length === 0) {
+    throw new Error("No valid email addresses found to receive notification");
+  }
+
+  const studentEmailSafe = escapeHtml(studentEmail || "N/A");
+  const profEmailSafe = escapeHtml(profEmail || "N/A");
+  const subjectSafe = escapeHtml(params.subject || "Academic Complaint / Grievance");
+  const categorySafe = escapeHtml((params.category || "General").replace(/_/g, " ").toUpperCase());
+  const quizTitleSafe = escapeHtml(params.quizTitle || "N/A");
+  const descriptionSafe = escapeHtml(params.description || "").replace(/\n/g, "<br/>");
+
+  const dateStr = new Date().toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+
+  const htmlContent = `
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Academic Grievance Filed - Submitted by ${profEmailSafe}</title>
+  <!--[if mso]>
+  <style type="text/css">
+    body, table, td, h1, h2, h3, p, span, a { font-family: Arial, sans-serif !important; }
+  </style>
+  <![endif]-->
+  <style type="text/css">
+    body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background-color: #f1f5f9 !important;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+      -ms-text-size-adjust: 100%;
+      color: #334155;
+    }
+    table {
+      border-spacing: 0;
+      border-collapse: collapse;
+      mso-table-lspace: 0pt;
+      mso-table-rspace: 0pt;
+    }
+    td {
+      padding: 0;
+    }
+    .email-card {
+      width: 100%;
+      max-width: 580px;
+      margin: 0 auto;
+    }
+    @media screen and (max-width: 600px) {
+      .email-card {
+        width: 100% !important;
+      }
+      .mobile-padding {
+        padding: 24px 20px !important;
+      }
+    }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:#f1f5f9; color:#334155;">
+  <!-- Preheader text hidden in inbox preview -->
+  <div style="display:none; font-size:1px; color:#f1f5f9; line-height:1px; max-height:0px; max-width:0px; opacity:0; overflow:hidden; mso-hide:all;">
+    New grievance ticket filed by Professor ${profEmailSafe} regarding ${studentEmailSafe}: "${subjectSafe}".
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9; table-layout:fixed;">
+    <tr>
+      <td align="center" style="padding: 36px 16px 48px 16px;">
+        
+        <!-- Main Email Container Card -->
+        <table role="presentation" class="email-card" cellpadding="0" cellspacing="0" border="0" style="max-width:580px; width:100%; background-color:#ffffff; border-radius:14px; border:1px solid #e2e8f0; overflow:hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);">
+          
+          <!-- Top Accent Brand Line -->
+          <tr>
+            <td height="4" style="background-color: #4f46e5; line-height:4px; font-size:1px;">&nbsp;</td>
+          </tr>
+
+          <!-- Header Bar -->
+          <tr>
+            <td style="padding: 28px 32px 20px 32px; border-bottom: 1px solid #f1f5f9;" class="mobile-padding">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td valign="middle">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td style="padding-right: 10px; font-size: 20px; line-height: 1;">
+                          🏛️
+                        </td>
+                        <td valign="middle">
+                          <div style="font-size: 15px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;">
+                            UET Lahore
+                          </div>
+                          <div style="font-size: 12px; color: #64748b;">
+                            Academic Support & Examination Portal
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td align="right" valign="middle">
+                    <span style="display: inline-block; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 600; color: #4338ca; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                      Submitted by: ${profEmailSafe}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Main Body Content Area -->
+          <tr>
+            <td style="padding: 32px 32px 24px 32px;" class="mobile-padding">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                
+                <!-- Status Badge -->
+                <tr>
+                  <td style="padding-bottom: 14px;">
+                    <span style="display: inline-block; background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 9999px; padding: 4px 12px; font-size: 12px; font-weight: 700; color: #1d4ed8;">
+                      ● Grievance Ticket Filed
+                    </span>
+                  </td>
+                </tr>
+
+                <!-- Heading -->
+                <tr>
+                  <td style="padding-bottom: 20px;">
+                    <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; line-height: 1.35; letter-spacing: -0.02em;">
+                      Academic grievance ticket recorded
+                    </h1>
+                    <div style="font-size: 13px; color: #64748b; margin-top: 4px;">
+                      Recorded on ${dateStr}
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- Salutation & Summary -->
+                <tr>
+                  <td style="font-size: 14px; line-height: 1.65; color: #334155; padding-bottom: 22px;">
+                    Hello <strong style="color: #0f172a;">${escapeHtml(params.studentName || studentEmailSafe)}</strong>,
+                    <br/><br/>
+                    This is an automated notification to inform you that Professor <strong style="color: #1e40af;">${profEmailSafe}</strong> has submitted an official academic grievance ticket regarding <strong style="color: #0f172a;">"${subjectSafe}"</strong>.
+                  </td>
+                </tr>
+
+                <!-- Official Statement / Grievance Description Callout -->
+                <tr>
+                  <td style="padding-bottom: 24px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; border-left: 4px solid #4f46e5; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                      <tr>
+                        <td style="padding: 16px 18px;">
+                          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #3730a3; margin-bottom: 6px;">
+                            Professor Statement & Grievance Description
+                          </div>
+                          <div style="font-size: 14px; line-height: 1.6; color: #1e293b;">
+                            ${descriptionSafe}
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Ticket Details Summary Table -->
+                <tr>
+                  <td style="padding-bottom: 26px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
+                      <tr>
+                        <td colspan="2" style="background-color: #f8fafc; padding: 12px 18px; border-bottom: 1px solid #e2e8f0; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.05em;">
+                          Ticket Information
+                        </td>
+                      </tr>
+                      <!-- Row: Submitted By -->
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b; width: 38%;">
+                          Submitted By
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 700; color: #4338ca; text-align: right; width: 62%; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                          ${profEmailSafe}
+                        </td>
+                      </tr>
+                      <!-- Row: Candidate Email -->
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b;">
+                          Candidate Email
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #0f172a; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
+                          ${studentEmailSafe}
+                        </td>
+                      </tr>
+                      <!-- Row: Subject -->
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b;">
+                          Subject
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #0f172a; text-align: right;">
+                          ${subjectSafe}
+                        </td>
+                      </tr>
+                      <!-- Row: Category -->
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b;">
+                          Category
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #2563eb; text-align: right;">
+                          ${categorySafe}
+                        </td>
+                      </tr>
+                      <!-- Row: Assessment (if present) -->
+                      ${params.quizTitle ? `
+                      <tr>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #64748b;">
+                          Assessment
+                        </td>
+                        <td style="padding: 11px 18px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; color: #0f172a; text-align: right;">
+                          ${quizTitleSafe}
+                        </td>
+                      </tr>
+                      ` : ''}
+                      <!-- Row: Status -->
+                      <tr>
+                        <td style="padding: 11px 18px; font-size: 13px; color: #64748b;">
+                          Status
+                        </td>
+                        <td style="padding: 11px 18px; font-size: 13px; font-weight: 700; color: #d97706; text-align: right;">
+                          OPEN / UNDER REVIEW
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Additional Instructions & Support Note -->
+                <tr>
+                  <td style="font-size: 13px; line-height: 1.6; color: #64748b; padding-bottom: 20px;">
+                    This is an automated notification from the examination portal. Administrative officers and department coordinators will review the grievance and provide an update through the portal upon resolution.
+                  </td>
+                </tr>
+
+                <!-- Sign-off -->
+                <tr>
+                  <td style="font-size: 13px; line-height: 1.5; color: #334155;">
+                    Best regards,<br/>
+                    <strong style="color: #0f172a; font-size: 14px;">Academic Support & Integrity Team</strong>
+                  </td>
+                </tr>
+
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 22px 32px;" class="mobile-padding">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" style="font-size: 12px; line-height: 1.5; color: #64748b; text-align: center;">
+                    <div style="font-weight: 600; color: #475569; margin-bottom: 4px;">
+                      University of Engineering and Technology (UET) Lahore
+                    </div>
+                    <div style="color: #94a3b8; font-size: 11px;">
+                      Academic Integrity & Online Examination Portal
+                    </div>
+                    <div style="color: #cbd5e1; font-size: 11px; margin-top: 8px;">
+                      © ${new Date().getFullYear()} UET Lahore. All rights reserved.
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+        </table>
+        <!-- End Main Card -->
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `.trim();
+
+  const payload = {
+    sender: {
+      name: senderName,
+      email: senderEmail
+    },
+    to: recipients,
+    subject: `[Grievance Ticket] Submitted by ${profEmailSafe}: "${subjectSafe}"`,
+    htmlContent: htmlContent
+  };
+
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "accept": "application/json",
+      "api-key": apiKey,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("Brevo Complaint Submission Email Error:", response.status, errorText);
+    throw new Error(`Brevo HTTP ${response.status}: ${errorText}`);
+  }
+
+  const responseData = await response.json();
+  return {
+    success: true,
+    messageId: responseData.messageId || "sent",
+    recipientsSent: recipients.map(r => r.email),
+    data: responseData
+  };
+}
+
 
