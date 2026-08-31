@@ -92,7 +92,7 @@ export default function Sidebar({
     {
       id: "complaints",
       label: user.role === "student" ? "Support & Grievances" : "Student Complaints",
-      description: user.role === "student" ? "Tell instructor to file complaint" : "Review & resolve complaints",
+      description: user.role === "student" ? "Track status of complaints submitted by professor" : "Review & resolve complaints",
       icon: MessageSquareWarning,
       roles: ["admin", "professor", "student"]
     },

@@ -735,7 +735,7 @@ export const api = {
     }
   },
 
-  async getComplaints(filters?: { studentId?: string; status?: string }): Promise<Complaint[]> {
+  async getComplaints(filters?: { studentId?: string; studentEmail?: string; status?: string }): Promise<Complaint[]> {
     // Automatically purge complaints resolved more than 7 days ago
     await this.purgeExpiredComplaints().catch(() => {});
 
@@ -746,9 +746,15 @@ export const api = {
         const params: any[] = [];
         const conditions: string[] = [];
 
-        if (filters?.studentId) {
-          conditions.push("studentId = ?");
-          params.push(filters.studentId);
+        if (filters?.studentId && filters?.studentEmail) {
+          conditions.push("(studentId = ? OR studentId = ? OR LOWER(studentEmail) = LOWER(?) OR LOWER(studentEmail) = LOWER(?))");
+          params.push(filters.studentId, filters.studentEmail, filters.studentEmail, filters.studentId);
+        } else if (filters?.studentId) {
+          conditions.push("(studentId = ? OR LOWER(studentEmail) = LOWER(?))");
+          params.push(filters.studentId, filters.studentId);
+        } else if (filters?.studentEmail) {
+          conditions.push("LOWER(studentEmail) = LOWER(?)");
+          params.push(filters.studentEmail);
         }
         if (filters?.status && filters.status !== "all") {
           conditions.push("status = ?");

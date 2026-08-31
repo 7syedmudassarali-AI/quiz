@@ -155,7 +155,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     try {
       setLoading(true);
       const [complaintList, quizList, secList, userList] = await Promise.all([
-        api.getComplaints(isStudent ? { studentId: currentUser.uid } : undefined),
+        api.getComplaints(isStudent ? { studentId: currentUser.uid, studentEmail: currentUser.email } : undefined),
         api.getQuizzes(),
         api.getSections(),
         api.getUsers()
@@ -178,6 +178,10 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   // Handle Form Submission by Faculty / Instructor on behalf of student
   const handleSubmitComplaint = async (e: FormEvent) => {
     e.preventDefault();
+    if (isStudent) {
+      showToast("Direct complaint submission is disabled for students. Please tell your professor to submit on your behalf.");
+      return;
+    }
     if (!formData.subject.trim() || !formData.description.trim()) return;
 
     try {
@@ -392,6 +396,14 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     // Super Admin sees ALL complaints across the institution
     if (isSuperAdmin) return true;
 
+    // Student Scope: Students see all complaints filed on their behalf by professors
+    if (isStudent) {
+      const isMyStudentId = c.studentId === currentUser.uid;
+      const isMyEmail = c.studentEmail && currentUser.email && c.studentEmail.trim().toLowerCase() === currentUser.email.trim().toLowerCase();
+      const isMyStudentIdEmail = c.studentId && currentUser.email && c.studentId.trim().toLowerCase() === currentUser.email.trim().toLowerCase();
+      return Boolean(isMyStudentId || isMyEmail || isMyStudentIdEmail);
+    }
+
     // Check if directly submitted by the current user (Professor or Admin)
     const isSubmittedByMe = 
       c.submittedBy === currentUser.uid || 
@@ -577,19 +589,70 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     );
   };
 
-  if (isStudent) {
+  // Student loading state
+  if (isStudent && loading && accessibleComplaints.length === 0) {
     return (
-      <div id="student-complaints-view" className="min-h-[60vh] flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
-        <div id="student-complaint-notice-card" className="max-w-lg w-full text-center space-y-4 p-8 sm:p-10 bg-slate-900/90 border border-slate-800/90 rounded-3xl shadow-2xl backdrop-blur-xl">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-950/30">
+      <div id="student-complaints-loading" className="min-h-[60vh] flex flex-col items-center justify-center p-8 text-center animate-in fade-in duration-300">
+        <Loader2 className="w-8 h-8 animate-spin text-amber-400 mb-3" />
+        <p className="text-sm font-bold text-slate-200">Checking Support & Grievance Tickets...</p>
+        <p className="text-xs text-slate-400 mt-1">Retrieving status updates from your professors and examination administration</p>
+      </div>
+    );
+  }
+
+  // Student specific view when no complaints have been submitted by a professor yet
+  if (isStudent && !loading && accessibleComplaints.length === 0) {
+    return (
+      <div id="student-complaints-empty-view" className="min-h-[65vh] flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
+        {toastMessage && (
+          <div className="fixed top-6 right-6 z-50 bg-slate-900 border border-amber-500/50 text-slate-100 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-top-4 duration-200 max-w-md">
+            <Info className="w-5 h-5 text-amber-400 shrink-0" />
+            <span className="text-xs font-medium">{toastMessage}</span>
+            <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-slate-200 ml-auto">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        <div id="student-complaint-notice-card" className="max-w-xl w-full text-center space-y-5 p-8 sm:p-10 bg-slate-900/90 border border-slate-800/90 rounded-3xl shadow-2xl backdrop-blur-xl">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-950/40">
             <MessageSquareWarning className="w-8 h-8" />
           </div>
-          <h2 className="text-lg sm:text-xl font-bold text-slate-100 tracking-tight leading-snug">
-            Tell your professor or instructor to submit a complaint
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-            Direct complaint submission by student accounts is disabled. If you have experienced any quiz or examination issue, please inform your professor or instructor to submit a complaint ticket.
-          </p>
+
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20 uppercase tracking-wider">
+              <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+              Student Support Notice
+            </div>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-100 tracking-tight leading-snug">
+              Tell your professor or instructor to submit a complaint
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-md mx-auto">
+              Direct complaint submission by student accounts is disabled. If you have experienced any quiz or examination issue, please inform your professor or instructor to submit a complaint ticket on your behalf.
+            </p>
+          </div>
+
+          <div className="p-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl text-left space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
+              <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>Real-Time Status Visibility</span>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed pl-6">
+              When your professor submits a complaint ticket regarding your exam or quiz, it will automatically appear here with real-time status updates (<span className="text-rose-400 font-semibold">Open</span>, <span className="text-amber-400 font-semibold">In Progress</span>, <span className="text-emerald-400 font-semibold">Resolved</span>) and official administrative responses.
+            </p>
+          </div>
+
+          <div className="pt-2 flex justify-center">
+            <button
+              id="btn-student-refresh-complaints"
+              onClick={loadData}
+              disabled={loading}
+              className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-850 text-slate-200 hover:text-white font-bold rounded-xl border border-slate-700 transition-all text-xs flex items-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>Check / Refresh for Submitted Complaints</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -616,11 +679,11 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
           </div>
           <div>
             <h2 className="text-2xl font-black tracking-tight text-slate-100 uppercase">
-              {isStudent ? "Student Support &" : isProfessor ? "Instructor Grievance &" : "Complaint"} <span className="text-amber-400">Resolution Center</span>
+              {isStudent ? "Student Support &" : isProfessor ? "Instructor Grievance &" : "Complaint"} <span className="text-amber-400">{isStudent ? "Grievance Status" : "Resolution Center"}</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
               {isStudent 
-                ? "Direct student submission is disabled. If you have an exam issue, please tell your professor or instructor to submit a complaint." 
+                ? "Track the real-time status and administrative responses for complaints submitted by your professors." 
                 : isProfessor
                 ? "Track complaint statuses for your students, submit grievances on their behalf, and inspect administrative resolutions in real-time"
                 : "Review student grievances, examine details, submit administrative responses, and resolve tickets"}
@@ -665,16 +728,21 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
       {/* Student Advisory Banner */}
       {isStudent && (
-        <div className="bg-amber-500/10 border-2 border-amber-500/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-lg shadow-amber-950/20">
-          <div className="p-3 bg-amber-500/20 text-amber-400 rounded-2xl shrink-0 border border-amber-500/30">
-            <AlertCircle className="w-6 h-6" />
+        <div className="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-lg shadow-emerald-950/20">
+          <div className="p-3 bg-emerald-500/10 text-emerald-400 rounded-2xl shrink-0 border border-emerald-500/30">
+            <ShieldCheck className="w-6 h-6" />
           </div>
           <div className="space-y-1 flex-1">
-            <h3 className="text-sm sm:text-base font-bold text-amber-300">
-              Tell your professor or instructor to submit a complaint
-            </h3>
-            <p className="text-xs text-slate-300 leading-relaxed">
-              Direct complaint submission by student accounts is disabled. If you have experienced a technical glitch, quiz timer discrepancy, question grading error, or access code issue during an assessment, please contact and <strong>tell your professor or instructor to submit a complaint</strong> to the administration on your behalf.
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm sm:text-base font-bold text-slate-100">
+                Grievance Status Portal (Student Read-Only)
+              </h3>
+              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30 uppercase tracking-wider">
+                Live Status Tracker
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              When your course professor submits a complaint ticket regarding an exam issue, grading discrepancy, or technical glitch, you can track its real-time progress and official resolution feedback here. Direct student submission or editing is disabled.
             </p>
           </div>
         </div>
@@ -718,7 +786,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             <MessageSquareWarning className="w-4 h-4 text-slate-400" />
           </div>
           <p className="text-2xl font-black text-slate-100 mt-2">{totalCount}</p>
-          <p className="text-[10px] text-slate-500 mt-1">{isStudent ? "Submitted by you" : "In database"}</p>
+          <p className="text-[10px] text-slate-500 mt-1">{isStudent ? "Filed for your account" : "In database"}</p>
         </div>
 
         <div className="bg-rose-950/20 border border-rose-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
@@ -727,7 +795,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             <AlertCircle className="w-4 h-4 text-rose-400" />
           </div>
           <p className="text-2xl font-black text-rose-200 mt-2">{openCount}</p>
-          <p className="text-[10px] text-rose-500/70 mt-1">Requires review & action</p>
+          <p className="text-[10px] text-rose-500/70 mt-1">{isStudent ? "Under admin review" : "Requires review & action"}</p>
         </div>
 
         <div className="bg-amber-950/20 border border-amber-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
@@ -736,7 +804,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             <Clock className="w-4 h-4 text-amber-400" />
           </div>
           <p className="text-2xl font-black text-amber-200 mt-2">{inProgressCount}</p>
-          <p className="text-[10px] text-amber-500/70 mt-1">Currently investigated</p>
+          <p className="text-[10px] text-amber-500/70 mt-1">{isStudent ? "Active investigation" : "Currently investigated"}</p>
         </div>
 
         <div className="bg-emerald-950/20 border border-emerald-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
@@ -745,7 +813,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           </div>
           <p className="text-2xl font-black text-emerald-200 mt-2">{resolvedCount}</p>
-          <p className="text-[10px] text-emerald-500/70 mt-1">Deletable & Auto-purges in 7d</p>
+          <p className="text-[10px] text-emerald-500/70 mt-1">{isStudent ? "Resolution published" : "Deletable & Auto-purges in 7d"}</p>
         </div>
       </div>
 
@@ -1145,6 +1213,28 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3.5 text-xs text-slate-400 space-y-2">
                     <p className="leading-relaxed">
                       Only institutional administrators can modify ticket statuses, mark complaints as in progress or resolved, and delete records.
+                    </p>
+                    <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-300">
+                      <span className="text-slate-500">Current Ticket Status:</span>
+                      {getStatusBadge(selectedComplaint.status)}
+                    </div>
+                  </div>
+                </div>
+              ) : isStudent ? (
+                <div className="pt-4 border-t border-slate-800 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                      Grievance Status & Faculty Submitter
+                    </h4>
+                    <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                      Student View (Read-Only)
+                    </span>
+                  </div>
+
+                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3.5 text-xs text-slate-400 space-y-2">
+                    <p className="leading-relaxed">
+                      This grievance ticket was submitted on your behalf by Professor <strong className="text-slate-200 font-mono">{selectedComplaint.submittedByEmail || selectedComplaint.submittedByName || "your instructor"}</strong>. Administrative responses and ticket updates are published directly by the examination committee. Students cannot edit or submit complaints directly.
                     </p>
                     <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-300">
                       <span className="text-slate-500">Current Ticket Status:</span>
