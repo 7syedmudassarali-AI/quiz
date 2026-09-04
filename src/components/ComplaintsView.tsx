@@ -116,7 +116,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
         quizTitle: "Live API Proctor Diagnostics",
         adminResponse: "This is an automated test message sent from the Proctoring System to verify Brevo SMTP email delivery.",
         status: "resolved",
-        resolvedBy: currentUser.email,
+        resolvedBy: "Resolved by Admin",
         resolvedAt: Date.now()
       });
 
@@ -272,7 +272,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
         complaintId,
         status,
         adminResponseText.trim() || undefined,
-        currentUser.email
+        "Resolved by Admin"
       );
 
       setComplaints(prev =>
@@ -282,7 +282,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               ...c,
               status,
               adminResponse: adminResponseText.trim() || c.adminResponse,
-              resolvedBy: currentUser.email,
+              resolvedBy: "Resolved by Admin",
               resolvedAt: (status === "resolved" || status === "closed") ? now : c.resolvedAt,
               updatedAt: now
             };
@@ -296,7 +296,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
           ...prev,
           status,
           adminResponse: adminResponseText.trim() || prev.adminResponse,
-          resolvedBy: currentUser.email,
+          resolvedBy: "Resolved by Admin",
           resolvedAt: (status === "resolved" || status === "closed") ? now : prev.resolvedAt,
           updatedAt: now
         } : null);
@@ -509,7 +509,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
       "Status": c.status.toUpperCase().replace("_", " "),
       "Description": c.description,
       "Admin Resolution Remark": c.adminResponse || "None",
-      "Resolved By": c.resolvedBy || "N/A",
+      "Resolved By": c.resolvedBy ? (c.resolvedBy.includes("@") ? "Resolved by Admin" : c.resolvedBy) : "N/A",
       "Resolution Date": c.resolvedAt ? new Date(c.resolvedAt).toLocaleString() : "Pending",
       "Auto-Deletion Scheduled": c.status === "resolved" && c.resolvedAt 
         ? new Date(c.resolvedAt + 7 * 24 * 60 * 60 * 1000).toLocaleString() 
@@ -1104,7 +1104,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                     {selectedComplaint.adminResponse}
                     {selectedComplaint.resolvedBy && (
                       <p className="text-[10px] text-emerald-400/70 mt-2 font-mono">
-                        Handled by: {selectedComplaint.resolvedBy}
+                        {selectedComplaint.resolvedBy.includes("@") ? "Resolved by Admin" : selectedComplaint.resolvedBy}
                       </p>
                     )}
                   </div>
@@ -1774,7 +1774,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
                           {/* Instructions */}
                           <p className="text-xs text-slate-500 leading-relaxed">
-                            This is an automated notification from the examination portal. Administrative officers and department coordinators will review the grievance and provide an update through the portal upon resolution.
+                            <strong className="text-slate-700 block mb-1">This is an automated email, please do not reply to this email.</strong>
+                            This notification is generated from the examination portal. Administrative officers and department coordinators will review the grievance and provide an update through the portal upon resolution.
                           </p>
 
                           {/* Sign-off */}
@@ -1846,7 +1847,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
                                 <span className="text-slate-500">Resolved By</span>
-                                <span className="font-medium text-slate-800">Administrator</span>
+                                <span className="font-medium text-slate-800">Resolved by Admin</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
                                 <span className="text-slate-500">Status</span>
@@ -1857,7 +1858,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
                           {/* Instructions */}
                           <p className="text-xs text-slate-500 leading-relaxed">
-                            This is an automated administrative notification delivered to both the candidate (<strong>student@uet.edu.pk</strong>) and submitting professor (<strong>{currentUser.email}</strong>). If you have further questions or require follow-up, please submit a new ticket or reach out through the UET portal.
+                            <strong className="text-slate-700 block mb-1">This is an automated email, please do not reply to this email.</strong>
+                            This administrative notification was delivered to both the candidate (<strong>student@uet.edu.pk</strong>) and submitting professor (<strong>{currentUser.email}</strong>). If you have further questions or require follow-up, please submit a new ticket or reach out through the UET portal.
                           </p>
 
                           {/* Sign-off */}

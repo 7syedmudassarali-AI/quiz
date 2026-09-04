@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Briefcase,
   UserPlus,
+  UserMinus,
   Loader2,
   AlertTriangle,
   Database
@@ -556,10 +557,42 @@ export default function AdminDash({ user }: Props) {
   });
 
   const filteredUsers = managedUsers.filter(u => {
-    const matchesSearch = u.email.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                         u.displayName?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesRole = roleFilter === "all" || u.role === roleFilter;
-    return matchesSearch && matchesRole;
+    if (!matchesRole) return false;
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+
+    // Search by email or name
+    const matchesEmail = (u.email || "").toLowerCase().includes(q);
+    const matchesName = (u.displayName || "").toLowerCase().includes(q);
+
+    // Search by section (e.g., cs-2021, CS 2021, section name or ID)
+    const userSectionIds = [
+      ...(u.sections || []),
+      ...(u.assignedSections || [])
+    ];
+
+    const cleanQ = q.replace(/[\s-_]/g, "");
+
+    const matchesSection = userSectionIds.some(secVal => {
+      if (!secVal) return false;
+      const lowerVal = secVal.toLowerCase();
+      if (lowerVal.includes(q)) return true;
+      if (cleanQ && lowerVal.replace(/[\s-_]/g, "").includes(cleanQ)) return true;
+
+      // Check section object by ID or name
+      const matchedSection = sections.find(s => s.id === secVal || s.name.toLowerCase() === lowerVal);
+      if (matchedSection) {
+        const lowerName = matchedSection.name.toLowerCase();
+        const lowerId = matchedSection.id.toLowerCase();
+        if (lowerName.includes(q) || lowerId.includes(q)) return true;
+        if (cleanQ && (lowerName.replace(/[\s-_]/g, "").includes(cleanQ) || lowerId.replace(/[\s-_]/g, "").includes(cleanQ))) return true;
+      }
+      return false;
+    });
+
+    return matchesEmail || matchesName || matchesSection;
   });
 
   const handleBulkAssign = async () => {
@@ -569,17 +602,59 @@ export default function AdminDash({ user }: Props) {
       const promises = selectedUserIds.map(uid => {
         const u = users.find(x => x.uid === uid);
         if (!u) return Promise.resolve();
-        const newSections = Array.from(new Set([...(u.sections || []), ...bulkSections]));
-        return api.saveUser({ ...u, sections: newSections });
+        if (u.role === "professor") {
+          const newAssigned = Array.from(new Set([...(u.assignedSections || []), ...bulkSections]));
+          return api.saveUser({ ...u, assignedSections: newAssigned });
+        } else {
+          const newSections = Array.from(new Set([...(u.sections || []), ...bulkSections]));
+          return api.saveUser({ ...u, sections: newSections });
+        }
       });
       await Promise.all(promises);
       setSelectedUserIds([]);
       setBulkSections([]);
       loadData();
-      alert(`Successfully synchronized ${selectedUserIds.length} identities.`);
+      alert(`Successfully assigned section(s) to ${selectedUserIds.length} account(s).`);
     } catch (err) {
       console.error(err);
-      alert("Mass synchronization failure.");
+      alert("Mass assignment failure.");
+    } finally {
+      setIsBulkUpdating(false);
+    }
+  };
+
+  const handleBulkUnassign = async () => {
+    if (bulkSections.length === 0 || selectedUserIds.length === 0) return;
+    setIsBulkUpdating(true);
+    try {
+      // Build set of section IDs and names to remove
+      const unassignSet = new Set(bulkSections);
+      bulkSections.forEach(secId => {
+        const secObj = sections.find(s => s.id === secId);
+        if (secObj) unassignSet.add(secObj.name);
+      });
+
+      const promises = selectedUserIds.map(uid => {
+        const u = users.find(x => x.uid === uid);
+        if (!u) return Promise.resolve();
+        if (u.role === "professor") {
+          const currentAssigned = u.assignedSections || [];
+          const newAssigned = currentAssigned.filter(s => !unassignSet.has(s));
+          return api.saveUser({ ...u, assignedSections: newAssigned });
+        } else {
+          const currentSections = u.sections || [];
+          const newSections = currentSections.filter(s => !unassignSet.has(s));
+          return api.saveUser({ ...u, sections: newSections });
+        }
+      });
+      await Promise.all(promises);
+      setSelectedUserIds([]);
+      setBulkSections([]);
+      loadData();
+      alert(`Successfully unassigned section(s) from ${selectedUserIds.length} account(s).`);
+    } catch (err) {
+      console.error(err);
+      alert("Mass unassignment failure.");
     } finally {
       setIsBulkUpdating(false);
     }
@@ -1027,12 +1102,24 @@ export default function AdminDash({ user }: Props) {
           <div className="flex-grow relative group">
             <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-indigo-400 transition-colors" />
             <input
+              id="admin-user-search-input"
               type="text"
-              placeholder="Search by name or email (e.g. 2025SAI)..."
+              placeholder="Search by name, email, or section (e.g. CS-2021, 2025SAI)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-800 rounded-2xl py-4 pl-14 pr-6 text-slate-100 placeholder:text-slate-700 focus:outline-none focus:border-indigo-500/50 transition-all text-sm font-medium shadow-sm"
+              className="w-full bg-slate-900 border border-slate-800 rounded-2xl py-4 pl-14 pr-12 text-slate-100 placeholder:text-slate-700 focus:outline-none focus:border-indigo-500/50 transition-all text-sm font-medium shadow-sm"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                id="clear-admin-search-btn"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-200 transition-colors rounded-lg hover:bg-slate-800 cursor-pointer"
+                title="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
           <div className="flex gap-2 bg-slate-900 p-1 rounded-2xl border border-slate-800 shadow-sm">
             {(isOwner ? ["all", "admin"] as const : ["all", "student", "professor"] as const).map(role => (
@@ -1055,25 +1142,31 @@ export default function AdminDash({ user }: Props) {
         <AnimatePresence>
           {selectedUserIds.length > 0 && (
             <motion.div
+              id="admin-bulk-actions-panel"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 20 }}
-              className="bg-indigo-600 p-6 rounded-3xl flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl shadow-indigo-600/20 border border-indigo-500/30"
+              className="bg-indigo-600 p-6 rounded-3xl flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6 shadow-2xl shadow-indigo-600/20 border border-indigo-500/30"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-4 shrink-0">
                 <div className="bg-white/20 p-3 rounded-xl">
                   <CheckCircle2 className="w-5 h-5 text-white" />
                 </div>
                 <div className="flex flex-col">
                   <span className="text-white font-bold uppercase tracking-[0.1em] text-xs">
-                    {selectedUserIds.length} Identities Selected
+                    {selectedUserIds.length} Student{selectedUserIds.length > 1 ? "s" : ""} Selected
                   </span>
-                  <p className="text-indigo-200 text-[10px] font-medium opacity-80 uppercase tracking-widest">Protocol Batch Ready</p>
+                  <p className="text-indigo-200 text-[10px] font-medium opacity-80 uppercase tracking-widest">
+                    Select sections below to assign or unassign
+                  </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 w-full md:w-auto">
-                <div className="flex flex-wrap gap-2 group">
+              <div className="flex flex-col lg:flex-row items-start lg:items-center gap-4 w-full xl:w-auto">
+                <div className="flex flex-wrap gap-2 items-center">
+                   <span className="text-[10px] font-bold text-indigo-200 uppercase tracking-widest font-mono mr-1">
+                     Sections:
+                   </span>
                    {sections.map(s => {
                      const isSelected = bulkSections.includes(s.id);
                      return (
@@ -1082,37 +1175,63 @@ export default function AdminDash({ user }: Props) {
                          onClick={() => setBulkSections(prev => 
                            isSelected ? prev.filter(x => x !== s.id) : [...prev, s.id]
                          )}
-                         className={`px-4 py-2 rounded-xl text-[9px] font-bold uppercase tracking-widest transition-all border font-mono ${
+                         className={`px-3 py-1.5 rounded-xl text-[9px] font-bold uppercase tracking-widest transition-all border font-mono flex items-center gap-1.5 cursor-pointer ${
                            isSelected 
-                             ? 'bg-white text-indigo-600 border-white shadow-xl translate-y-[-2px]' 
+                             ? 'bg-white text-indigo-600 border-white shadow-xl translate-y-[-1px]' 
                              : 'bg-indigo-700/50 text-indigo-200 border-indigo-500/30 hover:bg-indigo-700 hover:text-white'
                          }`}
                        >
+                         {isSelected && <CheckCircle2 className="w-3 h-3 text-indigo-600" />}
                          {s.name}
                        </button>
                      )
                    })}
+                   {sections.length === 0 && (
+                     <span className="text-[10px] text-indigo-200/70 italic">No sections created yet</span>
+                   )}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
+                    id="bulk-assign-sections-btn"
                     onClick={handleBulkAssign}
                     disabled={isBulkUpdating || bulkSections.length === 0}
-                    className="bg-white text-indigo-600 hover:bg-indigo-50 px-8 py-3 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-50 flex items-center gap-2 shadow-xl border border-white/20"
+                    className="bg-white text-indigo-600 hover:bg-indigo-50 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-40 flex items-center gap-2 shadow-xl border border-white/20 cursor-pointer disabled:cursor-not-allowed"
+                    title={bulkSections.length === 0 ? "Select at least one section" : `Assign ${bulkSections.length} section(s)`}
                   >
-                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : "Sync Identities"}
+                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
+                    Assign {bulkSections.length > 0 ? `(${bulkSections.length})` : ""}
                   </button>
+
                   <button
+                    id="bulk-unassign-sections-btn"
+                    onClick={handleBulkUnassign}
+                    disabled={isBulkUpdating || bulkSections.length === 0}
+                    className="bg-amber-400 hover:bg-amber-300 text-slate-950 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-40 flex items-center gap-2 shadow-xl border border-amber-300/40 cursor-pointer disabled:cursor-not-allowed font-sans"
+                    title={bulkSections.length === 0 ? "Select at least one section to remove" : `Unassign ${bulkSections.length} section(s) from selected students`}
+                  >
+                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-slate-900" /> : <UserMinus className="w-3.5 h-3.5" />}
+                    Unassign {bulkSections.length > 0 ? `(${bulkSections.length})` : ""}
+                  </button>
+
+                  <button
+                    id="bulk-delete-selected-btn"
                     onClick={handleBulkDeleteSelected}
                     disabled={isBulkUpdating}
-                    className="bg-rose-100/10 border border-rose-500/30 hover:border-rose-400 hover:bg-rose-600 text-rose-400 hover:text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-50 flex items-center gap-2 shadow-xl font-mono"
+                    className="bg-rose-100/10 border border-rose-500/30 hover:border-rose-400 hover:bg-rose-600 text-rose-300 hover:text-white px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-40 flex items-center gap-2 shadow-xl font-mono cursor-pointer"
                   >
-                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-rose-400" /> : "Delete Selected"}
+                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-rose-400" /> : <Trash2 className="w-3.5 h-3.5" />}
+                    Delete
                   </button>
                   <button
-                    onClick={() => setSelectedUserIds([])}
-                    className="bg-indigo-700/50 hover:bg-indigo-700 text-white p-3 rounded-xl transition-all border border-indigo-500/30"
+                    id="bulk-deselect-users-btn"
+                    onClick={() => {
+                      setSelectedUserIds([]);
+                      setBulkSections([]);
+                    }}
+                    className="bg-indigo-700/50 hover:bg-indigo-700 text-white p-2.5 rounded-xl transition-all border border-indigo-500/30 cursor-pointer"
+                    title="Cancel selection"
                   >
-                    <X className="w-5 h-5" />
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -1120,8 +1239,8 @@ export default function AdminDash({ user }: Props) {
           )}
         </AnimatePresence>
 
-        {filteredUsers.length > 0 && (
-          <div className="flex justify-between items-center px-6">
+        {filteredUsers.length > 0 ? (
+          <div className="flex flex-wrap justify-between items-center gap-3 px-6">
              <button 
                onClick={selectAllFiltered}
                className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500 hover:text-indigo-400 transition-colors flex items-center gap-3 font-mono"
@@ -1131,15 +1250,40 @@ export default function AdminDash({ user }: Props) {
                </div>
                Bulk Select Students
              </button>
-             <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-600 font-mono">
-               System Index: {filteredUsers.length} Nodes Loaded
-             </p>
+             <div className="flex items-center gap-3">
+               {searchQuery && (
+                 <span className="text-[10px] font-bold text-indigo-400 bg-indigo-500/10 border border-indigo-500/30 px-3 py-1 rounded-full font-mono">
+                   Section / Keyword Filter: &quot;{searchQuery}&quot;
+                 </span>
+               )}
+               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-600 font-mono">
+                 System Index: {filteredUsers.length} Nodes Loaded
+               </p>
+             </div>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Users Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {filteredUsers.length === 0 && (
+          <div className="col-span-full py-16 text-center bg-slate-900/40 border border-dashed border-slate-800 rounded-3xl p-8">
+            <Users className="w-12 h-12 text-slate-700 mx-auto mb-4" />
+            <h4 className="text-base font-semibold text-slate-300">No accounts matched your search</h4>
+            <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+              {searchQuery ? `No enrolled students or accounts found for "${searchQuery}". You can search by section name (e.g. CS-2021), email, or student name.` : "No accounts match the selected role filter."}
+            </p>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="mt-4 px-4 py-2 bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 rounded-xl text-xs font-semibold hover:bg-indigo-600/30 transition-colors cursor-pointer"
+              >
+                Clear Search Filter
+              </button>
+            )}
+          </div>
+        )}
         <AnimatePresence>
           {filteredUsers.map((u) => (
             <motion.div

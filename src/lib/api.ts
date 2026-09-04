@@ -1025,7 +1025,7 @@ export const api = {
           quizTitle: complaintData.quizTitle,
           adminResponse: adminResponse || complaintData.adminResponse,
           status,
-          resolvedBy: resolvedBy || "Administration",
+          resolvedBy: (resolvedBy && !resolvedBy.includes("@")) ? resolvedBy : "Resolved by Admin",
           resolvedAt: now
         });
         emailSent = emailRes.success;
@@ -1043,8 +1043,8 @@ export const api = {
     await this.logActivity({
       type: "complaint",
       action: `Complaint ${status.toUpperCase().replace("_", " ")}`,
-      details: `Complaint ${id} status updated to '${status}' by ${resolvedBy || "Admin"}.${emailSent ? ` [Automated Brevo notification email dispatched to: ${recipientsSent.join(", ") || "student & professor"}]` : emailError ? ` [Brevo email dispatch failed: ${emailError}]` : ""}. Response: ${adminResponse ? `"${adminResponse.substring(0, 60)}..."` : "None"}`,
-      userEmail: resolvedBy,
+      details: `Complaint ${id} status updated to '${status}' by Resolved by Admin.${emailSent ? ` [Automated Brevo notification email dispatched to: candidate & course professor]` : emailError ? ` [Brevo email dispatch failed: ${emailError}]` : ""}. Response: ${adminResponse ? `"${adminResponse.substring(0, 60)}..."` : "None"}`,
+      userEmail: "Resolved by Admin",
       userRole: "admin",
       severity: status === "resolved" ? "info" : "warning"
     });
@@ -1064,8 +1064,8 @@ export const api = {
     await this.logActivity({
       type: "complaint",
       action: "Complaint Deleted",
-      details: `Complaint ticket ${id} was deleted by ${deletedBy || "Admin"}`,
-      userEmail: deletedBy,
+      details: `Complaint ticket ${id} was deleted by Admin`,
+      userEmail: "Resolved by Admin",
       userRole: "admin",
       severity: "warning"
     });
@@ -1092,8 +1092,8 @@ export const api = {
       await this.logActivity({
         type: "complaint",
         action: "Batch Complaint Deletion",
-        details: `Purged ${count} resolved complaint tickets (> ${onlyOlderThanDays} days old) by ${adminEmail || "Admin"}`,
-        userEmail: adminEmail,
+        details: `Purged ${count} resolved complaint tickets (> ${onlyOlderThanDays} days old) by Admin`,
+        userEmail: "Resolved by Admin",
         userRole: "admin",
         severity: "info"
       });

@@ -81,7 +81,7 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
   const categoryFormatted = escapeHtml((params.category || "General").replace(/_/g, " ").toUpperCase());
   const assessmentTitle = escapeHtml(params.quizTitle || "N/A");
   const adminResponseText = escapeHtml(params.adminResponse || "").replace(/\n/g, "<br/>");
-  const resolvedBySafe = escapeHtml(params.resolvedBy || "Academic Administration");
+  const resolvedBySafe = "Resolved by Admin";
 
   const preheaderText = `Ticket #${ticketId} regarding "${ticketSubject}" (submitted by ${profEmailSafe}) has been marked as resolved.`;
 
@@ -318,6 +318,7 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
                 <!-- Additional Instructions & Support Note -->
                 <tr>
                   <td style="font-size: 13px; line-height: 1.6; color: #64748b; padding-bottom: 20px;">
+                    <strong style="display: block; color: #475569; margin-bottom: 4px;">This is an automated email, please do not reply to this email.</strong>
                     This is an automated administrative notification delivered to both the candidate (<strong>${studentEmailSafe}</strong>) and submitting professor (<strong>${profEmailSafe}</strong>). If you have further questions or require follow-up, please submit a new ticket or reach out through the UET portal.
                   </td>
                 </tr>
@@ -1096,6 +1097,7 @@ export async function sendBrevoComplaintSubmittedEmail(params: SendComplaintSubm
                 <!-- Additional Instructions & Support Note -->
                 <tr>
                   <td style="font-size: 13px; line-height: 1.6; color: #64748b; padding-bottom: 20px;">
+                    <strong style="display: block; color: #475569; margin-bottom: 4px;">This is an automated email, please do not reply to this email.</strong>
                     This is an automated notification from the examination portal. Administrative officers and department coordinators will review the grievance and provide an update through the portal upon resolution.
                   </td>
                 </tr>

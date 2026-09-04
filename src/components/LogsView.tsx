@@ -153,6 +153,29 @@ export default function LogsView({ currentUser }: LogsViewProps) {
     }
   };
 
+  const formatLogDetails = (log: ActivityLog): string => {
+    let details = log.details || "";
+    if (log.type === "complaint" || (log.action && log.action.toLowerCase().includes("complaint"))) {
+      // Replace "by <email>" with "by Resolved by Admin"
+      details = details.replace(/\bby\s+[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/gi, "by Resolved by Admin");
+      // Replace "dispatched to: <emails>" with "dispatched to: candidate & course professor"
+      details = details.replace(/dispatched to:\s*[^\]]+/gi, "dispatched to: candidate & course professor");
+    }
+    return details;
+  };
+
+  const formatLogUserEmail = (log: ActivityLog): string | null => {
+    if (log.type === "complaint" || (log.action && log.action.toLowerCase().includes("complaint"))) {
+      if (log.userRole === "admin" || (log.userEmail && (log.action?.toLowerCase().includes("resolved") || log.action?.toLowerCase().includes("deleted") || log.action?.toLowerCase().includes("batch") || log.action?.toLowerCase().includes("progress")))) {
+        return "Resolved by Admin";
+      }
+    }
+    if (log.userEmail === "Resolved by Admin") {
+      return "Resolved by Admin";
+    }
+    return log.userEmail || null;
+  };
+
   const exportLogsAsCSV = () => {
     const headers = ["Timestamp", "Date", "Severity", "Type", "Action", "User_Email", "User_Role", "Quiz_ID", "Details"];
     const rows = filteredLogs.map(l => [
@@ -161,10 +184,10 @@ export default function LogsView({ currentUser }: LogsViewProps) {
       l.severity,
       l.type,
       `"${(l.action || "").replace(/"/g, '""')}"`,
-      l.userEmail || "",
+      `"${(formatLogUserEmail(l) || "").replace(/"/g, '""')}"`,
       l.userRole || "",
       l.quizId || "",
-      `"${(l.details || "").replace(/"/g, '""')}"`
+      `"${(formatLogDetails(l) || "").replace(/"/g, '""')}"`
     ]);
 
     const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
@@ -186,8 +209,8 @@ export default function LogsView({ currentUser }: LogsViewProps) {
 
     const matchesSearch = 
       (log.action || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (log.details || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (log.userEmail || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (formatLogDetails(log) || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (formatLogUserEmail(log) || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (log.quizId || "").toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesType = typeFilter === "all" || log.type === typeFilter;
@@ -526,15 +549,15 @@ export default function LogsView({ currentUser }: LogsViewProps) {
                       </div>
 
                       <p className="text-slate-300 text-xs leading-relaxed break-words">
-                        {log.details}
+                        {formatLogDetails(log)}
                       </p>
 
                       {/* Metadata tags */}
                       <div className="flex flex-wrap items-center gap-3 pt-1 text-[10px] text-slate-500 font-mono">
-                        {log.userEmail && (
+                        {formatLogUserEmail(log) && (
                           <span className="flex items-center gap-1 text-slate-400">
                             <User className="w-3 h-3 text-indigo-400" />
-                            {log.userEmail}
+                            {formatLogUserEmail(log)}
                           </span>
                         )}
 
