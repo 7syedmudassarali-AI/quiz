@@ -58,9 +58,9 @@ export default function Sidebar({
     {
       id: "gradebook",
       label: "Gradebook & Analytics",
-      description: user.role === "student" ? "Stand down grades & performance analytics" : "Student grades, section benchmarks & stats",
+      description: "My grades & performance analytics",
       icon: Award,
-      roles: ["admin", "professor", "student"]
+      roles: ["student"]
     },
     {
       id: "average-cheating",

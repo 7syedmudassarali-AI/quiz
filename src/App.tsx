@@ -116,6 +116,12 @@ export default function App() {
     return () => unsubscribeAuth();
   }, []);
 
+  useEffect(() => {
+    if (user && user.role !== "student" && currentTab === "gradebook") {
+      setCurrentTab("overview");
+    }
+  }, [user, currentTab]);
+
   const handleRoleSelection = async (role: UserRole) => {
     if (!auth.currentUser) return;
     const profile: UserProfile = {
@@ -205,7 +211,7 @@ export default function App() {
                     )
                   )}
 
-                  {currentTab === "gradebook" && (
+                  {currentTab === "gradebook" && user.role === "student" && (
                     <GradebookView currentUser={user} onNavigateTab={setCurrentTab} />
                   )}
 
