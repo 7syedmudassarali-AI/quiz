@@ -18,6 +18,7 @@ import MonthlyRecordsView from "./components/MonthlyRecordsView";
 import ComplaintsView from "./components/ComplaintsView";
 import AverageCheatingView from "./components/AverageCheatingView";
 import FaqsView from "./components/FaqsView";
+import GradebookView from "./components/GradebookView";
 import ProfessorDash from "./components/ProfessorDash";
 import StudentDash from "./components/StudentDash";
 import QuizTaking from "./components/QuizTaking";
@@ -200,8 +201,12 @@ export default function App() {
                     ) : user.role === "professor" ? (
                       <ProfessorDash user={user} onNavigateTab={setCurrentTab} />
                     ) : (
-                      <StudentDash user={user} onStartQuiz={startQuiz} />
+                      <StudentDash user={user} onStartQuiz={startQuiz} onNavigateTab={setCurrentTab} />
                     )
+                  )}
+
+                  {currentTab === "gradebook" && (
+                    <GradebookView currentUser={user} onNavigateTab={setCurrentTab} />
                   )}
 
                   {currentTab === "accounts" && (

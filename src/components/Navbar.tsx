@@ -11,6 +11,7 @@ interface Props {
 export default function Navbar({ user, currentTab, onOpenMobileMenu }: Props) {
   const tabTitles: Record<NavTab, string> = {
     "overview": user.role === "admin" ? "Admin Control Hub" : user.role === "professor" ? "Faculty Assessment Console" : "Student Testing Portal",
+    "gradebook": "Gradebook & Performance Analytics",
     "average-cheating": "Average & Cheating Analytics",
     "accounts": "Account Totals & Role Headcount",
     "access": "Access Management & Protocol Matrix",

@@ -14,7 +14,8 @@ import {
   CheckCircle2,
   Clock,
   MessageSquareWarning,
-  HelpCircle
+  HelpCircle,
+  Award
 } from "lucide-react";
 import { UserProfile, NavTab } from "../types";
 import { auth } from "../lib/firebase";
@@ -52,6 +53,13 @@ export default function Sidebar({
       label: user.role === "admin" ? "Admin Control" : user.role === "professor" ? "Quizzes & Tests" : "My Assessments",
       description: "Primary assessment dashboard",
       icon: LayoutDashboard,
+      roles: ["admin", "professor", "student"]
+    },
+    {
+      id: "gradebook",
+      label: "Gradebook & Analytics",
+      description: user.role === "student" ? "Stand down grades & performance analytics" : "Student grades, section benchmarks & stats",
+      icon: Award,
       roles: ["admin", "professor", "student"]
     },
     {
@@ -187,6 +195,7 @@ export default function Sidebar({
           return (
             <button
               key={item.id}
+              id={`nav-item-${item.id}`}
               onClick={() => {
                 onSelectTab(item.id);
                 if (isOpenMobile) onCloseMobile();

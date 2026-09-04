@@ -136,4 +136,4 @@ export interface BroadcastNotification {
   expiresAt?: number;
 }
 
-export type NavTab = "overview" | "accounts" | "access" | "logs" | "monthly-records" | "complaints" | "average-cheating" | "faqs";
+export type NavTab = "overview" | "gradebook" | "accounts" | "access" | "logs" | "monthly-records" | "complaints" | "average-cheating" | "faqs";
