@@ -1,3 +1,4 @@
+import React, { useState } from "react";
 import { 
   LayoutDashboard, 
   Users, 
@@ -15,10 +16,16 @@ import {
   Clock,
   MessageSquareWarning,
   HelpCircle,
-  Award
+  Award,
+  BookOpen,
+  Download,
+  Loader2,
+  Check
 } from "lucide-react";
 import { UserProfile, NavTab } from "../types";
 import { auth } from "../lib/firebase";
+import { DocumentationModal } from "./DocumentationModal";
+import { exportDocumentationPDF, exportDocumentationWord, exportDocumentationLegacyDoc } from "../lib/documentationExport";
 
 interface SidebarProps {
   user: UserProfile;
@@ -39,7 +46,44 @@ export default function Sidebar({
   isOpenMobile,
   onCloseMobile
 }: SidebarProps) {
+  const [isDocsOpen, setIsDocsOpen] = useState(false);
+  const [isExportingWord, setIsExportingWord] = useState(false);
+  const [isExportingPDF, setIsExportingPDF] = useState(false);
+  const [wordExportSuccess, setWordExportSuccess] = useState(false);
+  const [pdfExportSuccess, setPdfExportSuccess] = useState(false);
+
+  const handleQuickDownloadPDF = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isExportingPDF) return;
+    setIsExportingPDF(true);
+    setTimeout(() => {
+      try {
+        exportDocumentationPDF();
+        setPdfExportSuccess(true);
+        setTimeout(() => setPdfExportSuccess(false), 2500);
+      } finally {
+        setIsExportingPDF(false);
+      }
+    }, 100);
+  };
+
+  const handleQuickDownloadWord = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isExportingWord) return;
+    setIsExportingWord(true);
+    try {
+      const ok = await exportDocumentationWord();
+      if (ok) {
+        setWordExportSuccess(true);
+        setTimeout(() => setWordExportSuccess(false), 2500);
+      }
+    } finally {
+      setIsExportingWord(false);
+    }
+  };
+
   const isOwner = user.email === "7syedmudassarali@gmail.com" || user.email === "syed.mudassaralishah13@gmail.com";
+  const isSuperAdmin = isOwner || user.role === "admin";
 
   const navItems: {
     id: NavTab;
@@ -236,6 +280,105 @@ export default function Sidebar({
             </button>
           );
         })}
+
+        {/* Super Admin Documentation Module */}
+        {isSuperAdmin && (
+          <div className="pt-3 mt-3 border-t border-slate-800/80">
+            {(!isCollapsed || isOpenMobile) && (
+              <div className="px-3 pb-2 flex items-center justify-between text-[9px] font-black uppercase tracking-widest text-amber-400">
+                <span>System Governance</span>
+                <span className="px-1.5 py-0.5 rounded bg-amber-400/10 text-amber-300 border border-amber-400/20 text-[8px] font-bold">
+                  SUPER ADMIN
+                </span>
+              </div>
+            )}
+            
+            <div className="space-y-2 p-1.5 rounded-2xl bg-gradient-to-b from-amber-500/15 via-slate-900/60 to-slate-900/90 border border-amber-500/30 shadow-xl shadow-amber-950/30 ring-1 ring-amber-400/10">
+              <button
+                id="btn-super-admin-docs"
+                onClick={() => setIsDocsOpen(true)}
+                className={`w-full group flex items-center rounded-xl font-medium transition-all text-left relative ${
+                  isCollapsed && !isOpenMobile ? "justify-center p-2.5" : "gap-3 px-3 py-2.5"
+                } bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-amber-500/5 hover:from-amber-500/30 hover:via-amber-500/20 hover:to-amber-500/10 border border-amber-500/40 hover:border-amber-400/70 shadow-sm cursor-pointer`}
+                title={isCollapsed ? "Portal Documentation (20 Modules • PDF & Word)" : undefined}
+              >
+                <div className="p-2 rounded-lg bg-amber-400 text-slate-950 font-black shadow-sm group-hover:scale-105 group-hover:bg-amber-300 transition-all shrink-0 flex items-center justify-center">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+
+                {(!isCollapsed || isOpenMobile) && (
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-black text-amber-200 tracking-tight truncate">
+                        Portal Documentation
+                      </span>
+                      <span className="px-1.5 py-0.2 rounded text-[8px] font-black uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                        20 MODULES
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-amber-300/80 truncate mt-0.5 font-medium">
+                      Exhaustive System Blueprint
+                    </p>
+                  </div>
+                )}
+              </button>
+
+              {(!isCollapsed || isOpenMobile) && (
+                <div className="space-y-1.5 px-0.5 pt-0.5">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      id="btn-quick-download-pdf"
+                      onClick={handleQuickDownloadPDF}
+                      disabled={isExportingPDF}
+                      className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/30 hover:border-rose-400/50 text-[10px] font-bold transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98] shadow-sm disabled:opacity-50"
+                      title="Export complete 20-module manual to PDF immediately"
+                    >
+                      {isExportingPDF ? (
+                        <Loader2 className="w-3 h-3 text-rose-400 animate-spin" />
+                      ) : pdfExportSuccess ? (
+                        <Check className="w-3 h-3 text-emerald-400" />
+                      ) : (
+                        <Download className="w-3 h-3 text-rose-400" />
+                      )}
+                      <span>{isExportingPDF ? "Building..." : pdfExportSuccess ? "Saved PDF!" : "Download PDF"}</span>
+                    </button>
+                    <button
+                      id="btn-quick-download-word"
+                      onClick={handleQuickDownloadWord}
+                      disabled={isExportingWord}
+                      className="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-200 border border-blue-500/40 hover:border-blue-400/60 text-[10px] font-bold transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98] shadow-sm disabled:opacity-50"
+                      title="Export certified native Microsoft Word (.docx) file"
+                    >
+                      {isExportingWord ? (
+                        <Loader2 className="w-3 h-3 text-blue-400 animate-spin" />
+                      ) : wordExportSuccess ? (
+                        <Check className="w-3 h-3 text-emerald-400" />
+                      ) : (
+                        <FileText className="w-3 h-3 text-blue-400" />
+                      )}
+                      <span>{isExportingWord ? "Building..." : wordExportSuccess ? "Saved .docx!" : "Download Word"}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between px-1 text-[8.5px] text-slate-400 font-medium">
+                    <span className="text-amber-400/90 font-semibold">• Native .docx</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        exportDocumentationLegacyDoc();
+                      }}
+                      className="text-slate-400 hover:text-blue-300 transition-colors underline cursor-pointer"
+                      title="Download as legacy .doc format (Word 97-2003) if preferred"
+                    >
+                      Legacy .doc
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* User Footer Profile */}
@@ -305,6 +448,13 @@ export default function Sidebar({
           </div>
         </div>
       )}
+
+      {/* Super Admin Documentation Modal */}
+      <DocumentationModal
+        isOpen={isDocsOpen}
+        onClose={() => setIsDocsOpen(false)}
+        userEmail={user.email}
+      />
     </>
   );
 }
