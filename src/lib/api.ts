@@ -960,6 +960,54 @@ export const api = {
     }
   },
 
+  // --- Systeme.io Welcome Email Delivery (Isolated from Brevo) ---
+  async sendSystemeWelcomeEmail(params: {
+    studentEmail: string;
+    studentName?: string;
+    sectionName?: string;
+    department?: string;
+    portalUrl?: string;
+  }): Promise<{
+    success: boolean;
+    service: string;
+    studentEmail: string;
+    message: string;
+    deliveryStatus: string;
+    senderVerificationRequired?: boolean;
+    contactId?: number | null;
+    tagId?: number | null;
+    error?: string;
+  }> {
+    try {
+      const res = await fetch("/api/systeme/send-welcome-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return {
+          success: false,
+          service: "systeme.io",
+          studentEmail: params.studentEmail,
+          deliveryStatus: "failed",
+          message: data.error || `HTTP ${res.status}: Failed to send email via Systeme.io`,
+          error: data.error
+        };
+      }
+      return data;
+    } catch (err: any) {
+      console.error("Failed to send Systeme.io welcome email:", err);
+      return {
+        success: false,
+        service: "systeme.io",
+        studentEmail: params.studentEmail,
+        deliveryStatus: "network_error",
+        message: err.message || "Network error communicating with Systeme.io server",
+        error: err.message
+      };
+    }
+  },
 
   async updateComplaintStatus(
     id: string,

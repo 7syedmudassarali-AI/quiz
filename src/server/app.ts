@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import Database from "better-sqlite3";
 import path from "path";
 import { sendBrevoResolutionEmail, sendBrevoMonthlyReportEmail, sendBrevoComplaintSubmittedEmail } from "./email.js";
+import { sendSystemeWelcomeEmail, checkSystemeStatus } from "./systeme.js";
 
 dotenv.config({ override: true });
 
@@ -423,6 +424,38 @@ app.post(["/api/brevo/send-complaint-submission", "/api/send-complaint-submissio
     res.json({ success: true, ...emailResult });
   } catch (err: any) {
     console.error("Error sending Brevo complaint submission email:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// --- Systeme.io Welcome Email Services (Isolated from Brevo) ---
+app.get("/api/systeme/status", async (req, res) => {
+  try {
+    const status = await checkSystemeStatus();
+    res.json(status);
+  } catch (err: any) {
+    res.status(500).json({ connected: false, error: err.message });
+  }
+});
+
+app.post("/api/systeme/send-welcome-email", async (req, res) => {
+  try {
+    const { studentEmail, studentName, sectionName, department, portalUrl } = req.body;
+    if (!studentEmail) {
+      return res.status(400).json({ success: false, error: "studentEmail is required" });
+    }
+
+    const result = await sendSystemeWelcomeEmail({
+      studentEmail,
+      studentName,
+      sectionName,
+      department,
+      portalUrl
+    });
+
+    res.json(result);
+  } catch (err: any) {
+    console.error("Error sending Systeme.io welcome email:", err);
     res.status(500).json({ success: false, error: err.message });
   }
 });

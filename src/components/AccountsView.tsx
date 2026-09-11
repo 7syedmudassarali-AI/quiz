@@ -20,7 +20,14 @@ import {
   ChevronRight,
   UserCheck,
   Mail,
-  Hash
+  Hash,
+  AlertCircle,
+  AlertTriangle,
+  Send,
+  Eye,
+  Info,
+  Sparkles,
+  ExternalLink
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -35,6 +42,102 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
   const [selectedSectionForStudents, setSelectedSectionForStudents] = useState<Section | null>(null);
   const [searchStudentQuery, setSearchStudentQuery] = useState("");
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
+
+  // --- Direct Webmail & Email Dispatch States (Sending using your own email) ---
+  const [openedGmailMap, setOpenedGmailMap] = useState<Record<string, boolean>>({});
+  const [globalBanner, setGlobalBanner] = useState<{ type: "success" | "info" | "warning"; text: string } | null>(null);
+  const [previewEmailStudent, setPreviewEmailStudent] = useState<UserProfile | null>(null);
+
+  const getWelcomeEmailContent = (student: UserProfile) => {
+    const studentName = student.displayName || "Student Candidate";
+    const sectionName = selectedSectionForStudents?.name || "Assigned Section";
+    const subject = `Welcome to UET Quiz Portal - [Section ${sectionName}] Academic Assessment Account`;
+    const plainText = `Dear ${studentName},
+
+Welcome to the University of Engineering and Technology (UET) Lahore Official Quiz & Academic Assessment Portal.
+
+Your academic profile has been registered for section ${sectionName}.
+
+PORTAL ACCESS DETAILS:
+- Portal URL: ${typeof window !== "undefined" ? window.location.origin : "https://uet.edu.pk"}
+- Registered Email: ${student.email}
+- Password: Your official assigned university registration number (or password set during orientation)
+- Department: Department of Computer Science & Engineering
+
+IMPORTANT GUIDELINES:
+1. Log into the portal before your scheduled assessment to confirm your credentials.
+2. Quizzes are secured with real-time dynamic access codes and proctoring integrity.
+3. For support or queries, contact your course instructor or department coordinator.
+
+Best regards,
+Department of Computer Science & Engineering
+University of Engineering and Technology, Lahore`;
+
+    return { subject, plainText };
+  };
+
+  const handleOpenDirectGmail = (student: UserProfile) => {
+    const email = student.email?.trim();
+    if (!email) return;
+    const { subject, plainText } = getWelcomeEmailContent(student);
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainText)}`;
+    window.open(gmailUrl, "_blank", "noopener,noreferrer");
+    setOpenedGmailMap(prev => ({ ...prev, [email]: true }));
+    setGlobalBanner({
+      type: "success",
+      text: `Opened Gmail compose for ${email}. You can review and click Send directly from your own email!`
+    });
+    setTimeout(() => {
+      setOpenedGmailMap(prev => ({ ...prev, [email]: false }));
+    }, 5000);
+  };
+
+  const handleOpenDirectMailto = (student: UserProfile) => {
+    const email = student.email?.trim();
+    if (!email) return;
+    const { subject, plainText } = getWelcomeEmailContent(student);
+    const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainText)}`;
+    window.location.href = mailtoUrl;
+    setGlobalBanner({
+      type: "info",
+      text: `Opened default mail client for ${email} with pre-filled academic credentials.`
+    });
+  };
+
+  const handleOpenGmailForAll = (studentsList: UserProfile[]) => {
+    const validEmails = studentsList.map(s => s.email?.trim()).filter(Boolean) as string[];
+    if (!validEmails.length) return;
+    const sectionName = selectedSectionForStudents?.name || "Assigned Section";
+    const subject = `Welcome to UET Quiz Portal - [Section ${sectionName}] Academic Assessment Accounts`;
+    const plainText = `Dear Students,
+
+Welcome to the University of Engineering and Technology (UET) Lahore Official Quiz & Academic Assessment Portal.
+
+Your academic profiles have been registered for section ${sectionName}.
+
+PORTAL ACCESS DETAILS:
+- Portal URL: ${typeof window !== "undefined" ? window.location.origin : "https://uet.edu.pk"}
+- Registered Email: Use your registered university student email address
+- Password: Your official university registration number (or password set during orientation)
+- Department: Department of Computer Science & Engineering
+
+IMPORTANT GUIDELINES:
+1. Log into the portal before your scheduled assessment to confirm your credentials.
+2. Quizzes are secured with real-time synchronized dynamic access codes and proctoring integrity.
+3. For support or queries, contact your course instructor or department coordinator.
+
+Best regards,
+Department of Computer Science & Engineering
+University of Engineering and Technology, Lahore`;
+
+    const bccList = validEmails.join(",");
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&bcc=${encodeURIComponent(bccList)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainText)}`;
+    window.open(gmailUrl, "_blank", "noopener,noreferrer");
+    setGlobalBanner({
+      type: "success",
+      text: `Opened Gmail compose with all ${validEmails.length} students in BCC. You can review and send using your own email!`
+    });
+  };
 
   const handleCopyEmail = (email: string) => {
     navigator.clipboard.writeText(email);
@@ -496,17 +599,78 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between text-xs text-slate-400 font-mono">
-                    <span className="flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-indigo-400" />
-                      Showing <strong className="text-slate-200">{filteredStudents.length}</strong> of <strong className="text-slate-400">{enrolledStudents.length}</strong> students
-                    </span>
-                    {searchStudentQuery && (
-                      <span className="text-[11px] text-amber-400/90 font-sans">
-                        Filtered by &quot;{searchStudentQuery}&quot;
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-slate-400 font-mono">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-indigo-400" />
+                        Showing <strong className="text-slate-200">{filteredStudents.length}</strong> of <strong className="text-slate-400">{enrolledStudents.length}</strong> students
                       </span>
-                    )}
+                      {searchStudentQuery && (
+                        <span className="text-[11px] text-amber-400/90 font-sans">
+                          Filtered by &quot;{searchStudentQuery}&quot;
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                      <button
+                        onClick={() => setPreviewEmailStudent(filteredStudents[0] || null)}
+                        disabled={filteredStudents.length === 0}
+                        className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 hover:border-slate-700 rounded-lg text-xs font-sans transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        title="Preview official UET Welcome Email template"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Preview Template</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleOpenGmailForAll(filteredStudents)}
+                        disabled={filteredStudents.length === 0}
+                        className="px-3 py-1.5 bg-gradient-to-r from-red-500/20 via-rose-500/20 to-red-600/25 hover:from-red-500/30 hover:to-rose-500/30 text-red-200 border border-red-500/40 hover:border-red-400/70 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm shadow-red-950/30 active:scale-[0.98]"
+                        title="Open a pre-filled Gmail compose tab with all students in BCC so you can email the whole section at once using your own email"
+                      >
+                        <Mail className="w-3.5 h-3.5 text-red-400" />
+                        <span>Email Section via Gmail ({filteredStudents.length})</span>
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Integration Status & Feedback Banner */}
+                  {globalBanner && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className={`p-3 rounded-xl text-xs flex items-start justify-between gap-2 border ${
+                        globalBanner.type === "success"
+                          ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
+                          : globalBanner.type === "warning"
+                          ? "bg-amber-950/40 border-amber-500/40 text-amber-200"
+                          : "bg-indigo-950/40 border-indigo-500/40 text-indigo-200"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2">
+                        {globalBanner.type === "success" ? (
+                          <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                        ) : globalBanner.type === "warning" ? (
+                          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                        ) : (
+                          <Info className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+                        )}
+                        <div>
+                          <p className="font-medium leading-relaxed">{globalBanner.text}</p>
+                          <p className="text-[10px] text-slate-400 mt-1 font-mono">
+                            Dispatch Mode: Gmail Web &bull; Direct from your own email
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setGlobalBanner(null)}
+                        className="p-1 text-slate-400 hover:text-slate-200 rounded"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </motion.div>
+                  )}
                 </div>
 
                 {/* Student List Body */}
@@ -536,6 +700,8 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
                   ) : (
                     filteredStudents.map((student, idx) => {
                       const initial = (student.displayName || student.email || "S").charAt(0).toUpperCase();
+                      const email = student.email;
+                      const isOpened = openedGmailMap[email];
 
                       return (
                         <div
@@ -559,22 +725,58 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
                           </div>
 
                           <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                            {/* Primary Button: Open in Gmail Web (Send via your own email) */}
                             <button
-                              onClick={() => handleCopyEmail(student.email)}
-                              className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-lg text-xs font-mono transition-all flex items-center gap-1.5 cursor-pointer"
-                              title="Copy student email"
+                              onClick={() => handleOpenDirectGmail(student)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
+                                isOpened
+                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 shadow-emerald-950/30"
+                                  : "bg-gradient-to-r from-red-500/25 via-rose-500/20 to-red-600/25 hover:from-red-500/35 hover:to-rose-500/30 text-red-200 border border-red-500/40 hover:border-red-400/70 shadow-red-950/40 active:scale-[0.98]"
+                              }`}
+                              title="Open pre-filled welcome email directly in Gmail Web so you can send from your own email account"
                             >
-                              {copiedEmail === student.email ? (
+                              {isOpened ? (
                                 <>
-                                  <Check className="w-3 h-3 text-emerald-400" />
-                                  <span className="text-emerald-400 text-[11px]">Copied</span>
+                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                  <span className="text-[11px]">Opened in Gmail</span>
                                 </>
                               ) : (
                                 <>
-                                  <Copy className="w-3 h-3 text-slate-400" />
-                                  <span className="text-[11px]">Copy Email</span>
+                                  <Mail className="w-3.5 h-3.5 text-red-400" />
+                                  <span className="text-[11px]">Send via Gmail</span>
                                 </>
                               )}
+                            </button>
+
+                            {/* Direct Webmail Quick Send Option / Mail Client */}
+                            <button
+                              onClick={() => handleOpenDirectMailto(student)}
+                              className="p-1.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 hover:border-slate-700 rounded-lg text-xs transition-all cursor-pointer"
+                              title="Open in default mail client (Outlook / Apple Mail / Thunderbird)"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </button>
+
+                            {/* Copy Email icon button */}
+                            <button
+                              onClick={() => handleCopyEmail(student.email)}
+                              className="p-1.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 rounded-lg text-xs transition-all cursor-pointer"
+                              title={copiedEmail === student.email ? "Copied!" : "Copy student email address"}
+                            >
+                              {copiedEmail === student.email ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+
+                            {/* Preview Template icon button */}
+                            <button
+                              onClick={() => setPreviewEmailStudent(student)}
+                              className="p-1.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 rounded-lg text-xs transition-all cursor-pointer"
+                              title="Preview customized Welcome Email template"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
@@ -597,6 +799,180 @@ export default function AccountsView({ currentUser }: AccountsViewProps) {
             </div>
           );
         })()}
+      </AnimatePresence>
+
+      {/* --- Official Welcome Email Template Preview Modal --- */}
+      <AnimatePresence>
+        {previewEmailStudent && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden"
+            >
+              {/* Header */}
+              <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/70 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400">
+                    <Mail className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                      Welcome Email Template
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/30">
+                        Direct from your Email
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Welcome to UET Quiz Portal &bull; Official Dispatch Preview
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setPreviewEmailStudent(null)}
+                  className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded-xl transition-all cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Envelope Metadata */}
+              <div className="px-5 py-3 bg-slate-950/40 border-b border-slate-800 text-xs font-mono space-y-1 text-slate-400">
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500 w-16">From:</span>
+                  <span className="text-slate-300">Your Connected Gmail / University Account</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500 w-16">To:</span>
+                  <span className="text-amber-300">{previewEmailStudent.displayName || "Student Candidate"} &lt;{previewEmailStudent.email}&gt;</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500 w-16">Subject:</span>
+                  <span className="text-slate-200">Welcome to UET Quiz Portal - [{selectedSectionForStudents?.name || "Assigned Section"}] Academic Assessment Account</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500 w-16">Delivery:</span>
+                  <span className="text-emerald-400">Direct Gmail Web &bull; Full Delivery Control</span>
+                </div>
+              </div>
+
+              {/* Email Body Preview (Visual Canvas) */}
+              <div className="p-5 overflow-y-auto flex-1 bg-slate-950/60">
+                <div className="bg-[#0f172a] border border-slate-800 rounded-xl p-6 text-slate-200 shadow-inner space-y-5">
+                  {/* University Badge Header */}
+                  <div className="border-b border-slate-800 pb-4 flex items-center justify-between">
+                    <div>
+                      <h4 className="text-lg font-bold text-amber-400 tracking-wide">
+                        UNIVERSITY OF ENGINEERING AND TECHNOLOGY
+                      </h4>
+                      <p className="text-xs text-slate-400 uppercase tracking-wider font-mono mt-0.5">
+                        Central Academic Examination & Assessment Authority
+                      </p>
+                    </div>
+                    <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center font-bold text-amber-400">
+                      UET
+                    </div>
+                  </div>
+
+                  {/* Greeting & Headline */}
+                  <div className="space-y-2">
+                    <p className="text-sm font-semibold text-slate-300">
+                      Dear {previewEmailStudent.displayName || "Student Candidate"},
+                    </p>
+                    <h5 className="text-xl font-bold text-white">
+                      Welcome to the UET Quiz Assessment Portal
+                    </h5>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Your official student candidate profile has been enrolled into the University Examination & Quiz Assessment Portal for Department of Computer Science & Engineering.
+                    </p>
+                  </div>
+
+                  {/* Account Summary Card */}
+                  <div className="bg-slate-900/90 border border-slate-700/80 rounded-xl p-4 space-y-2">
+                    <p className="text-xs font-bold text-amber-400 uppercase font-mono tracking-wider">
+                      Student Enrollment Details
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+                      <div>
+                        <span className="text-slate-500">Candidate:</span>{" "}
+                        <span className="text-slate-200">{previewEmailStudent.displayName || "Candidate"}</span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Section:</span>{" "}
+                        <span className="text-emerald-400 font-bold">{selectedSectionForStudents?.name || "General Section"}</span>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-slate-500">Registered Email:</span>{" "}
+                        <span className="text-indigo-300">{previewEmailStudent.email}</span>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-slate-500">Portal Mode:</span>{" "}
+                        <span className="text-slate-300">AI-Monitored Academic Assessments</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Assessment Instructions */}
+                  <div className="space-y-2 text-xs text-slate-400 leading-relaxed">
+                    <p className="font-bold text-slate-300">Assessment Guidelines & Code of Conduct:</p>
+                    <ul className="list-disc pl-5 space-y-1 text-slate-400">
+                      <li>Each examination requires a real-time synchronized dynamic access code provided during active invigilation.</li>
+                      <li>Automated AI Proctoring monitors tab switches, audio disturbance, and face visibility throughout tests.</li>
+                      <li>Ensure your internet connection is reliable before clicking &quot;Start Assessment&quot;.</li>
+                    </ul>
+                  </div>
+
+                  {/* Call to action button preview */}
+                  <div className="text-center pt-2">
+                    <div className="inline-block px-6 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-lg">
+                      Log In to UET Quiz Portal &rarr;
+                    </div>
+                  </div>
+
+                  {/* Footer */}
+                  <div className="border-t border-slate-800/80 pt-4 text-[11px] text-slate-500 text-center font-mono">
+                    Official Academic Communication &bull; University of Engineering and Technology, Lahore
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="p-4 border-t border-slate-800 bg-slate-950/70 flex items-center justify-between">
+                <button
+                  onClick={() => setPreviewEmailStudent(null)}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-xl transition-all cursor-pointer"
+                >
+                  Close Preview
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      handleOpenDirectMailto(previewEmailStudent);
+                      setPreviewEmailStudent(null);
+                    }}
+                    className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open in Mail App</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      handleOpenDirectGmail(previewEmailStudent);
+                      setPreviewEmailStudent(null);
+                    }}
+                    className="px-4 py-2 bg-gradient-to-r from-red-500 via-rose-500 to-red-600 hover:from-red-400 hover:to-rose-400 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-red-950/40 active:scale-[0.98]"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Open &amp; Send in Gmail Web &rarr;</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
       </AnimatePresence>
     </div>
   );
