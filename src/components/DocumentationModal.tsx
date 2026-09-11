@@ -89,39 +89,39 @@ export const DocumentationModal: React.FC<DocumentationModalProps> = ({
                 <h2 className="text-base font-black text-slate-100 uppercase tracking-tight">
                   Super Admin Portal Documentation
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-300 border border-amber-500/30">
-                  MASTER MANUAL • 20 CHAPTERS
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-500/40">
+                  WORD MANUAL • 6 PAGES MAX
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Exhaustive operational blueprint & technical specification from start to end
+                Department of Electrical Engineering • Executive & Technical Operations Manual with Key Policy Takeaways
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Download Word (.docx) Button - Primary */}
+            <button
+              id="btn-download-word-docs"
+              onClick={handleDownloadWord}
+              disabled={isExportingWord}
+              className="flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white border border-blue-400/50 rounded-xl text-xs font-bold transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer shadow-md shadow-blue-950/40"
+              title="Download Microsoft Word (.docx) 6-page manual with highlighted important points"
+            >
+              <FileText className="w-3.5 h-3.5 text-blue-100" />
+              <span>{isExportingWord ? "Building Manual..." : "Download Word (6 Pages)"}</span>
+            </button>
+
             {/* Download PDF Button */}
             <button
               id="btn-download-pdf-docs"
               onClick={handleDownloadPDF}
               disabled={isExportingPDF}
-              className="flex items-center gap-2 px-3.5 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 rounded-xl text-xs font-bold transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer shadow-sm"
-              title="Download publication-ready PDF document"
+              className="flex items-center gap-2 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 rounded-xl text-xs font-medium transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer shadow-sm"
+              title="Download publication-ready 6-page PDF document"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>{isExportingPDF ? "Compiling..." : "Download PDF"}</span>
-            </button>
-
-            {/* Download Word (.docx) Button */}
-            <button
-              id="btn-download-word-docs"
-              onClick={handleDownloadWord}
-              disabled={isExportingWord}
-              className="flex items-center gap-2 px-3.5 py-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-xl text-xs font-bold transition-all hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer shadow-sm"
-              title="Download Microsoft Word (.docx) document"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>{isExportingWord ? "Preparing..." : "Download Word (.docx)"}</span>
+              <Download className="w-3.5 h-3.5 text-rose-400" />
+              <span>{isExportingPDF ? "Compiling..." : "PDF (6 Pgs)"}</span>
             </button>
 
             {/* Close Button */}
@@ -220,20 +220,28 @@ export const DocumentationModal: React.FC<DocumentationModalProps> = ({
               ))}
             </div>
 
-            {/* Key Points Callout */}
-            {activeSection.keyPoints && (
-              <div className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-400">
+            {/* Critical Important Points Callout */}
+            {(activeSection.importantPoints || (activeSection as any).keyPoints) && (
+              <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5 shadow-sm">
+                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300">
                   <Sparkles className="w-4 h-4 text-amber-400" />
-                  <span>Key Policy & Execution Highlights</span>
+                  <span>★ Critical Important Points & Policy Takeaways (Page {activeSection.chapterNumber} of 6)</span>
                 </div>
-                <ul className="space-y-1.5 pl-2">
-                  {activeSection.keyPoints.map((kp, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-xs text-slate-300">
-                      <span className="text-amber-400 font-bold mt-0.5">•</span>
-                      <span>{kp}</span>
-                    </li>
-                  ))}
+                <ul className="space-y-2 pl-1">
+                  {(activeSection.importantPoints || (activeSection as any).keyPoints).map((kp: string, idx: number) => {
+                    const parts = kp.split(":");
+                    const prefix = parts.length > 1 ? parts[0] + ":" : "";
+                    const rest = parts.length > 1 ? parts.slice(1).join(":") : kp;
+                    return (
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-200">
+                        <span className="text-amber-400 font-bold mt-0.5">•</span>
+                        <span>
+                          {prefix && <strong className="text-amber-200 font-bold">{prefix} </strong>}
+                          <span className="text-slate-300">{rest.trim()}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
