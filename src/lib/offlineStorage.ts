@@ -102,6 +102,23 @@ export const offlineStorage = {
   },
 
   /**
+   * Removes all cached offline submissions belonging to a specific quiz ID
+   */
+  removeOfflineSubmissionsForQuiz(quizId: string): void {
+    try {
+      const allSubmissions = this.getOfflineSubmissions();
+      const filtered = allSubmissions.filter(item => {
+        const submission = this.decryptSubmission(item.encryptedData, item.id);
+        return submission ? submission.quizId !== quizId : true;
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+      console.log(`[Offline Storage] Purged offline cached submissions for deleted quiz ${quizId}.`);
+    } catch (err) {
+      console.error("[Offline Storage] Failed to remove submissions for quiz:", err);
+    }
+  },
+
+  /**
    * Checks if there are any cached offline submissions
    */
   hasOfflineSubmissions(): boolean {

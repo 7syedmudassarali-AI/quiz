@@ -54,15 +54,18 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
       setSections(secData);
       setAllUsers(userData);
 
+      const existingQuizIdSet = new Set(quizData.map(q => q.id));
+
       if (currentUser.role === "student") {
         const [studentSubs, allSubs] = await Promise.all([
           api.getSubmissions({ studentId: currentUser.uid }),
           api.getSubmissions()
         ]);
-        setAllSubmissions(allSubs);
+        const validAllSubs = allSubs.filter((s: Submission) => existingQuizIdSet.has(s.quizId));
+        setAllSubmissions(validAllSubs);
 
         const subMap: Record<string, any> = {};
-        studentSubs.forEach((sub: Submission) => {
+        studentSubs.filter((sub: Submission) => existingQuizIdSet.has(sub.quizId)).forEach((sub: Submission) => {
           subMap[sub.quizId] = {
             submitted: true,
             score: sub.score,
@@ -78,7 +81,8 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
         const allSubs = await api.getSubmissions(
           currentUser.role === "professor" ? { professorId: currentUser.uid } : undefined
         );
-        setAllSubmissions(allSubs);
+        const validAllSubs = allSubs.filter((s: Submission) => existingQuizIdSet.has(s.quizId));
+        setAllSubmissions(validAllSubs);
       }
     } catch (err) {
       console.error("Error loading gradebook data:", err);

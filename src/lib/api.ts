@@ -357,6 +357,7 @@ export const api = {
         await d1Query("DELETE FROM quizzes WHERE id = ?", [id]);
       }
     );
+    offlineStorage.removeOfflineSubmissionsForQuiz(id);
   },
 
   // Submissions

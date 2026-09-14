@@ -77,8 +77,10 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
         api.getUsers(),
         api.getSections()
       ]);
+      const activeQuizIdSet = new Set(qList.map(q => q.id));
+      const validSubmissions = sList.filter(s => activeQuizIdSet.has(s.quizId));
       setQuizzes(qList);
-      setSubmissions(sList);
+      setSubmissions(validSubmissions);
       setUsers(uList);
       setSections(secList);
     } catch (err) {
@@ -148,8 +150,12 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
   // Filter submissions by the chosen year & month (and admin/prof scope)
   const monthlySubmissions = useMemo(() => {
+    const activeQuizIdSet = new Set(quizzes.map(q => q.id));
     return submissions.filter((sub) => {
       if (!sub.submittedAt) return false;
+      // Strictly exclude any submissions whose quiz was deleted by the professor
+      if (!activeQuizIdSet.has(sub.quizId)) return false;
+
       const date = new Date(sub.submittedAt);
       const matchesDate = date.getFullYear() === selectedYear && date.getMonth() === selectedMonth;
       if (!matchesDate) return false;
@@ -157,7 +163,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
       if (isSuperAdmin) return true;
       return relevantStudentUids.has(sub.studentId) || relevantStudentEmails.has(sub.studentEmail.trim().toLowerCase());
     });
-  }, [submissions, selectedYear, selectedMonth, isSuperAdmin, relevantStudentUids, relevantStudentEmails]);
+  }, [submissions, quizzes, selectedYear, selectedMonth, isSuperAdmin, relevantStudentUids, relevantStudentEmails]);
 
   // Calculate high-level KPIs for the chosen month
   const totalSubmissionsCount = monthlySubmissions.length;
@@ -207,6 +213,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
           targetUser?.sections?.includes(sec.id) || targetUser?.sections?.includes(sec.name);
         
         const targetQuiz = quizzes.find(q => q.id === sub.quizId);
+        if (!targetQuiz) return false;
         const isQuizTargeted = targetQuiz?.targetSections?.includes(sec.id) || targetQuiz?.targetSections?.includes(sec.name) ||
           targetQuiz?.targetSection === sec.name || targetQuiz?.targetSection === sec.id;
 
