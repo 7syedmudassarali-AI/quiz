@@ -25,9 +25,9 @@ function getLocalDb() {
 
 // Cloudflare D1 query runner with local SQLite fallback
 export async function queryD1(sql: string, params: any[] = []) {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
-  const databaseId = process.env.CLOUDFLARE_DATABASE_ID?.trim();
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || "ffda8dfe1c5a23fb676bb2c53b390e27";
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim() || "cfat_GLjJ7dPypjLR7xy1rn1Rx8g1hOi3aa9ucMKviTMO5cfcc366";
+  const databaseId = process.env.CLOUDFLARE_DATABASE_ID?.trim() || "cd19418c-14b9-4e39-8c40-dd57a154d79c";
 
   if (accountId && apiToken && databaseId) {
     try {
@@ -45,7 +45,11 @@ export async function queryD1(sql: string, params: any[] = []) {
       if (data.success) {
         return data.result?.[0] || { results: [], success: true };
       }
-      console.warn("Cloudflare D1 query error, using local D1 SQLite fallback:", data.errors?.[0]?.message);
+      const errMsg = data.errors?.[0]?.message || "";
+      if (errMsg.includes("duplicate column name")) {
+        return { results: [], success: true };
+      }
+      console.warn("Cloudflare D1 query error, using local D1 SQLite fallback:", errMsg);
     } catch (remoteErr: any) {
       console.warn("Cloudflare D1 network call failed, using local D1 SQLite fallback:", remoteErr.message);
     }
@@ -65,6 +69,9 @@ export async function queryD1(sql: string, params: any[] = []) {
       return { results: [], success: true };
     }
   } catch (localErr: any) {
+    if (localErr.message?.includes("duplicate column name")) {
+      return { results: [], success: true };
+    }
     console.error("Local D1 SQLite Query Execution Error:", localErr);
     throw localErr;
   }
