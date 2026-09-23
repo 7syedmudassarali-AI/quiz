@@ -735,43 +735,43 @@ export default function AdminDash({ user }: Props) {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8 pb-20">
+    <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6 md:space-y-8 pb-16 md:pb-20">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 bg-slate-900 p-8 rounded-[2rem] border border-slate-800 shadow-2xl relative overflow-hidden">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6 bg-slate-900 p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-slate-800 shadow-xl md:shadow-2xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-600/5 blur-3xl -mr-32 -mt-32 rounded-full"></div>
         <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="bg-indigo-600/10 p-2 rounded-lg border border-indigo-500/20">
-              <ShieldCheck className="w-5 h-5 text-indigo-400" />
+          <div className="flex items-center gap-2.5 sm:gap-3 mb-2">
+            <div className="bg-indigo-600/10 p-1.5 sm:p-2 rounded-lg border border-indigo-500/20">
+              <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-400" />
             </div>
-            <h2 className="text-[10px] font-bold uppercase tracking-[0.3em] text-slate-500">Administration Control</h2>
+            <h2 className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.25em] sm:tracking-[0.3em] text-slate-500">Administration Control</h2>
           </div>
-          <h1 className="text-4xl font-bold text-slate-100 tracking-tight">University Management</h1>
-          <p className="text-slate-400 text-sm mt-2 max-w-lg leading-relaxed">Orchestrate academic infrastructure: Manage sections, delegate professor authority, and maintain student records.</p>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-100 tracking-tight leading-tight">University Management</h1>
+          <p className="text-slate-400 text-xs sm:text-sm mt-1.5 sm:mt-2 max-w-lg leading-relaxed">Orchestrate academic infrastructure: Manage sections, delegate professor authority, and maintain student records.</p>
         </div>
       </div>
 
       {/* Database Connection Diagnostics */}
-      <div className={`p-6 md:p-8 rounded-[2rem] border relative overflow-hidden shadow-xl ${
+      <div className={`p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border relative overflow-hidden shadow-xl ${
         dbStatus.firestore.status === "connected" && dbStatus.cloudflareD1.status === "connected"
           ? "bg-emerald-950/10 border-emerald-500/20" 
           : "bg-amber-950/10 border-amber-500/20"
       }`}>
         <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 blur-3xl -mr-32 -mt-32 rounded-full"></div>
-        <div className="flex flex-col gap-6 relative z-10 w-full">
+        <div className="flex flex-col gap-4 sm:gap-6 relative z-10 w-full">
           <div>
-            <div className="flex items-center gap-2.5 mb-2">
-              <Database className="w-5 h-5 text-indigo-400" />
-              <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-100">Database Orchestration System</h2>
+            <div className="flex items-center gap-2 mb-1.5 sm:mb-2">
+              <Database className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-400" />
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.15em] sm:tracking-[0.2em] text-slate-100">Database Orchestration System</h2>
             </div>
             <p className="text-slate-400 text-xs leading-relaxed">
               UET Portal features real-time cloud sync powered by Google Firestore and automated failover resiliency using Cloudflare D1 SQL.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             {/* Google Firestore Status Block */}
-            <div className="bg-slate-950/40 border border-slate-800/60 p-5 rounded-2xl space-y-3">
+            <div className="bg-slate-950/40 border border-slate-800/60 p-4 sm:p-5 rounded-xl sm:rounded-2xl space-y-2.5 sm:space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Primary Storage</span>
                 <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded-full flex items-center gap-1.5 ${
@@ -797,7 +797,7 @@ export default function AdminDash({ user }: Props) {
             </div>
 
             {/* Cloudflare D1 SQL Status Block */}
-            <div className="bg-slate-950/40 border border-slate-800/60 p-5 rounded-2xl space-y-3">
+            <div className="bg-slate-950/40 border border-slate-800/60 p-4 sm:p-5 rounded-xl sm:rounded-2xl space-y-2.5 sm:space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Failover Database</span>
                 <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded-full flex items-center gap-1.5 ${
@@ -823,10 +823,10 @@ export default function AdminDash({ user }: Props) {
             </div>
           </div>
 
-          <div className="px-5 py-3 bg-slate-950/50 rounded-2xl border border-slate-800 text-center uppercase tracking-widest font-mono text-[10px] text-slate-400 w-full mt-2">
-            <div className="text-slate-500 text-[8px] font-bold mb-1">ACTIVE REGISTRY STORAGE</div>
-            <div className="font-bold text-xs text-amber-400">
-              Google Firestore <span className="text-slate-500 text-[10px] mx-2">⇄</span> Cloudflare D1 SQL Failover
+          <div className="px-4 sm:px-5 py-2.5 sm:py-3 bg-slate-950/50 rounded-xl sm:rounded-2xl border border-slate-800 text-center uppercase tracking-widest font-mono text-[9px] sm:text-[10px] text-slate-400 w-full mt-1 sm:mt-2">
+            <div className="text-slate-500 text-[8px] font-bold mb-0.5 sm:mb-1">ACTIVE REGISTRY STORAGE</div>
+            <div className="font-bold text-[11px] sm:text-xs text-amber-400 break-words">
+              Google Firestore <span className="text-slate-500 text-[10px] mx-1 sm:mx-2">⇄</span> Cloudflare D1 SQL Failover
             </div>
           </div>
         </div>
@@ -834,33 +834,33 @@ export default function AdminDash({ user }: Props) {
 
       {/* Section Management */}
       {!isOwner && (
-        <div className="bg-slate-900 p-8 rounded-[2rem] border border-slate-800 shadow-xl overflow-hidden relative">
+        <div className="bg-slate-900 p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-slate-800 shadow-xl overflow-hidden relative">
           <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 blur-2xl -mr-16 -mt-16 rounded-full"></div>
-          <div className="flex items-center justify-between mb-8 relative z-10">
-            <div className="flex items-center gap-3">
-              <div className="bg-indigo-600/10 p-2 rounded-lg border border-indigo-500/20">
-                <Tag className="w-5 h-5 text-indigo-400" />
+          <div className="flex items-center justify-between mb-5 sm:mb-8 relative z-10">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="bg-indigo-600/10 p-1.5 sm:p-2 rounded-lg border border-indigo-500/20">
+                <Tag className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-400" />
               </div>
-              <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-100">Academic Sections Manager</h2>
+              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.15em] sm:tracking-[0.2em] text-slate-100">Academic Sections Manager</h2>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10 relative z-10">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-10 relative z-10">
             {!isOwner && (
               <div className="md:col-span-1">
-                <h3 className="text-slate-300 text-xs font-bold uppercase tracking-widest mb-4">Create New Section</h3>
-                <form onSubmit={createSection} className="space-y-4">
+                <h3 className="text-slate-300 text-xs font-bold uppercase tracking-widest mb-3 sm:mb-4">Create New Section</h3>
+                <form onSubmit={createSection} className="space-y-3.5 sm:space-y-4">
                   <input
                     type="text"
                     placeholder="e.g. CS-2024-A"
                     value={newSectionName}
                     onChange={e => setNewSectionName(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-4 px-5 text-sm text-slate-100 outline-none focus:border-indigo-500 transition-all font-medium"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3.5 sm:py-4 px-4 sm:px-5 text-sm text-slate-100 outline-none focus:border-indigo-500 transition-all font-medium"
                   />
                   <button 
                     type="submit"
                     disabled={isCreatingSection}
-                    className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-4 rounded-xl transition-all shadow-lg shadow-indigo-600/20 text-xs uppercase tracking-widest flex items-center justify-center gap-2 border border-indigo-500/30"
+                    className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3.5 sm:py-4 rounded-xl transition-all shadow-lg shadow-indigo-600/20 text-xs uppercase tracking-widest flex items-center justify-center gap-2 border border-indigo-500/30"
                   >
                     {isCreatingSection ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Section"}
                   </button>
@@ -872,14 +872,14 @@ export default function AdminDash({ user }: Props) {
             )}
 
             <div className={isOwner ? "md:col-span-3" : "md:col-span-2"}>
-              <h3 className="text-slate-300 text-xs font-bold uppercase tracking-widest mb-4">Established Sections ({sections.length})</h3>
-              <div className="flex flex-wrap gap-3">
+              <h3 className="text-slate-300 text-xs font-bold uppercase tracking-widest mb-3 sm:mb-4">Established Sections ({sections.length})</h3>
+              <div className="flex flex-wrap gap-2.5 sm:gap-3">
                 {sections.map(sec => (
-                  <div key={sec.id} className="bg-slate-950 border border-slate-800 py-2.5 pl-5 pr-2 rounded-xl flex items-center gap-4 group hover:border-slate-700 transition-all shadow-sm">
+                  <div key={sec.id} className="bg-slate-950 border border-slate-800 py-2 sm:py-2.5 pl-4 sm:pl-5 pr-2 rounded-xl flex items-center gap-3 sm:gap-4 group hover:border-slate-700 transition-all shadow-sm">
                     <span className="text-xs font-mono font-bold text-slate-300 uppercase tracking-tighter">{sec.name}</span>
                     <button 
                       onClick={() => deleteSectionRecord(sec.id)}
-                      className={`p-2 transition-all rounded-lg flex items-center gap-2 ${
+                      className={`p-1.5 sm:p-2 transition-all rounded-lg flex items-center gap-2 ${
                         sectionToDelete === sec.id 
                           ? 'bg-red-500/10 text-red-400 px-3 border border-red-500/20' 
                           : 'text-slate-600 hover:text-red-400 hover:bg-red-500/5'
@@ -901,53 +901,53 @@ export default function AdminDash({ user }: Props) {
       )}
 
       {/* User Registration Section */}
-      <div className="bg-slate-900 p-8 rounded-[2rem] border border-slate-800 shadow-xl">
-        <div className="flex items-center gap-3 mb-8">
-          <div className="bg-indigo-600/10 p-2 rounded-lg border border-indigo-500/20">
-            <UserPlus className="w-5 h-5 text-indigo-400" />
+      <div className="bg-slate-900 p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-slate-800 shadow-xl">
+        <div className="flex items-center gap-2.5 sm:gap-3 mb-5 sm:mb-8">
+          <div className="bg-indigo-600/10 p-1.5 sm:p-2 rounded-lg border border-indigo-500/20">
+            <UserPlus className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-400" />
           </div>
-          <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-100">Identity Enrollment</h2>
+          <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.15em] sm:tracking-[0.2em] text-slate-100">Identity Enrollment</h2>
         </div>
 
-        <form onSubmit={handleCreateUser} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <form onSubmit={handleCreateUser} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           <div>
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 block">Display Name</label>
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 sm:mb-2 block">Display Name</label>
             <input
               type="text"
               required
               value={newName}
               onChange={e => setNewName(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-medium text-sm"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-medium text-sm"
             />
           </div>
           <div>
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 block">Email Address</label>
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 sm:mb-2 block">Email Address</label>
             <input
               type="email"
               required
               value={newUserEmail}
               onChange={e => setNewUserEmail(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-medium text-sm"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-medium text-sm"
             />
           </div>
           <div>
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 block">Access Password</label>
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 sm:mb-2 block">Access Password</label>
             <input
               type="password"
               required
               minLength={6}
               value={newUserPass}
               onChange={e => setNewUserPass(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-mono text-sm"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-mono text-sm"
             />
           </div>
           <div>
-            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 block">Account Role</label>
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 sm:mb-2 block">Account Role</label>
             <div className="flex gap-2">
               <select
                 value={newUserRole}
                 onChange={e => setNewUserRole(e.target.value as UserRole)}
-                className="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-4 py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-bold text-[10px] uppercase tracking-widest appearance-none"
+                className="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-bold text-[10px] uppercase tracking-widest appearance-none"
               >
                 {isOwner ? (
                   <option value="admin">Administrator</option>
@@ -961,7 +961,7 @@ export default function AdminDash({ user }: Props) {
               <button
                 type="submit"
                 disabled={isAddingUser}
-                className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl px-6 py-3.5 transition-all shadow-lg shadow-indigo-600/20 border border-indigo-500/30"
+                className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl px-4 sm:px-6 py-3 sm:py-3.5 transition-all shadow-lg shadow-indigo-600/20 border border-indigo-500/30 shrink-0"
               >
                 {isAddingUser ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
               </button>
@@ -970,19 +970,19 @@ export default function AdminDash({ user }: Props) {
         </form>
 
         {formError && (
-          <div className="mt-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center gap-3 text-red-400 text-[10px] font-bold uppercase tracking-widest">
-            <AlertTriangle className="w-4 h-4" />
-            {formError}
+          <div className="mt-4 sm:mt-6 p-3 sm:p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center gap-3 text-red-400 text-[10px] font-bold uppercase tracking-widest">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{formError}</span>
           </div>
         )}
 
         {/* Bulk Operations Section */}
         {!isOwner && (
-          <div className="mt-10 pt-8 border-t border-slate-800">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="mt-6 sm:mt-10 pt-6 sm:pt-8 border-t border-slate-800">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-8">
               
               {/* Enrollment Column */}
-              <div className="bg-slate-950/20 p-6 rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-6 hover:border-slate-800/30 transition-all">
+              <div className="bg-slate-950/20 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-4 sm:gap-6 hover:border-slate-800/30 transition-all">
                 <div>
                   <h3 className="text-slate-100 font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
                     <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
@@ -991,11 +991,11 @@ export default function AdminDash({ user }: Props) {
                   <p className="text-slate-500 text-xs leading-relaxed mt-1">Automate massive identity registration using Excel protocol.</p>
                 </div>
                 
-                <div className="flex flex-wrap items-center gap-4">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                   <button
                     onClick={downloadTemplate}
                     type="button"
-                    className="flex-grow border border-slate-700 hover:border-slate-605 text-slate-400 hover:text-slate-200 px-6 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
+                    className="flex-grow border border-slate-700 hover:border-slate-605 text-slate-400 hover:text-slate-200 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
                   >
                     Download Template
                   </button>
@@ -1012,7 +1012,7 @@ export default function AdminDash({ user }: Props) {
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isBulkUploadingFile}
-                      className="w-full bg-slate-800 hover:bg-slate-755 text-indigo-400 border border-slate-700 px-6 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-3 disabled:opacity-50 font-mono shadow-sm"
+                      className="w-full bg-slate-800 hover:bg-slate-755 text-indigo-400 border border-slate-700 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 font-mono shadow-sm"
                     >
                       {isBulkUploadingFile ? (
                          <>
@@ -1030,14 +1030,14 @@ export default function AdminDash({ user }: Props) {
                 </div>
 
                 {bulkUploadError && (
-                  <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center mt-2">
+                  <div className="p-3 sm:p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center mt-2">
                     {bulkUploadError}
                   </div>
                 )}
               </div>
 
               {/* Deletion / Delete Column */}
-              <div className="bg-slate-950/20 p-6 rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-6 hover:border-slate-800/30 transition-all">
+              <div className="bg-slate-950/20 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-4 sm:gap-6 hover:border-slate-800/30 transition-all">
                 <div>
                   <h3 className="text-rose-400 font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
@@ -1046,15 +1046,15 @@ export default function AdminDash({ user }: Props) {
                   <p className="text-slate-500 text-xs leading-relaxed mt-1">Permanently delete multiple student registry profiles using Excel list of emails.</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                   <button
                     onClick={downloadDeleteTemplate}
                     type="button"
-                    className="flex-grow border border-slate-700 hover:border-slate-605 text-slate-400 hover:text-slate-200 px-6 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
+                    className="flex-grow border border-rose-500/30 hover:border-rose-500/60 text-rose-400 hover:text-rose-300 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
                   >
-                    Download Template
+                    Delete Template
                   </button>
-
+                  
                   <div className="relative flex-grow">
                     <input
                       type="file"
@@ -1067,16 +1067,16 @@ export default function AdminDash({ user }: Props) {
                       type="button"
                       onClick={() => bulkDeleteFileInputRef.current?.click()}
                       disabled={isBulkDeletingFile}
-                      className="w-full bg-slate-800/30 hover:bg-slate-800 text-rose-400 border border-rose-950/20 hover:border-rose-900 px-6 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-3 disabled:opacity-50 font-mono shadow-sm"
+                      className="w-full bg-rose-950/30 hover:bg-rose-900/40 text-rose-400 border border-rose-500/30 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 font-mono shadow-sm"
                     >
                       {isBulkDeletingFile ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin text-rose-400" />
-                          Purging {bulkDeleteProgress.current}/{bulkDeleteProgress.total}
-                        </>
+                         <>
+                           <Loader2 className="w-4 h-4 animate-spin text-rose-400" />
+                           Deleting {bulkDeleteProgress.current}/{bulkDeleteProgress.total}
+                         </>
                       ) : (
                         <>
-                          <Trash2 className="w-4 h-4 text-rose-400" />
+                          <Trash2 className="w-4 h-4" />
                           Upload Deletion File
                         </>
                       )}
@@ -1085,48 +1085,47 @@ export default function AdminDash({ user }: Props) {
                 </div>
 
                 {bulkDeleteError && (
-                  <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center mt-2">
+                  <div className="p-3 sm:p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center mt-2">
                     {bulkDeleteError}
                   </div>
                 )}
               </div>
-
             </div>
           </div>
         )}
       </div>
 
       {/* Filters Bar */}
-      <div className="space-y-4">
-        <div className="flex flex-col md:flex-row gap-4">
+      <div className="space-y-3 sm:space-y-4">
+        <div className="flex flex-col md:flex-row gap-3 sm:gap-4">
           <div className="flex-grow relative group">
-            <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-indigo-400 transition-colors" />
+            <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-indigo-400 transition-colors" />
             <input
               id="admin-user-search-input"
               type="text"
               placeholder="Search by name, email, or section (e.g. CS-2021, 2025SAI)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-800 rounded-2xl py-4 pl-14 pr-12 text-slate-100 placeholder:text-slate-700 focus:outline-none focus:border-indigo-500/50 transition-all text-sm font-medium shadow-sm"
+              className="w-full bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl py-3.5 sm:py-4 pl-11 sm:pl-14 pr-10 sm:pr-12 text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50 transition-all text-xs sm:text-sm font-medium shadow-sm"
             />
             {searchQuery && (
               <button
                 type="button"
                 id="clear-admin-search-btn"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-200 transition-colors rounded-lg hover:bg-slate-800 cursor-pointer"
+                className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-200 transition-colors rounded-lg hover:bg-slate-800 cursor-pointer"
                 title="Clear search"
               >
                 <X className="w-4 h-4" />
               </button>
             )}
           </div>
-          <div className="flex gap-2 bg-slate-900 p-1 rounded-2xl border border-slate-800 shadow-sm">
+          <div className="flex overflow-x-auto no-scrollbar gap-1.5 sm:gap-2 bg-slate-900 p-1 rounded-xl sm:rounded-2xl border border-slate-800 shadow-sm w-full md:w-auto">
             {(isOwner ? ["all", "admin"] as const : ["all", "student", "professor"] as const).map(role => (
               <button
                 key={role}
                 onClick={() => setRoleFilter(role)}
-                className={`px-6 py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all ${
+                className={`px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex-1 md:flex-initial text-center ${
                   roleFilter === role 
                     ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 border border-indigo-500/30' 
                     : 'text-slate-500 hover:text-slate-300'
@@ -1291,30 +1290,30 @@ export default function AdminDash({ user }: Props) {
               layout
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-slate-900 rounded-[2rem] border border-slate-800 p-8 flex flex-col gap-8 group hover:border-slate-700 transition-all shadow-lg hover:shadow-indigo-500/5 relative overflow-hidden"
+              className="bg-slate-900 rounded-2xl md:rounded-[2rem] border border-slate-800 p-5 sm:p-6 md:p-8 flex flex-col gap-5 sm:gap-6 md:gap-8 group hover:border-slate-700 transition-all shadow-lg hover:shadow-indigo-500/5 relative overflow-hidden"
             >
               <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 blur-3xl -mr-16 -mt-16 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
               
               <div className="flex items-start justify-between relative z-10">
-                <div className="flex gap-6">
+                <div className="flex gap-3.5 sm:gap-6 min-w-0">
                   {u.role === 'student' && (
-                    <div className="pt-2">
+                    <div className="pt-1.5 sm:pt-2 shrink-0">
                        <button
                         onClick={() => toggleUserSelection(u.uid)}
-                        className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-all ${selectedUserIds.includes(u.uid) ? 'bg-indigo-600 border-indigo-500 shadow-lg shadow-indigo-600/20' : 'bg-slate-950 border-slate-800 group-hover:border-slate-600 scale-105'}`}
+                        className={`w-5 h-5 sm:w-6 sm:h-6 rounded-lg border flex items-center justify-center transition-all ${selectedUserIds.includes(u.uid) ? 'bg-indigo-600 border-indigo-500 shadow-lg shadow-indigo-600/20' : 'bg-slate-950 border-slate-800 group-hover:border-slate-600 scale-105'}`}
                       >
-                        {selectedUserIds.includes(u.uid) && <CheckCircle2 className="w-4 h-4 text-white" />}
+                        {selectedUserIds.includes(u.uid) && <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />}
                       </button>
                     </div>
                   )}
-                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center bg-slate-950 border border-slate-800 shadow-inner group-hover:border-indigo-500/30 transition-colors`}>
-                    {u.role === 'student' ? <GraduationCap className="text-slate-400 group-hover:text-indigo-400 transition-colors shrink-0" size={32} /> : u.role === 'professor' ? <Briefcase className="text-slate-400 group-hover:text-indigo-400 transition-colors shrink-0" size={32} /> : <ShieldCheck className="text-slate-400 group-hover:text-indigo-400 transition-colors shrink-0" size={32} />}
+                  <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl flex items-center justify-center bg-slate-950 border border-slate-800 shadow-inner group-hover:border-indigo-500/30 transition-colors shrink-0`}>
+                    {u.role === 'student' ? <GraduationCap className="text-slate-400 group-hover:text-indigo-400 transition-colors shrink-0 w-6 h-6 sm:w-8 sm:h-8" /> : u.role === 'professor' ? <Briefcase className="text-slate-400 group-hover:text-indigo-400 transition-colors shrink-0 w-6 h-6 sm:w-8 sm:h-8" /> : <ShieldCheck className="text-slate-400 group-hover:text-indigo-400 transition-colors shrink-0 w-6 h-6 sm:w-8 sm:h-8" />}
                   </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-slate-100 group-hover:text-white mb-1 transition-colors">{u.displayName}</h3>
-                    <p className="text-xs text-slate-500 font-mono italic mb-3 opacity-80">{u.email}</p>
+                  <div className="min-w-0">
+                    <h3 className="text-base sm:text-xl font-bold text-slate-100 group-hover:text-white mb-0.5 sm:mb-1 transition-colors truncate">{u.displayName}</h3>
+                    <p className="text-[11px] sm:text-xs text-slate-500 font-mono italic mb-2 sm:mb-3 opacity-80 break-all">{u.email}</p>
                     <div className="flex gap-2">
-                       <span className={`text-[9px] font-black uppercase tracking-[0.2em] px-3 py-1 rounded-full border border-indigo-500/20 bg-indigo-500/5 text-indigo-400`}>
+                       <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-[0.15em] sm:tracking-[0.2em] px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-indigo-500/20 bg-indigo-500/5 text-indigo-400`}>
                          Role: {u.role}
                        </span>
                     </div>

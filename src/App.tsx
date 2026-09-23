@@ -198,7 +198,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.2 }}
-                className="p-4 sm:p-8 lg:p-10"
+                className="w-full px-3.5 py-4 sm:px-6 sm:py-6 md:p-8 lg:p-10 overflow-x-hidden min-h-[calc(100vh-4rem)] sm:min-h-[calc(100vh-5rem)]"
               >
                 <div className="max-w-7xl mx-auto">
                   {currentTab === "overview" && (

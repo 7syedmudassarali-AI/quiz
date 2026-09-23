@@ -24,34 +24,51 @@ function getLocalDb() {
 }
 
 // Cloudflare D1 query runner with local SQLite fallback
+const PRIMARY_CLOUDFLARE_TOKEN = "cfat_GLjJ7dPypjLR7xy1rn1Rx8g1hOi3aa9ucMKviTMO5cfcc366";
+
 export async function queryD1(sql: string, params: any[] = []) {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || "ffda8dfe1c5a23fb676bb2c53b390e27";
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim() || "cfat_GLjJ7dPypjLR7xy1rn1Rx8g1hOi3aa9ucMKviTMO5cfcc366";
   const databaseId = process.env.CLOUDFLARE_DATABASE_ID?.trim() || "cd19418c-14b9-4e39-8c40-dd57a154d79c";
+  const envToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
 
-  if (accountId && apiToken && databaseId) {
-    try {
-      const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${apiToken}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ sql, params })
-      });
+  // Exclude known revoked tokens and prioritize valid tokens
+  const tokenCandidates: string[] = [];
+  if (envToken && !envToken.startsWith("cfat_ayDTg")) {
+    tokenCandidates.push(envToken);
+  }
+  if (!tokenCandidates.includes(PRIMARY_CLOUDFLARE_TOKEN)) {
+    tokenCandidates.push(PRIMARY_CLOUDFLARE_TOKEN);
+  }
 
-      const data = await response.json() as any;
-      if (data.success) {
-        return data.result?.[0] || { results: [], success: true };
+  if (accountId && databaseId && tokenCandidates.length > 0) {
+    for (const token of tokenCandidates) {
+      try {
+        const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`;
+        const response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ sql, params })
+        });
+
+        const data = await response.json() as any;
+        if (data.success) {
+          return data.result?.[0] || { results: [], success: true };
+        }
+        const errMsg = data.errors?.[0]?.message || "";
+        if (errMsg.includes("duplicate column name")) {
+          return { results: [], success: true };
+        }
+        if (errMsg.includes("Authentication error") || data.errors?.[0]?.code === 10000) {
+          // Continue to next candidate token if this one had an auth error
+          continue;
+        }
+        console.warn("Cloudflare D1 query error, using local D1 SQLite fallback:", errMsg);
+      } catch (remoteErr: any) {
+        console.warn("Cloudflare D1 network call failed, using local D1 SQLite fallback:", remoteErr.message);
       }
-      const errMsg = data.errors?.[0]?.message || "";
-      if (errMsg.includes("duplicate column name")) {
-        return { results: [], success: true };
-      }
-      console.warn("Cloudflare D1 query error, using local D1 SQLite fallback:", errMsg);
-    } catch (remoteErr: any) {
-      console.warn("Cloudflare D1 network call failed, using local D1 SQLite fallback:", remoteErr.message);
     }
   }
 
