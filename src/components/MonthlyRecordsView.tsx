@@ -1157,19 +1157,23 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                 </div>
               ) : (
                 /* LIVE EMAIL PREVIEW TAB */
-                <div className="bg-white text-slate-800 rounded-xl p-4 sm:p-6 border border-slate-300 shadow-inner space-y-4 sm:space-y-5 font-sans overflow-hidden">
-                  <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xl sm:text-2xl">🏛️</span>
+                <div className="space-y-4">
+                  {/* Brand Profile Logo Preview Header */}
+                  <div className="text-center pt-1">
+                    <img
+                      src="https://lh3.googleusercontent.com/a/ACg8ocLYBgnKRXcgGVhrwhymVlJD15MOSsLKAG_3fYaT7HxysYIq2Jw=s432-c-no"
+                      alt="Quiz Portal Logo"
+                      className="w-16 h-16 rounded-full object-cover mx-auto border-2 border-white shadow-md"
+                    />
+                  </div>
+
+                  <div className="bg-white text-slate-800 rounded-xl p-4 sm:p-6 border border-slate-300 shadow-inner space-y-4 sm:space-y-5 font-sans overflow-hidden">
+                    <div className="border-b border-slate-200 pb-3 flex items-center justify-between gap-2">
                       <div>
                         <h4 className="font-bold text-slate-900 text-xs sm:text-sm">UET Lahore</h4>
                         <p className="text-[10px] sm:text-[11px] text-slate-500">Academic Support & Examination Portal</p>
                       </div>
                     </div>
-                    <span className="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold px-2.5 py-1 rounded shrink-0">
-                      {months[selectedMonth]} {selectedYear} Report
-                    </span>
-                  </div>
 
                   <div>
                     <div className="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-0.5 rounded-full mb-2">
@@ -1178,12 +1182,6 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                     <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
                       Monthly Academic & Proctoring Report
                     </h3>
-                    <p className="text-xs text-slate-600 mt-1 break-words">
-                      Candidate: <strong className="text-slate-800">{selectedStudentForEmail.displayName}</strong>
-                      <span className="text-slate-500 font-mono text-[10px] sm:text-[11px] break-all block sm:inline sm:ml-1">
-                        ({selectedStudentForEmail.email})
-                      </span>
-                    </p>
                   </div>
 
                   <p className="text-xs text-slate-700 leading-relaxed">
@@ -1237,6 +1235,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                     Best regards,<br />
                     <strong className="text-slate-800">Academic Support & Integrity Team</strong>
                   </div>
+                </div>
                 </div>
               )}
 

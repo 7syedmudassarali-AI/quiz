@@ -25,6 +25,8 @@ function escapeHtml(str: string | undefined | null): string {
     .replace(/'/g, "&#039;");
 }
 
+export const PORTAL_LOGO_URL = "https://lh3.googleusercontent.com/a/ACg8ocLYBgnKRXcgGVhrwhymVlJD15MOSsLKAG_3fYaT7HxysYIq2Jw=s432-c-no";
+
 export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams) {
   const apiKey = 
     process.env.BREVO_API_KEY?.trim() || 
@@ -140,8 +142,19 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
 
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9; table-layout:fixed;">
     <tr>
-      <td align="center" style="padding: 36px 16px 48px 16px;">
+      <td align="center" style="padding: 32px 16px 48px 16px;">
         
+        <!-- Brand Profile Logo Above Card -->
+        <div style="text-align: center; margin-bottom: 22px;">
+          <img
+            src="${PORTAL_LOGO_URL}"
+            alt="Quiz Portal"
+            width="72"
+            height="72"
+            style="display: block; margin: 0 auto; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 3px solid #ffffff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);"
+          />
+        </div>
+
         <!-- Main Email Container Card -->
         <table role="presentation" class="email-card" cellpadding="0" cellspacing="0" border="0" style="max-width:580px; width:100%; background-color:#ffffff; border-radius:14px; border:1px solid #e2e8f0; overflow:hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);">
           
@@ -152,25 +165,16 @@ export async function sendBrevoResolutionEmail(params: SendResolutionEmailParams
 
           <!-- Header Bar -->
           <tr>
-            <td style="padding: 28px 32px 20px 32px; border-bottom: 1px solid #f1f5f9;" class="mobile-padding">
+            <td style="padding: 24px 30px 20px 30px; border-bottom: 1px solid #f1f5f9;" class="mobile-padding">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td valign="middle">
-                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td style="padding-right: 10px; font-size: 20px; line-height: 1;">
-                          🏛️
-                        </td>
-                        <td valign="middle">
-                          <div style="font-size: 15px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;">
-                            UET Lahore
-                          </div>
-                          <div style="font-size: 12px; color: #64748b;">
-                            Academic Support & Examination Portal
-                          </div>
-                        </td>
-                      </tr>
-                    </table>
+                    <div style="font-size: 15px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;">
+                      UET Lahore
+                    </div>
+                    <div style="font-size: 12px; color: #64748b;">
+                      Academic Support & Examination Portal
+                    </div>
                   </td>
                   <td align="right" valign="middle">
                     <span style="display: inline-block; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 600; color: #4338ca; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
@@ -582,6 +586,17 @@ export async function sendBrevoMonthlyReportEmail(params: SendMonthlyReportEmail
     <tr>
       <td align="center" style="padding: 32px 16px 48px 16px;">
         
+        <!-- Brand Profile Logo Above Card -->
+        <div style="text-align: center; margin-bottom: 22px;">
+          <img
+            src="${PORTAL_LOGO_URL}"
+            alt="Quiz Portal"
+            width="72"
+            height="72"
+            style="display: block; margin: 0 auto; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 3px solid #ffffff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);"
+          />
+        </div>
+
         <!-- Main Container Card -->
         <table role="presentation" class="email-card" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; width:100%; background-color:#ffffff; border-radius:14px; border:1px solid #e2e8f0; overflow:hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);">
           
@@ -596,26 +611,12 @@ export async function sendBrevoMonthlyReportEmail(params: SendMonthlyReportEmail
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td valign="middle">
-                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td style="padding-right: 12px; font-size: 22px; line-height: 1;">
-                          🏛️
-                        </td>
-                        <td valign="middle">
-                          <div style="font-size: 16px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;">
-                            UET Lahore
-                          </div>
-                          <div style="font-size: 12px; color: #64748b;">
-                            Academic Support & Examination Portal
-                          </div>
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                  <td align="right" valign="middle">
-                    <span style="display: inline-block; background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; color: #1d4ed8; letter-spacing: 0.02em;">
-                      ${monthName} Report
-                    </span>
+                    <div style="font-size: 16px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;">
+                      UET Lahore
+                    </div>
+                    <div style="font-size: 12px; color: #64748b;">
+                      Academic Support & Examination Portal
+                    </div>
                   </td>
                 </tr>
               </table>
@@ -642,9 +643,6 @@ export async function sendBrevoMonthlyReportEmail(params: SendMonthlyReportEmail
                     <h1 style="margin: 0; font-size: 21px; font-weight: 700; color: #0f172a; line-height: 1.35; letter-spacing: -0.02em;">
                       Monthly Academic & Proctoring Report
                     </h1>
-                    <div style="font-size: 13px; color: #64748b; margin-top: 4px;">
-                      Candidate: <strong style="color: #0f172a;">${studentName}</strong> (${escapeHtml(params.toEmail)}) • Section(s): <strong style="color: #475569;">${sectionsList}</strong>
-                    </div>
                   </td>
                 </tr>
 
@@ -944,8 +942,19 @@ export async function sendBrevoComplaintSubmittedEmail(params: SendComplaintSubm
 
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9; table-layout:fixed;">
     <tr>
-      <td align="center" style="padding: 36px 16px 48px 16px;">
+      <td align="center" style="padding: 32px 16px 48px 16px;">
         
+        <!-- Brand Profile Logo Above Card -->
+        <div style="text-align: center; margin-bottom: 22px;">
+          <img
+            src="${PORTAL_LOGO_URL}"
+            alt="Quiz Portal"
+            width="72"
+            height="72"
+            style="display: block; margin: 0 auto; width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 3px solid #ffffff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);"
+          />
+        </div>
+
         <!-- Main Email Container Card -->
         <table role="presentation" class="email-card" cellpadding="0" cellspacing="0" border="0" style="max-width:580px; width:100%; background-color:#ffffff; border-radius:14px; border:1px solid #e2e8f0; overflow:hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);">
           
@@ -956,25 +965,16 @@ export async function sendBrevoComplaintSubmittedEmail(params: SendComplaintSubm
 
           <!-- Header Bar -->
           <tr>
-            <td style="padding: 28px 32px 20px 32px; border-bottom: 1px solid #f1f5f9;" class="mobile-padding">
+            <td style="padding: 24px 30px 20px 30px; border-bottom: 1px solid #f1f5f9;" class="mobile-padding">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td valign="middle">
-                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td style="padding-right: 10px; font-size: 20px; line-height: 1;">
-                          🏛️
-                        </td>
-                        <td valign="middle">
-                          <div style="font-size: 15px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;">
-                            UET Lahore
-                          </div>
-                          <div style="font-size: 12px; color: #64748b;">
-                            Academic Support & Examination Portal
-                          </div>
-                        </td>
-                      </tr>
-                    </table>
+                    <div style="font-size: 15px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;">
+                      UET Lahore
+                    </div>
+                    <div style="font-size: 12px; color: #64748b;">
+                      Academic Support & Examination Portal
+                    </div>
                   </td>
                   <td align="right" valign="middle">
                     <span style="display: inline-block; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 600; color: #4338ca; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
