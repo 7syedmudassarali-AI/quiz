@@ -15,6 +15,9 @@ async function startServer() {
   // Run database initialization on server boot
   await initD1Tables();
 
+  // Serve static assets from public folder (logos, email assets)
+  app.use(express.static(path.join(process.cwd(), "public")));
+
   // --- Vite / Static Middleware ---
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({

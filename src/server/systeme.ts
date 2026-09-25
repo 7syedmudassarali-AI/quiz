@@ -39,6 +39,12 @@ export function generateWelcomeEmailHtml(params: SystemeWelcomeEmailParams): str
   const department = escapeHtml(params.department || "Computer Science & Engineering");
   const portalUrl = escapeHtml(params.portalUrl || "https://ais-dev-k3x35b72npkvdacx2w3oay-841723507667.asia-southeast1.run.app");
   const year = new Date().getFullYear();
+  const appBase = (
+    process.env.APP_URL || 
+    process.env.VITE_APP_URL || 
+    "https://ais-pre-k3x35b72npkvdacx2w3oay-841723507667.asia-southeast1.run.app"
+  ).replace(/\/$/, "");
+  const logoUrl = `${appBase}/StoreLogo_sm.png`;
 
   return `
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -203,6 +209,9 @@ export function generateWelcomeEmailHtml(params: SystemeWelcomeEmailParams): str
   <div class="email-container">
     <!-- Header -->
     <div class="header">
+      <div style="margin: 0 auto 16px auto; width: 64px; height: 64px; border-radius: 50%; border: 3px solid #f59e0b; overflow: hidden; background-color: #ffffff;">
+        <img src="${logoUrl}" alt="UET Lahore Logo" width="64" height="64" style="display: block; width: 64px; height: 64px; border-radius: 50%; object-fit: cover;" border="0" />
+      </div>
       <div class="badge">UET Official Assessment System</div>
       <h1 class="title">Welcome to UET Quiz Portal</h1>
       <p class="subtitle">University of Engineering & Technology, Lahore • Student Assessment Division</p>

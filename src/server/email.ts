@@ -550,10 +550,24 @@ export async function sendBrevoMonthlyReportEmail(params: SendMonthlyReportEmail
       .mobile-padding {
         padding: 22px 18px !important;
       }
+      .metric-row {
+        display: block !important;
+        width: 100% !important;
+      }
       .metric-cell {
         display: block !important;
         width: 100% !important;
-        margin-bottom: 8px !important;
+        margin-bottom: 10px !important;
+        box-sizing: border-box !important;
+        clear: both !important;
+      }
+      .metric-spacer, .metric-row-spacer {
+        display: none !important;
+        height: 0 !important;
+        width: 0 !important;
+        padding: 0 !important;
+        font-size: 0 !important;
+        line-height: 0 !important;
       }
     }
   </style>
@@ -647,7 +661,7 @@ export async function sendBrevoMonthlyReportEmail(params: SendMonthlyReportEmail
                 <tr>
                   <td style="padding-bottom: 22px;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                      <tr>
+                      <tr class="metric-row">
                         <!-- Metric 1: Tests Given -->
                         <td width="48%" class="metric-cell" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;" valign="top">
                           <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.05em; margin-bottom: 4px;">
@@ -657,7 +671,7 @@ export async function sendBrevoMonthlyReportEmail(params: SendMonthlyReportEmail
                             ${testsAttempted} <span style="font-size: 13px; font-weight: 500; color: #64748b;">test${testsAttempted !== 1 ? 's' : ''}</span>
                           </div>
                         </td>
-                        <td width="4%">&nbsp;</td>
+                        <td width="4%" class="metric-spacer">&nbsp;</td>
                         <!-- Metric 2: Average Score -->
                         <td width="48%" class="metric-cell" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;" valign="top">
                           <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.05em; margin-bottom: 4px;">
@@ -668,8 +682,8 @@ export async function sendBrevoMonthlyReportEmail(params: SendMonthlyReportEmail
                           </div>
                         </td>
                       </tr>
-                      <tr><td height="10" colspan="3"></td></tr>
-                      <tr>
+                      <tr class="metric-row-spacer"><td height="10" colspan="3"></td></tr>
+                      <tr class="metric-row">
                         <!-- Metric 3: Security Breaches -->
                         <td width="48%" class="metric-cell" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;" valign="top">
                           <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.05em; margin-bottom: 4px;">
@@ -679,7 +693,7 @@ export async function sendBrevoMonthlyReportEmail(params: SendMonthlyReportEmail
                             ${breaches} <span style="font-size: 12px; font-weight: 600; color: ${breaches > 0 ? '#b91c1c' : '#047857'};">(${breaches === 0 ? 'Clean' : 'Flagged'})</span>
                           </div>
                         </td>
-                        <td width="4%">&nbsp;</td>
+                        <td width="4%" class="metric-spacer">&nbsp;</td>
                         <!-- Metric 4: Final Standing -->
                         <td width="48%" class="metric-cell" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;" valign="top">
                           <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.05em; margin-bottom: 4px;">

@@ -1688,8 +1688,21 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
                       {/* Header Bar */}
                       <div className="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-xl">🏛️</span>
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-full border-2 border-indigo-200 overflow-hidden bg-white shadow-sm flex items-center justify-center flex-shrink-0">
+                            <img
+                              src="/StoreLogo_sm.png"
+                              alt="UET Lahore Logo"
+                              className="w-full h-full object-cover"
+                              referrerPolicy="no-referrer"
+                              onError={(e) => {
+                                (e.target as HTMLElement).style.display = 'none';
+                                if ((e.target as HTMLElement).parentElement) {
+                                  (e.target as HTMLElement).parentElement!.innerHTML = '<span class="text-xl">🏛️</span>';
+                                }
+                              }}
+                            />
+                          </div>
                           <div>
                             <div className="text-sm font-bold text-slate-900 leading-tight">
                               UET Lahore
@@ -1779,9 +1792,22 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                           </p>
 
                           {/* Sign-off */}
-                          <div className="text-xs text-slate-600 pt-1">
-                            Best regards,<br />
-                            <strong className="text-slate-900">Academic Support & Integrity Team</strong>
+                          <div className="text-xs text-slate-600 pt-2 border-t border-slate-100">
+                            <p className="mb-2">Best regards,</p>
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-full border border-slate-300 overflow-hidden bg-white shadow-xs flex items-center justify-center flex-shrink-0">
+                                <img
+                                  src="/StoreLogo_sm.png"
+                                  alt="UET Logo"
+                                  className="w-full h-full object-cover"
+                                  referrerPolicy="no-referrer"
+                                />
+                              </div>
+                              <div>
+                                <strong className="text-slate-900 block text-xs">Academic Support & Integrity Team</strong>
+                                <span className="text-[10px] text-slate-500">University of Engineering and Technology Lahore</span>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       ) : (
@@ -1863,9 +1889,22 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                           </p>
 
                           {/* Sign-off */}
-                          <div className="text-xs text-slate-600 pt-1">
-                            Best regards,<br />
-                            <strong className="text-slate-900">Academic Support & Integrity Team</strong>
+                          <div className="text-xs text-slate-600 pt-2 border-t border-slate-100">
+                            <p className="mb-2">Best regards,</p>
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-full border border-slate-300 overflow-hidden bg-white shadow-xs flex items-center justify-center flex-shrink-0">
+                                <img
+                                  src="/StoreLogo_sm.png"
+                                  alt="UET Logo"
+                                  className="w-full h-full object-cover"
+                                  referrerPolicy="no-referrer"
+                                />
+                              </div>
+                              <div>
+                                <strong className="text-slate-900 block text-xs">Academic Support & Integrity Team</strong>
+                                <span className="text-[10px] text-slate-500">University of Engineering and Technology Lahore</span>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       )}
