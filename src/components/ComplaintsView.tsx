@@ -1,6 +1,6 @@
-import { useState, useEffect, FormEvent, MouseEvent } from "react";
+import { useState, useEffect, useMemo, FormEvent, MouseEvent } from "react";
 import { api } from "../lib/api";
-import { Complaint, ComplaintCategory, ComplaintStatus, UserProfile, Quiz, Section } from "../types";
+import { Complaint, ComplaintCategory, ComplaintStatus, UserProfile, Quiz, Section, Submission } from "../types";
 import { 
   MessageSquareWarning, 
   Search, 
@@ -49,6 +49,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter & Search states
@@ -154,16 +155,18 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [complaintList, quizList, secList, userList] = await Promise.all([
+      const [complaintList, quizList, secList, userList, subList] = await Promise.all([
         api.getComplaints(isStudent ? { studentId: currentUser.uid, studentEmail: currentUser.email } : undefined),
         api.getQuizzes(),
         api.getSections(),
-        api.getUsers()
+        api.getUsers(),
+        isProfessor ? api.getSubmissions({ professorId: currentUser.uid }) : Promise.resolve([])
       ]);
       setComplaints(complaintList);
       setQuizzes(quizList);
       setSections(secList);
       setAllUsers(userList);
+      setSubmissions(subList);
     } catch (err) {
       console.error("Failed to load complaints data:", err);
     } finally {
@@ -383,13 +386,178 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     }
   };
 
-  // Filter visible sections and managed user accounts based on Super Admin vs Standard Admin
-  const visibleSections = isSuperAdmin 
-    ? sections 
-    : sections.filter(s => s.adminUid === currentUser.uid);
+  // Set of all section IDs and names associated with this professor
+  const profSectionSet = useMemo(() => {
+    const set = new Set<string>();
+    
+    // 1. Direct assigned sections on professor profile
+    (currentUser.assignedSections || []).forEach(s => {
+      if (s) set.add(s.trim().toLowerCase());
+    });
+    (currentUser.sections || []).forEach(s => {
+      if (s) set.add(s.trim().toLowerCase());
+    });
 
-  const visibleSectionIds = new Set(visibleSections.map(s => s.id));
-  const visibleSectionNames = new Set(visibleSections.map(s => s.name.trim().toLowerCase()));
+    // 2. Sections created by this professor in the system
+    sections.forEach(s => {
+      if (s.adminUid === currentUser.uid) {
+        if (s.id) set.add(s.id.trim().toLowerCase());
+        if (s.name) set.add(s.name.trim().toLowerCase());
+      }
+      if (set.has(s.id.trim().toLowerCase()) || set.has(s.name.trim().toLowerCase())) {
+        set.add(s.id.trim().toLowerCase());
+        set.add(s.name.trim().toLowerCase());
+      }
+    });
+
+    // 3. Sections targeted by quizzes created by this professor
+    quizzes.forEach(q => {
+      if (q.professorId === currentUser.uid || q.creatorId === currentUser.uid) {
+        if (q.targetSection && q.targetSection !== "All") {
+          set.add(q.targetSection.trim().toLowerCase());
+        }
+        (q.targetSections || []).forEach(sec => {
+          if (sec && sec !== "All") {
+            set.add(sec.trim().toLowerCase());
+          }
+        });
+      }
+    });
+
+    return set;
+  }, [currentUser, sections, quizzes]);
+
+  // Map section ID to readable Section Name
+  const sectionIdToNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    sections.forEach(s => {
+      if (s.id) {
+        map.set(s.id, s.name);
+        map.set(s.id.trim().toLowerCase(), s.name);
+      }
+      if (s.name) {
+        map.set(s.name.trim().toLowerCase(), s.name);
+      }
+    });
+    return map;
+  }, [sections]);
+
+  const getSectionDisplayName = (secIdOrName?: string, studentId?: string, studentEmail?: string) => {
+    let target = secIdOrName;
+    if (!target && (studentId || studentEmail)) {
+      const student = allUsers.find(u => u.uid === studentId || (studentEmail && u.email.trim().toLowerCase() === studentEmail.trim().toLowerCase()));
+      if (student?.sections && student.sections.length > 0) {
+        target = student.sections[0];
+      }
+    }
+    if (!target) return "";
+
+    // 1. Direct match in ID map
+    if (sectionIdToNameMap.has(target)) {
+      return sectionIdToNameMap.get(target)!;
+    }
+    if (sectionIdToNameMap.has(target.trim().toLowerCase())) {
+      return sectionIdToNameMap.get(target.trim().toLowerCase())!;
+    }
+
+    // 2. Direct match in sections array
+    const found = sections.find(s => 
+      s.id === target || 
+      s.id.toLowerCase() === target.toLowerCase() ||
+      s.name.trim().toLowerCase() === target.trim().toLowerCase()
+    );
+    if (found) return found.name;
+
+    // 3. Check student's enrolled sections
+    if (studentId || studentEmail) {
+      const student = allUsers.find(u => u.uid === studentId || (studentEmail && u.email.trim().toLowerCase() === studentEmail.trim().toLowerCase()));
+      if (student?.sections && student.sections.length > 0) {
+        for (const sId of student.sections) {
+          if (sectionIdToNameMap.has(sId)) return sectionIdToNameMap.get(sId)!;
+          const match = sections.find(s => s.id === sId || s.name.trim().toLowerCase() === sId.trim().toLowerCase());
+          if (match) return match.name;
+        }
+      }
+    }
+
+    return target;
+  };
+
+  // Filter visible sections and managed user accounts based on Super Admin vs Professor vs Standard Admin
+  const visibleSections = useMemo(() => {
+    if (isSuperAdmin) return sections;
+    if (isProfessor) {
+      return sections.filter(s => 
+        profSectionSet.has(s.id.trim().toLowerCase()) || 
+        profSectionSet.has(s.name.trim().toLowerCase()) || 
+        s.adminUid === currentUser.uid
+      );
+    }
+    return sections.filter(s => s.adminUid === currentUser.uid);
+  }, [sections, isSuperAdmin, isProfessor, profSectionSet, currentUser.uid]);
+
+  const visibleSectionIds = useMemo(() => new Set(visibleSections.map(s => s.id)), [visibleSections]);
+  const visibleSectionNames = useMemo(() => new Set(visibleSections.map(s => s.name.trim().toLowerCase())), [visibleSections]);
+
+  // Filter students who are registered with this professor / faculty
+  const registeredStudents = useMemo(() => {
+    const allStudents = allUsers.filter(u => (u.role === "student" || !u.role) && u.email !== currentUser.email);
+
+    // If current user is a professor, restrict strictly to students registered with this professor
+    if (isProfessor) {
+      const submissionStudentUids = new Set(submissions.map(s => s.studentId));
+      const submissionStudentEmails = new Set(submissions.map(s => s.studentEmail.trim().toLowerCase()));
+
+      return allStudents.filter(student => {
+        // 1. Student has section matching professor's sections
+        const matchesSection = (student.sections || []).some(sec => 
+          profSectionSet.has(sec.trim().toLowerCase()) ||
+          visibleSectionIds.has(sec) ||
+          visibleSectionNames.has(sec.trim().toLowerCase())
+        );
+        if (matchesSection) return true;
+
+        // 2. Student created or managed by this professor
+        if ((student.allowedAdminUids || []).includes(currentUser.uid)) {
+          return true;
+        }
+
+        // 3. Student has submitted an assessment for this professor
+        if (submissionStudentUids.has(student.uid) || submissionStudentEmails.has(student.email.trim().toLowerCase())) {
+          return true;
+        }
+
+        return false;
+      }).sort((a, b) => (a.email || "").localeCompare(b.email || ""));
+    }
+
+    // If standard admin (not super admin), restrict to students in their managed sections or allowedAdminUids
+    if (isAdmin && !isSuperAdmin) {
+      return allStudents.filter(student => {
+        const matchesSection = (student.sections || []).some(sec => 
+          visibleSectionIds.has(sec) || visibleSectionNames.has(sec.trim().toLowerCase())
+        );
+        const matchesAdmin = (student.allowedAdminUids || []).includes(currentUser.uid);
+        return matchesSection || matchesAdmin;
+      }).sort((a, b) => (a.email || "").localeCompare(b.email || ""));
+    }
+
+    // Super Admin: if super admin has assignedSections, prioritize them; otherwise all students
+    if (isSuperAdmin && profSectionSet.size > 0) {
+      const profFiltered = allStudents.filter(student => 
+        (student.sections || []).some(sec => 
+          profSectionSet.has(sec.trim().toLowerCase()) ||
+          visibleSectionIds.has(sec) ||
+          visibleSectionNames.has(sec.trim().toLowerCase())
+        )
+      );
+      if (profFiltered.length > 0) {
+        return profFiltered.sort((a, b) => (a.email || "").localeCompare(b.email || ""));
+      }
+    }
+
+    return allStudents.sort((a, b) => (a.email || "").localeCompare(b.email || ""));
+  }, [allUsers, currentUser, isProfessor, isAdmin, isSuperAdmin, profSectionSet, visibleSectionIds, visibleSectionNames, submissions]);
 
   // Determine allowed complaints based on role & ownership
   const accessibleComplaints = complaints.filter(c => {
@@ -505,7 +673,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
       "Subject": c.subject,
       "Category": c.category.toUpperCase().replace("_", " "),
       "Related Quiz": c.quizTitle || "N/A",
-      "Section": c.sectionId || "N/A",
+      "Section": getSectionDisplayName(c.sectionId, c.studentId, c.studentEmail) || "N/A",
       "Status": c.status.toUpperCase().replace("_", " "),
       "Description": c.description,
       "Admin Resolution Remark": c.adminResponse || "None",
@@ -1039,8 +1207,10 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 <div>
                   <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Filed Timestamp</p>
                   <p className="text-slate-200 mt-0.5">{new Date(selectedComplaint.createdAt).toLocaleString()}</p>
-                  {selectedComplaint.sectionId && (
-                    <p className="text-[11px] text-indigo-400 mt-0.5">Section: {selectedComplaint.sectionId}</p>
+                  {getSectionDisplayName(selectedComplaint.sectionId, selectedComplaint.studentId, selectedComplaint.studentEmail) && (
+                    <p className="text-[11px] text-indigo-400 mt-0.5">
+                      Section: <span className="font-semibold text-slate-200">{getSectionDisplayName(selectedComplaint.sectionId, selectedComplaint.studentId, selectedComplaint.studentEmail)}</span>
+                    </p>
                   )}
                 </div>
                 {selectedComplaint.quizTitle && (
@@ -1373,9 +1543,16 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             {/* Scrollable Form Body */}
             <form onSubmit={handleSubmitComplaint} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-300">
-                  Select Email <span className="text-rose-400">*</span>
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-300">
+                    Select Email <span className="text-rose-400">*</span>
+                  </label>
+                  {isProfessor && (
+                    <span className="text-[10px] text-amber-400 font-medium">
+                      {registeredStudents.length} registered candidate{registeredStudents.length !== 1 ? 's' : ''}
+                    </span>
+                  )}
+                </div>
                 <select
                   required
                   value={formData.studentId}
@@ -1388,14 +1565,16 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                       Myself ({currentUser.email})
                     </option>
                   )}
-                  {allUsers
-                    .filter(u => (u.role === "student" || !u.role) && u.email !== currentUser.email)
-                    .sort((a, b) => (a.email || "").localeCompare(b.email || ""))
-                    .map(u => (
-                      <option key={u.uid} value={u.uid}>
-                        {u.email}
-                      </option>
-                    ))}
+                  {registeredStudents.length === 0 && (
+                    <option value="" disabled>
+                      No registered students found in your section(s)
+                    </option>
+                  )}
+                  {registeredStudents.map(u => (
+                    <option key={u.uid} value={u.uid}>
+                      {u.email}
+                    </option>
+                  ))}
                 </select>
               </div>
 
