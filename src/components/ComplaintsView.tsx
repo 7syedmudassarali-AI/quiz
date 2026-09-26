@@ -152,14 +152,14 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     }
   };
 
-  const loadData = async () => {
+  const loadData = async (forceRefresh: boolean = false) => {
     try {
       setLoading(true);
       const [complaintList, quizList, secList, userList, subList] = await Promise.all([
         api.getComplaints(isStudent ? { studentId: currentUser.uid, studentEmail: currentUser.email } : undefined),
         api.getQuizzes(),
-        api.getSections(),
-        api.getUsers(),
+        api.getSections(forceRefresh),
+        isStudent ? Promise.resolve([]) : api.getUsers(forceRefresh),
         isProfessor ? api.getSubmissions({ professorId: currentUser.uid }) : Promise.resolve([])
       ]);
       setComplaints(complaintList);
@@ -813,7 +813,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
           <div className="pt-2 flex justify-center">
             <button
               id="btn-student-refresh-complaints"
-              onClick={loadData}
+              onClick={() => loadData(true)}
               disabled={loading}
               className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-850 text-slate-200 hover:text-white font-bold rounded-xl border border-slate-700 transition-all text-xs flex items-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
             >
@@ -875,7 +875,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
           )}
 
           <button
-            onClick={loadData}
+            onClick={() => loadData(true)}
             className="p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl border border-slate-800 transition-colors"
             title="Refresh tickets"
           >

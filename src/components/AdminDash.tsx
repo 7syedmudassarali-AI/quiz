@@ -84,12 +84,12 @@ export default function AdminDash({ user }: Props) {
     cloudflareD1: { status: "checking", error: null }
   });
 
-  const loadData = async () => {
+  const loadData = async (forceRefresh: boolean = false) => {
     try {
-      setLoading(true);
+      if (users.length === 0) setLoading(true);
       const [uList, sList] = await Promise.all([
-        api.getUsers(),
-        api.getSections()
+        api.getUsers(forceRefresh),
+        api.getSections(forceRefresh)
       ]);
       setUsers(uList);
       if (isOwner) {
@@ -167,7 +167,7 @@ export default function AdminDash({ user }: Props) {
         createdAt: Date.now() 
       });
       setNewSectionName("");
-      loadData();
+      loadData(true);
     } catch (err: any) {
       setSectionError("Failed to establish section protocol.");
       console.error(err);
@@ -186,7 +186,7 @@ export default function AdminDash({ user }: Props) {
     try {
       await api.deleteSection(sectionId);
       setSectionToDelete(null);
-      loadData();
+      loadData(true);
     } catch (err) {
       console.error(err);
     }
@@ -244,7 +244,7 @@ export default function AdminDash({ user }: Props) {
       setNewUserEmail("");
       setNewUserPass("");
       setNewName("");
-      loadData();
+      loadData(true);
       alert("Account active and registered in the portal registry.");
     } catch (err: any) {
       console.error(err);
@@ -357,7 +357,7 @@ export default function AdminDash({ user }: Props) {
           }
 
           alert(`Bulk Enrollment Finalized. Success: ${successCount}`);
-          loadData();
+          loadData(true);
           if (fileInputRef.current) fileInputRef.current.value = "";
         } catch (err) {
           setBulkUploadError("Data parsing failure.");
@@ -448,7 +448,7 @@ export default function AdminDash({ user }: Props) {
           }
 
           alert(`Bulk Student Delete Finalized. Successfully Deleted: ${successCount}`);
-          loadData();
+          loadData(true);
           if (bulkDeleteFileInputRef.current) bulkDeleteFileInputRef.current.value = "";
         } catch (err) {
           setBulkDeleteError("Data parsing failure.");
@@ -485,14 +485,14 @@ export default function AdminDash({ user }: Props) {
             allowedAdminUids: remainingAdmins
           });
           setUserDeleteConfirm(null);
-          loadData();
+          loadData(true);
           return;
         }
       }
 
       await api.deleteUser(uid);
       setUserDeleteConfirm(null);
-      loadData();
+      loadData(true);
     } catch (err) {
       console.error(err);
     }
@@ -507,8 +507,8 @@ export default function AdminDash({ user }: Props) {
         ? (u.sections || []).filter(s => s !== sectionId)
         : [...(u.sections || []), sectionId];
         
+      setUsers(prev => prev.map(item => item.uid === uid ? { ...item, sections: newSections } : item));
       await api.saveUser({ ...u, sections: newSections });
-      loadData();
     } catch (err) {
       console.error(err);
     }
@@ -520,11 +520,12 @@ export default function AdminDash({ user }: Props) {
       const u = users.find(x => x.uid === uid);
       if (!u) return;
       
+      const newAssigned = [...(u.assignedSections || []), sectionId];
+      setUsers(prev => prev.map(item => item.uid === uid ? { ...item, assignedSections: newAssigned } : item));
       await api.saveUser({ 
         ...u, 
-        assignedSections: [...(u.assignedSections || []), sectionId]
+        assignedSections: newAssigned
       });
-      loadData();
     } catch (err) {
       console.error(err);
     }
@@ -535,11 +536,12 @@ export default function AdminDash({ user }: Props) {
       const u = users.find(x => x.uid === uid);
       if (!u) return;
       
+      const newAssigned = (u.assignedSections || []).filter(s => s !== sectionId);
+      setUsers(prev => prev.map(item => item.uid === uid ? { ...item, assignedSections: newAssigned } : item));
       await api.saveUser({ 
         ...u, 
-        assignedSections: (u.assignedSections || []).filter(s => s !== sectionId)
+        assignedSections: newAssigned
       });
-      loadData();
     } catch (err) {
       console.error(err);
     }
@@ -613,7 +615,7 @@ export default function AdminDash({ user }: Props) {
       await Promise.all(promises);
       setSelectedUserIds([]);
       setBulkSections([]);
-      loadData();
+      loadData(true);
       alert(`Successfully assigned section(s) to ${selectedUserIds.length} account(s).`);
     } catch (err) {
       console.error(err);
@@ -650,7 +652,7 @@ export default function AdminDash({ user }: Props) {
       await Promise.all(promises);
       setSelectedUserIds([]);
       setBulkSections([]);
-      loadData();
+      loadData(true);
       alert(`Successfully unassigned section(s) from ${selectedUserIds.length} account(s).`);
     } catch (err) {
       console.error(err);
@@ -702,7 +704,7 @@ export default function AdminDash({ user }: Props) {
         }
       }
       setSelectedUserIds([]);
-      await loadData();
+      await loadData(true);
       if (failedCount === 0) {
         alert(`Successfully deleted all ${successCount} student profiles from the university registry.`);
       } else {

@@ -150,12 +150,12 @@ University of Engineering and Technology, Lahore`;
     currentUser.email.trim().toLowerCase() === "7syedmudassarali@gmail.com" ||
     currentUser.email.trim().toLowerCase() === "syed.mudassaralishah13@gmail.com";
 
-  const loadData = async () => {
+  const loadData = async (forceRefresh: boolean = false) => {
     try {
-      setLoading(true);
+      if (users.length === 0) setLoading(true);
       const [uList, sList] = await Promise.all([
-        api.getUsers(),
-        api.getSections()
+        api.getUsers(forceRefresh),
+        api.getSections(forceRefresh)
       ]);
       setUsers(uList);
       setSections(sList);
@@ -259,7 +259,7 @@ University of Engineering and Technology, Lahore`;
         </div>
 
         <button
-          onClick={loadData}
+          onClick={() => loadData(true)}
           disabled={loading}
           className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl border border-slate-800 transition-all text-xs font-bold flex items-center gap-2 self-start sm:self-auto cursor-pointer shadow-sm disabled:opacity-50"
         >

@@ -56,13 +56,13 @@ export default function AverageCheatingView({ currentUser }: Props) {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh: boolean = false) => {
     try {
       setLoading(true);
       const [qList, sList, uList, subList] = await Promise.all([
         api.getQuizzes(isAdmin ? undefined : currentUser.uid),
-        api.getSections(),
-        api.getUsers(),
+        api.getSections(forceRefresh),
+        api.getUsers(forceRefresh),
         api.getSubmissions({ professorId: isAdmin ? undefined : currentUser.uid })
       ]);
       // Only retain submissions for quizzes that currently exist in the professor panel (stand-down quizzes are kept; deleted quizzes are excluded)
@@ -81,6 +81,18 @@ export default function AverageCheatingView({ currentUser }: Props) {
     }
   }, [isAdmin, currentUser.uid]);
 
+  const refreshBreachSubmissions = useCallback(async () => {
+    try {
+      const subList = await api.getSubmissions({ professorId: isAdmin ? undefined : currentUser.uid });
+      setAllSubmissions(prev => {
+        const currentQuizIds = new Set(quizzes.map(q => q.id));
+        return currentQuizIds.size > 0 ? subList.filter(s => currentQuizIds.has(s.quizId)) : subList;
+      });
+    } catch (err) {
+      console.warn("AverageCheatingView periodic poll failed:", err);
+    }
+  }, [isAdmin, currentUser.uid, quizzes]);
+
   useEffect(() => {
     if (!isFaculty) {
       setLoading(false);
@@ -88,10 +100,10 @@ export default function AverageCheatingView({ currentUser }: Props) {
     }
     loadData();
     const interval = setInterval(() => {
-      loadData();
+      refreshBreachSubmissions();
     }, 6000);
     return () => clearInterval(interval);
-  }, [loadData, isFaculty]);
+  }, [loadData, refreshBreachSubmissions, isFaculty]);
 
   const handleClearBreach = async (subId: string) => {
     if (!subId) return;
@@ -460,15 +472,6 @@ export default function AverageCheatingView({ currentUser }: Props) {
         </div>
 
         {/* Global Filter Toolbar */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={loadData}
-            className="p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl border border-slate-800 transition-colors"
-            title="Refresh analytics"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
       </div>
 
       {/* Notice if admin has not created any sections yet */}

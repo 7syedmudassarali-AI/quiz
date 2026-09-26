@@ -68,14 +68,14 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
   const years = [2024, 2025, 2026, 2027];
 
-  const loadData = async () => {
+  const loadData = async (forceRefresh: boolean = false) => {
     try {
-      setLoading(true);
+      if (users.length === 0) setLoading(true);
       const [qList, sList, uList, secList] = await Promise.all([
         api.getQuizzes(),
         api.getSubmissions(),
-        api.getUsers(),
-        api.getSections()
+        api.getUsers(forceRefresh),
+        api.getSections(forceRefresh)
       ]);
       const activeQuizIdSet = new Set(qList.map(q => q.id));
       const validSubmissions = sList.filter(s => activeQuizIdSet.has(s.quizId));
@@ -567,7 +567,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
           </button>
 
           <button
-            onClick={loadData}
+            onClick={() => loadData(true)}
             className="p-2 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl border border-slate-800 transition-colors"
             title="Refresh records"
           >

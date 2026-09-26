@@ -41,13 +41,13 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<"all" | "above_avg" | "has_feedback">("all");
 
-  const loadData = async () => {
+  const loadData = async (forceRefresh: boolean = false) => {
     setLoading(true);
     try {
       const [quizData, secData, userData] = await Promise.all([
         api.getQuizzes(),
-        api.getSections(),
-        api.getUsers()
+        api.getSections(forceRefresh),
+        api.getUsers(forceRefresh)
       ]);
 
       setQuizzes(quizData);
@@ -216,7 +216,7 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={loadData}
+            onClick={() => loadData(true)}
             disabled={loading}
             className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold border border-slate-800 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
             title="Refresh grade records"

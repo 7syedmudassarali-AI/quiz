@@ -104,12 +104,12 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
     accessCode: ""
   });
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh: boolean = false) => {
     try {
       const [qData, sList, uList, subList, perms] = await Promise.all([
         api.getQuizzes(isAdmin ? undefined : user.uid),
-        api.getSections(),
-        api.getUsers(),
+        api.getSections(forceRefresh),
+        api.getUsers(forceRefresh),
         api.getSubmissions({ professorId: isAdmin ? undefined : user.uid }),
         api.getAccessPermissions()
       ]);
@@ -373,13 +373,28 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
     });
   };
 
+  const refreshLiveAssessments = useCallback(async () => {
+    try {
+      const [qData, subList] = await Promise.all([
+        api.getQuizzes(isAdmin ? undefined : user.uid),
+        api.getSubmissions({ professorId: isAdmin ? undefined : user.uid })
+      ]);
+      setQuizzes(qData);
+      const quizIds = new Set(qData.map(q => q.id));
+      const filteredSubList = subList.filter(sub => quizIds.has(sub.quizId));
+      setAllSubmissions(filteredSubList);
+    } catch (err) {
+      console.warn("Live assessment poll error:", err);
+    }
+  }, [isAdmin, user.uid]);
+
   useEffect(() => {
     loadData();
     const interval = setInterval(() => {
-      loadData();
-    }, 4000);
+      refreshLiveAssessments();
+    }, 5000);
     return () => clearInterval(interval);
-  }, [loadData]);
+  }, [loadData, refreshLiveAssessments]);
 
   useEffect(() => {
     const timer = setInterval(async () => {

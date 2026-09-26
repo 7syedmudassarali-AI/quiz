@@ -18,6 +18,36 @@ import { offlineStorage } from "./offlineStorage";
 
 let isD1Healthy = true;
 
+// In-memory cache with safe invalidation strategy to prevent unnecessary duplicate D1 reads
+let cachedUsers: UserProfile[] | null = null;
+let cachedUsersTime = 0;
+let inFlightUsersPromise: Promise<UserProfile[]> | null = null;
+
+let cachedProfessors: UserProfile[] | null = null;
+let cachedProfessorsTime = 0;
+let inFlightProfessorsPromise: Promise<UserProfile[]> | null = null;
+
+let cachedSections: Section[] | null = null;
+let cachedSectionsTime = 0;
+let inFlightSectionsPromise: Promise<Section[]> | null = null;
+
+const CACHE_TTL_MS = 30000; // 30-second TTL prevents repeated bursts while keeping data fresh
+
+export function invalidateUsersCache() {
+  cachedUsers = null;
+  cachedUsersTime = 0;
+  inFlightUsersPromise = null;
+  cachedProfessors = null;
+  cachedProfessorsTime = 0;
+  inFlightProfessorsPromise = null;
+}
+
+export function invalidateSectionsCache() {
+  cachedSections = null;
+  cachedSectionsTime = 0;
+  inFlightSectionsPromise = null;
+}
+
 function markD1Healthy(healthy: boolean) {
   if (isD1Healthy !== healthy) {
     isD1Healthy = healthy;
@@ -263,6 +293,7 @@ export const api = {
   },
 
   async saveUser(profile: UserProfile): Promise<void> {
+    invalidateUsersCache();
     const emailLower = profile.email ? profile.email.trim().toLowerCase() : "";
     await writeWithSync(
       async () => {},
@@ -303,7 +334,7 @@ export const api = {
         } else {
           rows = await d1Query("SELECT * FROM quizzes ORDER BY createdAt DESC");
         }
-        return rows.map(mapQuiz).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        return rows.map(mapQuiz);
       },
       []
     );
@@ -467,29 +498,60 @@ export const api = {
   },
 
   // Admin / Sections
-  async getUsers(): Promise<UserProfile[]> {
-    return runWithFailover(
-      async () => [],
+  async getUsers(forceRefresh = false): Promise<UserProfile[]> {
+    const now = Date.now();
+    if (!forceRefresh && cachedUsers && (now - cachedUsersTime < CACHE_TTL_MS)) {
+      return cachedUsers;
+    }
+    if (!forceRefresh && inFlightUsersPromise) {
+      return inFlightUsersPromise;
+    }
+
+    inFlightUsersPromise = runWithFailover(
+      async () => cachedUsers || [],
       async () => {
         const rows = await d1Query("SELECT * FROM users ORDER BY createdAt DESC");
-        return rows.map(mapUser).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const users = rows.map(mapUser);
+        cachedUsers = users;
+        cachedUsersTime = Date.now();
+        return users;
       },
-      []
-    );
+      cachedUsers || []
+    ).finally(() => {
+      inFlightUsersPromise = null;
+    });
+
+    return inFlightUsersPromise;
   },
 
-  async getProfessors(): Promise<UserProfile[]> {
-    return runWithFailover(
-      async () => [],
+  async getProfessors(forceRefresh = false): Promise<UserProfile[]> {
+    const now = Date.now();
+    if (!forceRefresh && cachedProfessors && (now - cachedProfessorsTime < CACHE_TTL_MS)) {
+      return cachedProfessors;
+    }
+    if (!forceRefresh && inFlightProfessorsPromise) {
+      return inFlightProfessorsPromise;
+    }
+
+    inFlightProfessorsPromise = runWithFailover(
+      async () => cachedProfessors || [],
       async () => {
         const rows = await d1Query("SELECT * FROM users WHERE role = 'professor' ORDER BY createdAt DESC");
-        return rows.map(mapUser).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const profs = rows.map(mapUser);
+        cachedProfessors = profs;
+        cachedProfessorsTime = Date.now();
+        return profs;
       },
-      []
-    );
+      cachedProfessors || []
+    ).finally(() => {
+      inFlightProfessorsPromise = null;
+    });
+
+    return inFlightProfessorsPromise;
   },
 
   async deleteUser(uid: string): Promise<void> {
+    invalidateUsersCache();
     await writeWithSync(
       async () => {},
       async () => {
@@ -514,18 +576,34 @@ export const api = {
     );
   },
 
-  async getSections(): Promise<Section[]> {
-    return runWithFailover(
-      async () => [],
+  async getSections(forceRefresh = false): Promise<Section[]> {
+    const now = Date.now();
+    if (!forceRefresh && cachedSections && (now - cachedSectionsTime < CACHE_TTL_MS)) {
+      return cachedSections;
+    }
+    if (!forceRefresh && inFlightSectionsPromise) {
+      return inFlightSectionsPromise;
+    }
+
+    inFlightSectionsPromise = runWithFailover(
+      async () => cachedSections || [],
       async () => {
         const rows = await d1Query("SELECT * FROM academic_sections ORDER BY createdAt DESC");
-        return rows.map(mapSection).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const sections = rows.map(mapSection);
+        cachedSections = sections;
+        cachedSectionsTime = Date.now();
+        return sections;
       },
-      []
-    );
+      cachedSections || []
+    ).finally(() => {
+      inFlightSectionsPromise = null;
+    });
+
+    return inFlightSectionsPromise;
   },
 
   async saveSection(section: Section): Promise<void> {
+    invalidateSectionsCache();
     await writeWithSync(
       async () => {},
       async () => {
@@ -538,6 +616,7 @@ export const api = {
   },
 
   async deleteSection(id: string): Promise<void> {
+    invalidateSectionsCache();
     await writeWithSync(
       async () => {},
       async () => {
@@ -555,7 +634,12 @@ export const api = {
           const rows = await d1Query("SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT ?", [limit]);
           const d1Logs = rows.map(mapLog);
 
-          // If database logs are empty or sparse, supplement with auto-derived audit logs from submissions, quizzes, and users
+          // If activity_logs table already contains records, return them directly without heavy multi-table queries
+          if (d1Logs.length >= 10) {
+            return d1Logs.slice(0, limit);
+          }
+
+          // If database logs are empty or sparse (< 10), supplement with auto-derived audit logs from submissions, quizzes, and users
           const autoLogs: ActivityLog[] = [];
           
           try {
@@ -1319,7 +1403,10 @@ export const api = {
       userRole: "admin",
       severity: "warning"
     });
-  }
+  },
+
+  invalidateUsersCache,
+  invalidateSectionsCache
 };
 
 export function getDynamicAccessCode(quizId: string, deployedAt?: number, currentTime?: number): string {

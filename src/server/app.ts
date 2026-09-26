@@ -199,7 +199,15 @@ const tables = [
     createdAt INTEGER,
     createdBy TEXT,
     expiresAt INTEGER
-  )`
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_users_createdAt ON users(createdAt DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)`,
+  `CREATE INDEX IF NOT EXISTS idx_quizzes_createdAt ON quizzes(createdAt DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_submissions_submittedAt ON submissions(submittedAt DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_submissions_quizId ON submissions(quizId)`,
+  `CREATE INDEX IF NOT EXISTS idx_submissions_studentId ON submissions(studentId)`,
+  `CREATE INDEX IF NOT EXISTS idx_submissions_professorId ON submissions(professorId)`,
+  `CREATE INDEX IF NOT EXISTS idx_academic_sections_createdAt ON academic_sections(createdAt DESC)`
 ];
 
 let isInitialized = false;
