@@ -203,10 +203,10 @@ export default function Login() {
         initial={{ opacity: 0, x: 20 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.4, delay: 0.15 }}
-        className="max-w-xs sm:max-w-[340px] md:max-w-[350px] w-full bg-slate-900 rounded-2xl md:rounded-[1.75rem] shadow-[0_40px_80px_-15px_rgba(0,0,0,0.8)] border border-slate-800 flex flex-col overflow-hidden relative my-auto z-10 shrink-0"
+        className="max-w-xs sm:max-w-[340px] md:max-w-[350px] w-full bg-slate-900 rounded-2xl md:rounded-[1.75rem] shadow-[0_40px_80px_-15px_rgba(0,0,0,0.8)] border border-slate-800 flex flex-col overflow-hidden relative my-auto z-10 shrink-0 -translate-y-4 sm:-translate-y-6 md:-translate-y-8"
       >
         {/* Identity Verification */}
-        <div className="w-full px-5 py-5 sm:px-6 sm:py-8 md:px-7 md:py-10 min-h-0 md:min-h-[500px] flex flex-col justify-center relative bg-slate-900">
+        <div className="w-full px-5 py-5 sm:px-6 sm:py-7 md:px-7 md:py-9 min-h-0 md:min-h-[480px] flex flex-col justify-center relative bg-slate-900">
           <div className="w-full mx-auto">
             <header className="mb-3.5 sm:mb-6 md:mb-8 text-center">
               <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-100 tracking-tight">
