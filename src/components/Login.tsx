@@ -179,7 +179,7 @@ export default function Login() {
         initial={{ opacity: 0, x: -25 }}
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.5, delay: 0.1 }}
-        className="w-full md:w-1/2 flex flex-col justify-center items-center md:items-start text-center md:text-left z-10 pt-28 sm:pt-32 md:pt-40 lg:pt-44 pb-6 md:pb-10 md:pr-8 lg:pr-12"
+        className="w-full md:w-1/2 flex flex-col justify-center items-center md:items-start text-center md:text-left z-10 pt-24 sm:pt-28 md:pt-32 lg:pt-36 pb-4 md:pb-8 md:pr-8 lg:pr-12"
       >
         <div className="max-w-xl">
           <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-[1.12]">
