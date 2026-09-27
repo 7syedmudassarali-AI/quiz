@@ -8,7 +8,7 @@ import {
 import { api } from "../lib/api";
 import { UserProfile } from "../types";
 import { motion, AnimatePresence } from "motion/react";
-import { GraduationCap, Mail, Loader2, Lock, ArrowRight, AlertTriangle, Key } from "lucide-react";
+import { Mail, Loader2, Lock, ArrowRight, AlertTriangle } from "lucide-react";
 
 const ADMIN_EMAIL = "7syedmudassarali@gmail.com";
 const ADMIN_INITIAL_PASS = "123456"; 
@@ -137,83 +137,117 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen w-screen overflow-y-auto md:overflow-hidden flex items-center justify-center bg-slate-950 p-4 md:p-6 font-sans">
-      <motion.div 
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
+    <div className="min-h-screen w-screen overflow-y-auto md:overflow-hidden flex flex-col md:flex-row items-center justify-between bg-slate-950 p-6 sm:p-10 md:pl-20 md:pr-14 lg:pl-24 lg:pr-24 font-sans relative">
+      {/* Background Video */}
+      <div className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none z-0">
+        <video
+          autoPlay
+          loop
+          muted
+          playsInline
+          poster="/videos/particles-fog-poster.jpg"
+          className="absolute inset-0 w-full h-full object-cover scale-105"
+        >
+          <source src="/videos/particles-fog.mp4" type="video/mp4" />
+          <source src="https://cdn.pixabay.com/video/2023/10/01/183140-870151796_medium.mp4" type="video/mp4" />
+        </video>
+        {/* Subtle dark overlays to ensure high contrast and text readability */}
+        <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-[1px]"></div>
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-slate-950/80"></div>
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/40 to-slate-950/85"></div>
+      </div>
+
+      {/* Top Left Corner / Mobile Centered: UET Logo */}
+      <motion.div
+        initial={{ opacity: 0, y: -15 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="max-w-md md:max-w-4xl w-full min-h-0 md:h-[520px] bg-slate-900 rounded-2xl md:rounded-[2rem] shadow-[0_40px_80px_-15px_rgba(0,0,0,0.8)] border border-slate-800 flex flex-col md:flex-row overflow-hidden relative my-auto"
+        className="absolute top-5 left-1/2 -translate-x-1/2 sm:top-8 md:top-8 md:left-20 lg:left-24 md:translate-x-0 z-20 flex justify-center"
       >
-        {/* Branding & Logo: Top on mobile, Left on desktop */}
-        <div className="w-full md:w-[42%] bg-[#0a182d] p-6 sm:p-8 md:p-12 flex flex-col items-center justify-center text-center relative overflow-hidden shrink-0 border-b md:border-b-0 md:border-r border-[#1a2744]">
-          <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-64 h-64 bg-indigo-600/10 rounded-full blur-3xl"></div>
-          <div className="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/2 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl"></div>
-          
-          {/* UET-style circular golden wreath ring container */}
-          <div className="relative mb-3 sm:mb-4 md:mb-8 z-10 p-0.5 sm:p-1 bg-gradient-to-tr from-amber-500 to-amber-300 rounded-full shadow-2xl">
-            <div className="bg-slate-900 p-3 sm:p-4 md:p-5 rounded-full backdrop-blur-md border border-slate-950 flex items-center justify-center">
-              <GraduationCap className="text-amber-400 w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12" />
-            </div>
-          </div>
-          
-          <div className="z-10">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight mb-1 uppercase leading-none">
-              UET <span className="text-amber-400">PORTAL</span>
-            </h1>
-            <p className="text-slate-400 text-[8px] sm:text-[9px] font-bold uppercase tracking-[0.25em] leading-relaxed max-w-[180px] mx-auto mt-1 md:mt-2">
-              University of Engineering & Technology
-            </p>
-          </div>
-
-          <div className="mt-12 space-y-2 z-10 hidden md:block">
-             <div className="h-0.5 w-12 bg-amber-400/30 mx-auto font-bold"></div>
-             <p className="text-indigo-400/70 text-[9px] font-mono tracking-widest uppercase">Academic Control v4.1</p>
-          </div>
+        <div className="relative">
+          <div className="absolute -inset-3 rounded-full bg-gradient-to-tr from-amber-500/10 via-indigo-500/15 to-transparent blur-xl"></div>
+          <img
+            src="https://lh3.googleusercontent.com/a/ACg8ocLYBgnKRXcgGVhrwhymVlJD15MOSsLKAG_3fYaT7HxysYIq2Jw=s432-c-no"
+            alt="UET Logo"
+            className="relative w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 lg:w-28 lg:h-28 object-contain rounded-full shadow-2xl drop-shadow-[0_10px_25px_rgba(0,0,0,0.8)] mx-auto md:mx-0"
+          />
         </div>
+      </motion.div>
 
-        {/* Identity Verification: Down on mobile, Right on desktop */}
-        <div className="w-full flex-1 p-6 sm:p-8 md:p-12 flex flex-col justify-center relative bg-slate-900">
-          <div className="w-full max-w-sm mx-auto">
-            <header className="mb-5 sm:mb-6 md:mb-10 text-center md:text-left">
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-100 tracking-tight">
+      {/* Left side Hero: Big bold professional university typography */}
+      <motion.div
+        initial={{ opacity: 0, x: -25 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.5, delay: 0.1 }}
+        className="w-full md:w-1/2 flex flex-col justify-center items-center md:items-start text-center md:text-left z-10 pt-28 sm:pt-32 md:pt-40 lg:pt-44 pb-6 md:pb-10 md:pr-8 lg:pr-12"
+      >
+        <div className="max-w-xl">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-[1.12]">
+            University of Engineering &amp; Technology, <span className="text-amber-400">Lahore</span>
+          </h1>
+
+          <div className="mt-3.5 sm:mt-5">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-indigo-200 to-slate-200">
+              Quiz Platform
+            </h2>
+          </div>
+
+          <p className="text-slate-400 text-xs sm:text-sm md:text-base mt-4 max-w-lg leading-relaxed font-normal">
+            Institutional examination environment with automated evaluation, secure integrity controls, and academic analytics.
+          </p>
+        </div>
+      </motion.div>
+
+      {/* Right side: Login Card */}
+      <motion.div 
+        initial={{ opacity: 0, x: 20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.4, delay: 0.15 }}
+        className="max-w-xs sm:max-w-[340px] md:max-w-[350px] w-full bg-slate-900 rounded-2xl md:rounded-[1.75rem] shadow-[0_40px_80px_-15px_rgba(0,0,0,0.8)] border border-slate-800 flex flex-col overflow-hidden relative my-auto z-10 shrink-0"
+      >
+        {/* Identity Verification */}
+        <div className="w-full px-5 py-5 sm:px-6 sm:py-8 md:px-7 md:py-10 min-h-0 md:min-h-[500px] flex flex-col justify-center relative bg-slate-900">
+          <div className="w-full mx-auto">
+            <header className="mb-3.5 sm:mb-6 md:mb-8 text-center">
+              <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-100 tracking-tight">
                 {isLogin ? "Sign In" : "Register"}
               </h2>
-              <p className="text-slate-500 text-[10px] sm:text-xs mt-1 sm:mt-2 uppercase tracking-[0.1em] font-bold">
+              <p className="text-slate-500 text-[9px] sm:text-[10px] md:text-xs mt-1 sm:mt-1.5 md:mt-2 uppercase tracking-[0.12em] font-bold">
                 {isLogin ? "Enter your details to sign in" : "Create a new account to begin"}
               </p>
             </header>
 
-            <form onSubmit={handleAuth} className="space-y-4 md:space-y-6">
-              <div className="space-y-3.5 sm:space-y-4 md:space-y-5">
+            <form onSubmit={handleAuth} className="space-y-3 sm:space-y-4 md:space-y-5">
+              <div className="space-y-2.5 sm:space-y-3.5 md:space-y-4.5">
                 <div className="text-left">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-1 mb-1.5 md:mb-3 block">Email Address</label>
+                  <label className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Email Address</label>
                   <div className="relative group">
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-600 group-focus-within:text-indigo-400 transition-colors" />
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-indigo-400 transition-colors" />
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@student.uet.edu.pk"
                       required
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 sm:py-3.5 md:py-4.5 pl-11 md:pl-12 pr-4 text-slate-100 placeholder:text-slate-700 focus:outline-none focus:border-indigo-500 transition-all font-medium text-sm"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 sm:py-2.5 md:py-3.5 pl-10 pr-3.5 text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500 transition-all font-medium text-xs sm:text-sm"
                     />
                   </div>
                 </div>
 
                 <div className="text-left">
-                  <div className="flex items-center justify-between ml-1 mb-1.5 md:mb-3">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Password</label>
-                    <button type="button" onClick={handleResetPassword} className="text-[9px] font-bold text-indigo-400 hover:text-indigo-300 uppercase tracking-widest transition-colors font-mono">Forgot Password?</button>
+                  <div className="flex items-center justify-between ml-1 mb-1">
+                    <label className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest">Password</label>
+                    <button type="button" onClick={handleResetPassword} className="text-[8px] sm:text-[9px] font-bold text-indigo-400 hover:text-indigo-300 uppercase tracking-widest transition-colors font-mono">Forgot Password?</button>
                   </div>
                   <div className="relative group">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-600 group-focus-within:text-indigo-400 transition-colors" />
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-indigo-400 transition-colors" />
                     <input
                       type="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
                       required
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3 sm:py-3.5 md:py-4.5 pl-11 md:pl-12 pr-4 text-slate-100 focus:outline-none focus:border-indigo-500 transition-all font-mono text-sm"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 sm:py-2.5 md:py-3.5 pl-10 pr-3.5 text-slate-100 focus:outline-none focus:border-indigo-500 transition-all font-mono text-xs sm:text-sm"
                     />
                   </div>
                 </div>
@@ -222,14 +256,14 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={loading || !email || !password}
-                className="w-full bg-indigo-600 text-white font-bold py-3.5 sm:py-4 md:py-4.5 px-6 rounded-xl hover:bg-indigo-500 transition-all disabled:opacity-50 flex items-center justify-center gap-3 shadow-xl shadow-indigo-600/20 border border-indigo-500/30 group mt-4 md:mt-6"
+                className="w-full bg-indigo-600 text-white font-bold py-2 sm:py-2.5 md:py-3.5 px-5 rounded-xl hover:bg-indigo-500 transition-all disabled:opacity-50 flex items-center justify-center gap-2.5 shadow-xl shadow-indigo-600/20 border border-indigo-500/30 group mt-3 md:mt-5 cursor-pointer"
               >
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
                   <>
-                    <span className="tracking-[0.2em] uppercase text-[11px]">
+                    <span className="tracking-[0.18em] uppercase text-[10px] sm:text-[11px] md:text-xs">
                       {isLogin ? "Sign In" : "Sign Up"}
                     </span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                   </>
                 )}
               </button>
@@ -237,15 +271,15 @@ export default function Login() {
 
             <AnimatePresence>
               {resetSent && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-4 md:mt-6 p-3 bg-emerald-500/5 text-emerald-400 text-[10px] rounded-lg border border-emerald-500/20 font-bold uppercase text-center tracking-widest">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-3.5 p-2.5 bg-emerald-500/5 text-emerald-400 text-[9px] rounded-lg border border-emerald-500/20 font-bold uppercase text-center tracking-widest">
                   Password reset email sent!
                 </motion.div>
               )}
             </AnimatePresence>
 
             {error && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-4 md:mt-6 p-3.5 md:p-4 bg-red-500/5 text-red-400 text-[10px] rounded-lg border border-red-500/20 font-bold flex items-center gap-3 uppercase tracking-tighter">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-3.5 p-3 bg-red-500/5 text-red-400 text-[9px] rounded-lg border border-red-500/20 font-bold flex items-center gap-2.5 uppercase tracking-tighter">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{error}</span>
               </motion.div>
             )}
