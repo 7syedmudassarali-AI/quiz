@@ -151,10 +151,10 @@ export default function Login() {
           <source src="/videos/particles-fog.mp4" type="video/mp4" />
           <source src="https://cdn.pixabay.com/video/2023/10/01/183140-870151796_medium.mp4" type="video/mp4" />
         </video>
-        {/* Subtle dark overlays to ensure high contrast and text readability */}
-        <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-[1px]"></div>
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-slate-950/80"></div>
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/40 to-slate-950/85"></div>
+        {/* Subtle dark overlays to ensure high contrast and text readability while keeping video vibrant */}
+        <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-[0.5px]"></div>
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-slate-950/50"></div>
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/60 via-transparent to-slate-950/60"></div>
       </div>
 
       {/* Top Left Corner / Mobile Centered: UET Logo */}
