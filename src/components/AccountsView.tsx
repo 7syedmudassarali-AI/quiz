@@ -239,16 +239,16 @@ University of Engineering and Technology, Lahore`;
   return (
     <div className="space-y-8 animate-in fade-in duration-300 max-w-6xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-800 pb-6">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-indigo-600/20 text-indigo-400 rounded-2xl border border-indigo-500/30 shadow-lg shadow-indigo-950/50">
+          <div className="p-3 bg-white/10 text-white rounded-2xl border border-white/20 shadow-lg shadow-white/5">
             <Users className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-2xl font-black tracking-tight text-slate-100 uppercase">
-              Account <span className="text-indigo-400">Totals</span>
+            <h2 className="text-2xl font-black tracking-tight text-white uppercase">
+              Account <span className="text-neutral-400">Totals</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-neutral-400 mt-0.5">
               {isSuperAdmin
                 ? "Institutional headcount statistics across students, faculty professors, and administrators"
                 : isProfessor
@@ -261,37 +261,37 @@ University of Engineering and Technology, Lahore`;
         <button
           onClick={() => loadData(true)}
           disabled={loading}
-          className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl border border-slate-800 transition-all text-xs font-bold flex items-center gap-2 self-start sm:self-auto cursor-pointer shadow-sm disabled:opacity-50"
+          className="px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white rounded-xl border border-neutral-800 transition-all text-xs font-bold flex items-center gap-2 self-start sm:self-auto cursor-pointer shadow-sm disabled:opacity-50"
         >
-          <RefreshCw className={`w-4 h-4 text-indigo-400 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw className={`w-4 h-4 text-white ${loading ? "animate-spin" : ""}`} />
           <span>{loading ? "Updating..." : "Refresh Numbers"}</span>
         </button>
       </div>
 
       {loading ? (
         <div className="py-20 text-center space-y-3">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto text-indigo-500" />
-          <p className="text-xs text-slate-400 font-mono">Loading real-time account metrics...</p>
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-white" />
+          <p className="text-xs text-neutral-400 font-mono">Loading real-time account metrics...</p>
         </div>
       ) : (
         <div className="space-y-8">
           {/* Main Headcount KPI Cards */}
           <div className={`grid grid-cols-1 sm:grid-cols-2 ${isSuperAdmin ? "lg:grid-cols-4" : isProfessor ? "lg:grid-cols-2" : "lg:grid-cols-3"} gap-4`}>
             {/* Total Accounts */}
-            <div className="bg-slate-900/70 border border-slate-800 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
+            <div className="bg-neutral-900/60 border border-neutral-800 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">
                   {isSuperAdmin ? "Total Institutional Accounts" : isProfessor ? "Students in Your Sections" : "Your Created Accounts"}
                 </span>
-                <div className="p-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700">
+                <div className="p-2 rounded-xl bg-neutral-800 text-white border border-neutral-700">
                   <Users className="w-4 h-4" />
                 </div>
               </div>
               <div>
-                <p className="text-4xl font-black text-slate-100 tracking-tight">{isProfessor ? totalStudents : totalAccounts}</p>
+                <p className="text-4xl font-black text-white tracking-tight">{isProfessor ? totalStudents : totalAccounts}</p>
                 <div className="flex items-center gap-2 mt-2">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-full border border-slate-700">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-white/10 px-2 py-0.5 rounded-full border border-white/20">
+                    <CheckCircle2 className="w-3 h-3 text-white" />
                     {isSuperAdmin ? "All Active Records" : isProfessor ? `${visibleSections.length} Assigned Sections` : "Created / Managed by You"}
                   </span>
                 </div>
@@ -300,34 +300,34 @@ University of Engineering and Technology, Lahore`;
 
             {/* Students / Assigned Sections */}
             {isProfessor ? (
-              <div className="bg-indigo-950/20 border border-indigo-500/20 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
+              <div className="bg-neutral-900/60 border border-neutral-800 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Your Assigned Sections</span>
-                  <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">
+                  <span className="text-xs font-bold text-white uppercase tracking-wider">Your Assigned Sections</span>
+                  <div className="p-2 rounded-xl bg-white/10 text-white border border-white/20">
                     <Layers className="w-4 h-4" />
                   </div>
                 </div>
                 <div>
-                  <p className="text-4xl font-black text-indigo-300 tracking-tight">{visibleSections.length}</p>
+                  <p className="text-4xl font-black text-white tracking-tight">{visibleSections.length}</p>
                   <div className="flex items-center gap-2 mt-2">
-                    <span className="text-[11px] text-indigo-400/80 font-medium">
+                    <span className="text-[11px] text-neutral-400 font-medium">
                       Managed Sections Assigned by Admin
                     </span>
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="bg-emerald-950/20 border border-emerald-500/20 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
+              <div className="bg-neutral-900/60 border border-neutral-800 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Students</span>
-                  <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                  <span className="text-xs font-bold text-white uppercase tracking-wider">Students</span>
+                  <div className="p-2 rounded-xl bg-white/10 text-white border border-white/20">
                     <GraduationCap className="w-4 h-4" />
                   </div>
                 </div>
                 <div>
-                  <p className="text-4xl font-black text-emerald-300 tracking-tight">{totalStudents}</p>
+                  <p className="text-4xl font-black text-white tracking-tight">{totalStudents}</p>
                   <div className="flex items-center gap-2 mt-2">
-                    <span className="text-[11px] text-emerald-400/80 font-medium">
+                    <span className="text-[11px] text-neutral-400 font-medium">
                       {isSuperAdmin ? "Enrolled Candidates" : "Your Enrolled Candidates"}
                     </span>
                   </div>
@@ -337,17 +337,17 @@ University of Engineering and Technology, Lahore`;
 
             {/* Professors (Admin view only) */}
             {!isProfessor && (
-              <div className="bg-amber-950/20 border border-amber-500/20 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
+              <div className="bg-neutral-900/60 border border-neutral-800 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">Professors</span>
-                  <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                  <span className="text-xs font-bold text-white uppercase tracking-wider">Professors</span>
+                  <div className="p-2 rounded-xl bg-white/10 text-white border border-white/20">
                     <Briefcase className="w-4 h-4" />
                   </div>
                 </div>
                 <div>
-                  <p className="text-4xl font-black text-amber-300 tracking-tight">{totalProfessors}</p>
+                  <p className="text-4xl font-black text-white tracking-tight">{totalProfessors}</p>
                   <div className="flex items-center gap-2 mt-2">
-                    <span className="text-[11px] text-amber-400/80 font-medium">
+                    <span className="text-[11px] text-neutral-400 font-medium">
                       {isSuperAdmin ? "Faculty Leads" : "Your Appointed Faculty"}
                     </span>
                   </div>
@@ -357,17 +357,17 @@ University of Engineering and Technology, Lahore`;
 
             {/* Admins (Visible ONLY for Super Admin) */}
             {isSuperAdmin && (
-              <div className="bg-indigo-950/20 border border-indigo-500/20 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
+              <div className="bg-neutral-900/60 border border-neutral-800 rounded-3xl p-6 shadow-xl backdrop-blur-md space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider">Admins</span>
-                  <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">
+                  <span className="text-xs font-bold text-white uppercase tracking-wider">Admins</span>
+                  <div className="p-2 rounded-xl bg-white/10 text-white border border-white/20">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                 </div>
                 <div>
-                  <p className="text-4xl font-black text-indigo-300 tracking-tight">{totalAdmins}</p>
+                  <p className="text-4xl font-black text-white tracking-tight">{totalAdmins}</p>
                   <div className="flex items-center gap-2 mt-2">
-                    <span className="text-[11px] text-indigo-400/80 font-medium">System Admins</span>
+                    <span className="text-[11px] text-neutral-400 font-medium">System Admins</span>
                   </div>
                 </div>
               </div>
@@ -375,40 +375,40 @@ University of Engineering and Technology, Lahore`;
           </div>
 
           {/* Composition & Role Ratio Visualizer */}
-          <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6">
+          <div className="bg-neutral-900/60 border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <PieChart className="w-5 h-5 text-indigo-400" />
-                <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wider">
+                <PieChart className="w-5 h-5 text-white" />
+                <h3 className="text-sm font-bold text-neutral-200 uppercase tracking-wider">
                   Role Distribution Breakdown
                 </h3>
               </div>
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-xs text-neutral-400 font-mono">
                 {totalAccounts} {isSuperAdmin ? "Total Registered" : "Total Created Accounts"}
               </span>
             </div>
 
             {/* Proportional Segment Bar */}
             <div className="space-y-2">
-              <div className="h-4 w-full bg-slate-950 rounded-full overflow-hidden flex border border-slate-800 p-0.5">
+              <div className="h-4 w-full bg-neutral-950 rounded-full overflow-hidden flex border border-neutral-800 p-0.5">
                 {studentPct > 0 && (
                   <div 
                     style={{ width: `${studentPct}%` }}
-                    className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+                    className="bg-white h-full rounded-full transition-all duration-500"
                     title={`Students: ${totalStudents} (${studentPct}%)`}
                   />
                 )}
                 {profPct > 0 && (
                   <div 
                     style={{ width: `${profPct}%` }}
-                    className="bg-amber-500 h-full rounded-full transition-all duration-500 ml-0.5"
+                    className="bg-neutral-500 h-full rounded-full transition-all duration-500 ml-0.5"
                     title={`Professors: ${totalProfessors} (${profPct}%)`}
                   />
                 )}
                 {isSuperAdmin && adminPct > 0 && (
                   <div 
                     style={{ width: `${adminPct}%` }}
-                    className="bg-indigo-500 h-full rounded-full transition-all duration-500 ml-0.5"
+                    className="bg-neutral-700 h-full rounded-full transition-all duration-500 ml-0.5"
                     title={`Admins: ${totalAdmins} (${adminPct}%)`}
                   />
                 )}
@@ -417,25 +417,25 @@ University of Engineering and Technology, Lahore`;
               {/* Legend with Counts */}
               <div className="flex flex-wrap items-center justify-between gap-4 pt-3 text-xs">
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-emerald-500" />
-                  <span className="text-slate-300 font-bold">Students:</span>
-                  <span className="text-emerald-400 font-mono font-black">{totalStudents}</span>
-                  <span className="text-slate-500">({studentPct}%)</span>
+                  <div className="w-3 h-3 rounded-full bg-white" />
+                  <span className="text-neutral-300 font-bold">Students:</span>
+                  <span className="text-white font-mono font-black">{totalStudents}</span>
+                  <span className="text-neutral-500">({studentPct}%)</span>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-amber-500" />
-                  <span className="text-slate-300 font-bold">Professors:</span>
-                  <span className="text-amber-400 font-mono font-black">{totalProfessors}</span>
-                  <span className="text-slate-500">({profPct}%)</span>
+                  <div className="w-3 h-3 rounded-full bg-neutral-500" />
+                  <span className="text-neutral-300 font-bold">Professors:</span>
+                  <span className="text-neutral-300 font-mono font-black">{totalProfessors}</span>
+                  <span className="text-neutral-500">({profPct}%)</span>
                 </div>
 
                 {isSuperAdmin && (
                   <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full bg-indigo-500" />
-                    <span className="text-slate-300 font-bold">Admins:</span>
-                    <span className="text-indigo-400 font-mono font-black">{totalAdmins}</span>
-                    <span className="text-slate-500">({adminPct}%)</span>
+                    <div className="w-3 h-3 rounded-full bg-neutral-700" />
+                    <span className="text-neutral-300 font-bold">Admins:</span>
+                    <span className="text-neutral-400 font-mono font-black">{totalAdmins}</span>
+                    <span className="text-neutral-500">({adminPct}%)</span>
                   </div>
                 )}
               </div>
@@ -444,15 +444,15 @@ University of Engineering and Technology, Lahore`;
 
           {/* Section-Wise Student & Faculty Totals */}
           {visibleSections.length > 0 ? (
-            <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 sm:p-8 space-y-6">
+            <div className="bg-neutral-900/60 border border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-6">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <Layers className="w-5 h-5 text-indigo-400" />
-                  <h3 className="text-sm font-bold text-slate-200 uppercase tracking-wider">
+                  <Layers className="w-5 h-5 text-white" />
+                  <h3 className="text-sm font-bold text-neutral-200 uppercase tracking-wider">
                     {isSuperAdmin ? "Section Enrollment Totals" : isProfessor ? "Your Assigned Sections Enrollment" : "Your Sections Enrollment"}
                   </h3>
                 </div>
-                <span className="text-xs text-slate-500 font-mono">
+                <span className="text-xs text-neutral-400 font-mono">
                   {visibleSections.length} {isSuperAdmin ? "Registered Sections" : isProfessor ? "Assigned Sections" : "Created Sections"}
                 </span>
               </div>
@@ -461,27 +461,27 @@ University of Engineering and Technology, Lahore`;
                 {sectionHeadcounts.map(({ section, studentCount, professorCount, total }) => (
                   <div 
                     key={section.id} 
-                    className="bg-slate-950/60 border border-slate-800/90 rounded-2xl p-5 space-y-3 hover:border-slate-700 transition-all shadow-sm"
+                    className="bg-neutral-950/60 border border-neutral-800 rounded-2xl p-5 space-y-3 hover:border-neutral-700 transition-all shadow-sm"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <BookOpen className="w-4 h-4 text-indigo-400" />
-                        <h4 className="text-sm font-bold text-slate-100">{section.name}</h4>
+                        <BookOpen className="w-4 h-4 text-white" />
+                        <h4 className="text-sm font-bold text-neutral-100">{section.name}</h4>
                       </div>
-                      <span className="text-[10px] font-mono font-bold bg-slate-800 text-slate-300 px-2 py-0.5 rounded-md border border-slate-700">
+                      <span className="text-[10px] font-mono font-bold bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded-md border border-neutral-700">
                         {isProfessor ? `${studentCount} Students` : `${total} Total`}
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80">
-                      <div className="bg-emerald-950/20 border border-emerald-500/10 rounded-xl p-2.5 text-center">
-                        <p className="text-[10px] font-bold text-emerald-400 uppercase">Students</p>
-                        <p className="text-lg font-black text-emerald-300 font-mono mt-0.5">{studentCount}</p>
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-neutral-800">
+                      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-center">
+                        <p className="text-[10px] font-bold text-white uppercase">Students</p>
+                        <p className="text-lg font-black text-white font-mono mt-0.5">{studentCount}</p>
                       </div>
 
-                      <div className="bg-amber-950/20 border border-amber-500/10 rounded-xl p-2.5 text-center">
-                        <p className="text-[10px] font-bold text-amber-400 uppercase">{isProfessor ? "Instructor" : "Faculty"}</p>
-                        <p className="text-lg font-black text-amber-300 font-mono mt-0.5">{isProfessor ? 1 : professorCount}</p>
+                      <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-center">
+                        <p className="text-[10px] font-bold text-neutral-400 uppercase">{isProfessor ? "Instructor" : "Faculty"}</p>
+                        <p className="text-lg font-black text-neutral-300 font-mono mt-0.5">{isProfessor ? 1 : professorCount}</p>
                       </div>
                     </div>
 
@@ -490,14 +490,14 @@ University of Engineering and Technology, Lahore`;
                         setSelectedSectionForStudents(section);
                         setSearchStudentQuery("");
                       }}
-                      className="w-full mt-1 py-2.5 px-3 bg-indigo-950/40 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 hover:border-indigo-400 rounded-xl text-xs font-bold transition-all flex items-center justify-between cursor-pointer group shadow-sm"
+                      className="w-full mt-1 py-2.5 px-3 bg-neutral-900 hover:bg-white text-neutral-300 hover:text-black border border-neutral-700 hover:border-white rounded-xl text-xs font-bold transition-all flex items-center justify-between cursor-pointer group shadow-sm"
                       title={`View all enrolled students in ${section.name}`}
                     >
                       <span className="flex items-center gap-2">
-                        <Users className="w-3.5 h-3.5 text-indigo-400 group-hover:text-white transition-colors" />
+                        <Users className="w-3.5 h-3.5" />
                         <span>View Enrolled Students</span>
                       </span>
-                      <span className="text-[11px] font-mono bg-indigo-900/60 group-hover:bg-indigo-700 text-indigo-200 group-hover:text-white px-2 py-0.5 rounded-md border border-indigo-500/30 font-bold">
+                      <span className="text-[11px] font-mono bg-neutral-800 group-hover:bg-neutral-200 text-neutral-200 group-hover:text-black px-2 py-0.5 rounded-md border border-neutral-700 font-bold">
                         {studentCount}
                       </span>
                     </button>
@@ -506,11 +506,11 @@ University of Engineering and Technology, Lahore`;
               </div>
             </div>
           ) : !isSuperAdmin && (
-            <div className="bg-slate-900/40 border border-slate-800/80 p-8 rounded-3xl text-center space-y-2">
-              <p className="text-sm font-bold text-slate-300">
+            <div className="bg-neutral-900/40 border border-neutral-800 p-8 rounded-3xl text-center space-y-2">
+              <p className="text-sm font-bold text-neutral-300">
                 {isProfessor ? "No Academic Sections Assigned Yet" : "No Academic Sections Created Yet"}
               </p>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              <p className="text-xs text-neutral-400 max-w-sm mx-auto">
                 {isProfessor 
                   ? "An administrator has not assigned you to any academic sections yet. Once assigned, your enrolled students will appear here."
                   : "Create sections in the Overview tab to organize and assign your students and faculty leads."}
@@ -543,27 +543,27 @@ University of Engineering and Technology, Lahore`;
           });
 
           return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
               <motion.div
                 initial={{ opacity: 0, scale: 0.95, y: 15 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden"
+                className="bg-neutral-950 border border-neutral-800 rounded-3xl w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden"
               >
                 {/* Modal Header */}
-                <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/50">
+                <div className="p-6 border-b border-neutral-800 flex items-center justify-between bg-black/50">
                   <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/30">
-                      <BookOpen className="w-5 h-5" />
+                    <div className="p-2.5 rounded-2xl bg-white/10 text-white border border-white/20">
+                      <BookOpen className="w-5 h-5 text-white" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h3 className="text-lg font-bold text-slate-100">{selectedSectionForStudents.name}</h3>
-                        <span className="text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-500/30">
+                        <h3 className="text-lg font-bold text-white">{selectedSectionForStudents.name}</h3>
+                        <span className="text-[10px] font-mono font-bold bg-white/10 text-white px-2 py-0.5 rounded-full border border-white/20">
                           {enrolledStudents.length} Enrolled
                         </span>
                       </div>
-                      <p className="text-xs text-slate-400 mt-0.5">
+                      <p className="text-xs text-neutral-400 mt-0.5">
                         Enrolled student candidate directory and profile roster
                       </p>
                     </div>
@@ -571,41 +571,41 @@ University of Engineering and Technology, Lahore`;
 
                   <button
                     onClick={() => setSelectedSectionForStudents(null)}
-                    className="p-2 text-slate-400 hover:text-slate-100 hover:bg-slate-800 rounded-xl transition-all cursor-pointer"
+                    className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-900 rounded-xl transition-all cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
                 {/* Search & Filter Bar */}
-                <div className="p-4 sm:p-6 border-b border-slate-800/80 bg-slate-900/40 space-y-3">
+                <div className="p-4 sm:p-6 border-b border-neutral-800 bg-neutral-900/40 space-y-3">
                   <div className="relative">
-                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500" />
                     <input
                       type="text"
                       value={searchStudentQuery}
                       onChange={(e) => setSearchStudentQuery(e.target.value)}
                       placeholder="Search student by name, email, or registration ID..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-10 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-all font-mono"
+                      className="w-full bg-black border border-neutral-800 rounded-xl pl-10 pr-10 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white transition-all font-mono"
                     />
                     {searchStudentQuery && (
                       <button
                         onClick={() => setSearchStudentQuery("")}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-neutral-500 hover:text-white"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-slate-400 font-mono">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-neutral-400 font-mono">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-indigo-400" />
-                        Showing <strong className="text-slate-200">{filteredStudents.length}</strong> of <strong className="text-slate-400">{enrolledStudents.length}</strong> students
+                        <Users className="w-3.5 h-3.5 text-white" />
+                        Showing <strong className="text-white">{filteredStudents.length}</strong> of <strong className="text-neutral-400">{enrolledStudents.length}</strong> students
                       </span>
                       {searchStudentQuery && (
-                        <span className="text-[11px] text-amber-400/90 font-sans">
+                        <span className="text-[11px] text-neutral-300 font-sans">
                           Filtered by &quot;{searchStudentQuery}&quot;
                         </span>
                       )}
@@ -615,10 +615,10 @@ University of Engineering and Technology, Lahore`;
                       <button
                         onClick={() => handleOpenGmailForAll(filteredStudents)}
                         disabled={filteredStudents.length === 0}
-                        className="px-3 py-1.5 bg-gradient-to-r from-red-500/20 via-rose-500/20 to-red-600/25 hover:from-red-500/30 hover:to-rose-500/30 text-red-200 border border-red-500/40 hover:border-red-400/70 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm shadow-red-950/30 active:scale-[0.98]"
+                        className="px-3 py-1.5 bg-white text-black hover:bg-neutral-200 border border-white rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-sm active:scale-[0.98]"
                         title="Open a pre-filled Gmail compose tab with all students in BCC so you can email the whole section at once using your own email"
                       >
-                        <Mail className="w-3.5 h-3.5 text-red-400" />
+                        <Mail className="w-3.5 h-3.5 text-black" />
                         <span>Email Section via Gmail ({filteredStudents.length})</span>
                       </button>
                     </div>
@@ -629,32 +629,20 @@ University of Engineering and Technology, Lahore`;
                     <motion.div
                       initial={{ opacity: 0, y: -6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className={`p-3 rounded-xl text-xs flex items-start justify-between gap-2 border ${
-                        globalBanner.type === "success"
-                          ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
-                          : globalBanner.type === "warning"
-                          ? "bg-amber-950/40 border-amber-500/40 text-amber-200"
-                          : "bg-indigo-950/40 border-indigo-500/40 text-indigo-200"
-                      }`}
+                      className="p-3 rounded-xl text-xs flex items-start justify-between gap-2 border bg-neutral-900 border-neutral-700 text-white"
                     >
                       <div className="flex items-start gap-2">
-                        {globalBanner.type === "success" ? (
-                          <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                        ) : globalBanner.type === "warning" ? (
-                          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                        ) : (
-                          <Info className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
-                        )}
+                        <Check className="w-4 h-4 text-white shrink-0 mt-0.5" />
                         <div>
                           <p className="font-medium leading-relaxed">{globalBanner.text}</p>
-                          <p className="text-[10px] text-slate-400 mt-1 font-mono">
+                          <p className="text-[10px] text-neutral-400 mt-1 font-mono">
                             Dispatch Mode: Gmail Web &bull; Direct from your own email
                           </p>
                         </div>
                       </div>
                       <button
                         onClick={() => setGlobalBanner(null)}
-                        className="p-1 text-slate-400 hover:text-slate-200 rounded"
+                        className="p-1 text-neutral-400 hover:text-white rounded"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -665,13 +653,13 @@ University of Engineering and Technology, Lahore`;
                 {/* Student List Body */}
                 <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-2.5">
                   {filteredStudents.length === 0 ? (
-                    <div className="py-12 text-center bg-slate-950/40 border border-dashed border-slate-800 rounded-2xl space-y-3">
-                      <GraduationCap className="w-10 h-10 text-slate-700 mx-auto" />
+                    <div className="py-12 text-center bg-neutral-950/40 border border-dashed border-neutral-800 rounded-2xl space-y-3">
+                      <GraduationCap className="w-10 h-10 text-neutral-700 mx-auto" />
                       <div className="space-y-1">
-                        <p className="text-sm font-bold text-slate-300">
+                        <p className="text-sm font-bold text-neutral-300">
                           {searchStudentQuery ? "No matching students found" : "No students currently enrolled in this section"}
                         </p>
-                        <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                        <p className="text-xs text-neutral-500 max-w-sm mx-auto">
                           {searchStudentQuery 
                             ? "Try checking your search spelling or search with a different keyword." 
                             : "Students assigned to this section will appear here automatically."}
@@ -680,7 +668,7 @@ University of Engineering and Technology, Lahore`;
                       {searchStudentQuery && (
                         <button
                           onClick={() => setSearchStudentQuery("")}
-                          className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-lg transition-all"
+                          className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-xs text-neutral-300 rounded-lg transition-all"
                         >
                           Clear Search
                         </button>
@@ -695,20 +683,20 @@ University of Engineering and Technology, Lahore`;
                       return (
                         <div
                           key={student.uid}
-                          className="bg-slate-950/70 border border-slate-800/80 hover:border-slate-700/80 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all"
+                          className="bg-neutral-950/70 border border-neutral-800 hover:border-neutral-700 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500/20 to-emerald-500/20 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-300 shrink-0 text-sm">
+                            <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center font-bold text-white shrink-0 text-sm">
                               {initial}
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <p className="text-sm font-bold text-slate-200 truncate">
+                                <p className="text-sm font-bold text-white truncate">
                                   {student.displayName || "Student Candidate"}
                                 </p>
                               </div>
                               <div className="flex items-center gap-2 mt-0.5">
-                                <span className="text-xs text-slate-400 font-mono truncate">{student.email}</span>
+                                <span className="text-xs text-neutral-400 font-mono truncate">{student.email}</span>
                               </div>
                             </div>
                           </div>
@@ -720,19 +708,19 @@ University of Engineering and Technology, Lahore`;
                               onClick={() => handleOpenDirectGmail(student)}
                               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm tracking-wide select-none ${
                                 isOpened
-                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 shadow-emerald-950/30"
-                                  : "bg-gradient-to-r from-red-500/25 via-rose-500/20 to-red-600/25 hover:from-red-500/35 hover:to-rose-500/30 text-red-200 border border-red-500/40 hover:border-red-400/70 shadow-red-950/40 active:scale-[0.98]"
+                                  ? "bg-white text-black border border-white shadow-sm"
+                                  : "bg-neutral-900 hover:bg-white text-neutral-200 hover:text-black border border-neutral-700 hover:border-white active:scale-[0.98]"
                               }`}
                               title="Open pre-filled welcome email directly in Gmail Web so you can send from your own email account"
                             >
                               {isOpened ? (
                                 <>
-                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                  <Check className="w-3.5 h-3.5 text-black" />
                                   <span className="text-[11px] font-medium">Opened in Gmail</span>
                                 </>
                               ) : (
                                 <>
-                                  <Mail className="w-3.5 h-3.5 text-red-400" />
+                                  <Mail className="w-3.5 h-3.5 text-white" />
                                   <span className="text-[11px] font-medium">Send via Gmail</span>
                                 </>
                               )}
@@ -741,7 +729,7 @@ University of Engineering and Technology, Lahore`;
                             {/* Direct Webmail Quick Send Option / Mail Client */}
                             <button
                               onClick={() => handleOpenDirectMailto(student)}
-                              className="p-1.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 hover:border-slate-700 rounded-lg text-xs transition-all cursor-pointer"
+                              className="p-1.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white border border-neutral-800 hover:border-neutral-700 rounded-lg text-xs transition-all cursor-pointer"
                               title="Open in default mail client (Outlook / Apple Mail / Thunderbird)"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -750,11 +738,11 @@ University of Engineering and Technology, Lahore`;
                             {/* Copy Email icon button */}
                             <button
                               onClick={() => handleCopyEmail(student.email)}
-                              className="p-1.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800 rounded-lg text-xs transition-all cursor-pointer"
+                              className="p-1.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white border border-neutral-800 rounded-lg text-xs transition-all cursor-pointer"
                               title={copiedEmail === student.email ? "Copied!" : "Copy student email address"}
                             >
                               {copiedEmail === student.email ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                <Check className="w-3.5 h-3.5 text-white" />
                               ) : (
                                 <Copy className="w-3.5 h-3.5" />
                               )}
@@ -767,11 +755,11 @@ University of Engineering and Technology, Lahore`;
                 </div>
 
                 {/* Modal Footer */}
-                <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs text-slate-500 font-mono">
+                <div className="p-4 border-t border-neutral-800 bg-neutral-950 flex items-center justify-between text-xs text-neutral-500 font-mono">
                   <span>Section ID: {selectedSectionForStudents.id}</span>
                   <button
                     onClick={() => setSelectedSectionForStudents(null)}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                    className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-200 hover:text-white border border-neutral-800 rounded-xl text-xs font-bold transition-all cursor-pointer"
                   >
                     Close Roster
                   </button>

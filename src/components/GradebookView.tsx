@@ -201,14 +201,14 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
   return (
     <div id="gradebook-analytics-view" className="space-y-8 pb-12">
       {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-800">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-neutral-800">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-white shrink-0 shadow-lg shadow-white/5">
             <Award className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-3xl font-bold text-slate-100 tracking-tight">Gradebook & Analytics</h2>
-            <p className="text-slate-400 text-sm mt-1 max-w-2xl leading-relaxed">
+            <h2 className="text-3xl font-bold text-white tracking-tight">Gradebook & Analytics</h2>
+            <p className="text-neutral-400 text-sm mt-1 max-w-2xl leading-relaxed">
               Official academic performance records for assessments you have attempted. Review finalized scores, faculty feedback remarks, and section benchmark statistics.
             </p>
           </div>
@@ -218,17 +218,17 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
           <button
             onClick={() => loadData(true)}
             disabled={loading}
-            className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold border border-slate-800 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white rounded-xl text-xs font-semibold border border-neutral-800 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
             title="Refresh grade records"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-indigo-400" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-white" : ""}`} />
             Refresh
           </button>
 
           {onNavigateTab && (
             <button
               onClick={() => onNavigateTab("overview")}
-              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-indigo-600/20 cursor-pointer"
+              className="px-4 py-2.5 bg-white hover:bg-neutral-200 text-black border border-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shadow-md cursor-pointer"
             >
               <FileText className="w-3.5 h-3.5" />
               My Assessments
@@ -240,120 +240,120 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Cumulative Grade */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-slate-700 transition">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest font-mono">
+            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest font-mono">
               Cumulative Average
             </span>
-            <span className="p-1.5 bg-indigo-500/10 rounded-lg text-indigo-400 border border-indigo-500/20">
+            <span className="p-1.5 bg-white/10 rounded-lg text-white border border-white/20">
               <TrendingUp className="w-3.5 h-3.5" />
             </span>
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-black text-white font-mono">{cumulativePercentage}%</span>
-            <span className="text-xs text-indigo-400 font-bold">
+            <span className="text-xs text-neutral-300 font-bold">
               {Number(cumulativePercentage) >= 80 ? "Grade A" : Number(cumulativePercentage) >= 65 ? "Grade B" : "Passing"}
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 mt-2">
+          <p className="text-[11px] text-neutral-500 mt-2">
             Across {eligibleQuizzes.length} attempted assessment{eligibleQuizzes.length !== 1 ? "s" : ""}
           </p>
         </div>
 
         {/* Attempted Quizzes Count */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-slate-700 transition">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest font-mono">
+            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest font-mono">
               Attempted Tests
             </span>
-            <span className="p-1.5 bg-emerald-500/10 rounded-lg text-emerald-400 border border-emerald-500/20">
+            <span className="p-1.5 bg-white/10 rounded-lg text-white border border-white/20">
               <CheckCircle2 className="w-3.5 h-3.5" />
             </span>
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-black text-white font-mono">{eligibleQuizzes.length}</span>
-            <span className="text-xs text-emerald-400 font-bold font-mono">Submitted</span>
+            <span className="text-xs text-white font-bold font-mono">Submitted</span>
           </div>
-          <p className="text-[11px] text-slate-500 mt-2">
+          <p className="text-[11px] text-neutral-500 mt-2">
             {eligibleQuizzes.filter(q => !q.isActive).length} finalized · {eligibleQuizzes.filter(q => q.isActive).length} active runs
           </p>
         </div>
 
         {/* Best Mark Achieved */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-slate-700 transition">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest font-mono">
+            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest font-mono">
               Peak Performance
             </span>
-            <span className="p-1.5 bg-amber-500/10 rounded-lg text-amber-400 border border-amber-500/20">
+            <span className="p-1.5 bg-white/10 rounded-lg text-white border border-white/20">
               <Sparkles className="w-3.5 h-3.5" />
             </span>
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-black text-white font-mono">{highestScorePct.toFixed(0)}%</span>
-            <span className="text-xs text-amber-400 font-bold">Highest Score</span>
+            <span className="text-xs text-neutral-300 font-bold">Highest Score</span>
           </div>
-          <p className="text-[11px] text-slate-500 mt-2">
+          <p className="text-[11px] text-neutral-500 mt-2">
             Top record attained in cohort
           </p>
         </div>
 
         {/* Section Benchmark */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-slate-700 transition">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest font-mono">
+            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest font-mono">
               Section Standing
             </span>
-            <span className="p-1.5 bg-sky-500/10 rounded-lg text-sky-400 border border-sky-500/20">
+            <span className="p-1.5 bg-white/10 rounded-lg text-white border border-white/20">
               <Users className="w-3.5 h-3.5" />
             </span>
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-black text-white font-mono">{aboveAvgCount}/{eligibleQuizzes.length || 0}</span>
-            <span className="text-xs text-sky-400 font-bold font-mono">≥ Peer Avg</span>
+            <span className="text-xs text-white font-bold font-mono">≥ Peer Avg</span>
           </div>
-          <p className="text-[11px] text-slate-500 mt-2">
+          <p className="text-[11px] text-neutral-500 mt-2">
             Assessments meeting or exceeding cohort average
           </p>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="relative w-full md:w-80">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
           <input
             type="text"
             placeholder="Search by assessment title or assessor..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 pl-10 pr-4 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50"
+            className="w-full bg-black border border-neutral-800 rounded-xl py-2.5 pl-10 pr-4 text-xs text-white placeholder:text-neutral-500 focus:outline-none focus:border-white font-mono"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           {/* Quick Filters */}
-          <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <div className="flex items-center gap-1 bg-black p-1 rounded-xl border border-neutral-800">
             <button
               onClick={() => setFilterType("all")}
-              className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                filterType === "all" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-400 hover:text-slate-200"
+              className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                filterType === "all" ? "bg-white text-black shadow-sm font-black" : "text-neutral-400 hover:text-white"
               }`}
             >
               All
             </button>
             <button
               onClick={() => setFilterType("above_avg")}
-              className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                filterType === "above_avg" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-400 hover:text-slate-200"
+              className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                filterType === "above_avg" ? "bg-white text-black shadow-sm font-black" : "text-neutral-400 hover:text-white"
               }`}
             >
               Above Avg
             </button>
             <button
               onClick={() => setFilterType("has_feedback")}
-              className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                filterType === "has_feedback" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-400 hover:text-slate-200"
+              className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                filterType === "has_feedback" ? "bg-white text-black shadow-sm font-black" : "text-neutral-400 hover:text-white"
               }`}
             >
               With Feedback
@@ -365,18 +365,18 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
       {/* Records Listing */}
       {loading ? (
         <div className="py-24 text-center">
-          <RefreshCw className="w-8 h-8 text-indigo-500 animate-spin mx-auto mb-3" />
-          <p className="text-sm font-medium text-slate-400">Loading gradebook analytics...</p>
+          <RefreshCw className="w-8 h-8 text-white animate-spin mx-auto mb-3" />
+          <p className="text-sm font-medium text-neutral-400">Loading gradebook analytics...</p>
         </div>
       ) : filteredQuizzes.length === 0 ? (
-        <div className="bg-slate-900/40 border-2 border-dashed border-slate-800 rounded-3xl p-16 text-center">
-          <Award className="w-12 h-12 text-slate-700 mx-auto mb-4" />
-          <h4 className="text-lg font-bold text-slate-300">
+        <div className="bg-neutral-900/40 border-2 border-dashed border-neutral-800 rounded-3xl p-16 text-center">
+          <Award className="w-12 h-12 text-neutral-700 mx-auto mb-4" />
+          <h4 className="text-lg font-bold text-neutral-300">
             {eligibleQuizzes.length === 0 
               ? "No Attempted Assessments Yet" 
               : "No Results Match Your Filter"}
           </h4>
-          <p className="text-xs text-slate-500 mt-2 max-w-md mx-auto leading-relaxed">
+          <p className="text-xs text-neutral-500 mt-2 max-w-md mx-auto leading-relaxed">
             {eligibleQuizzes.length === 0
               ? "You have not attempted or completed any assessments yet. Once you take an assessment, your recorded grades, assessor feedback, and section analytics will appear here."
               : "Try clearing your search query or quick filters to view other grade records."}
@@ -389,14 +389,14 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
                   setSearchQuery("");
                   setFilterType("all");
                 }}
-                className="px-4 py-2 bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 rounded-xl text-xs font-semibold hover:bg-indigo-600/30 transition-colors"
+                className="px-4 py-2 bg-neutral-900 text-white border border-neutral-700 rounded-xl text-xs font-semibold hover:bg-neutral-800 transition-colors cursor-pointer"
               >
                 Clear Filters
               </button>
             ) : onNavigateTab ? (
               <button
                 onClick={() => onNavigateTab("overview")}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-lg shadow-indigo-600/20 flex items-center gap-2"
+                className="px-5 py-2.5 bg-white hover:bg-neutral-200 text-black border border-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md flex items-center gap-2 cursor-pointer"
               >
                 View Available Assessments
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -422,7 +422,7 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
                   initial={{ opacity: 0, y: 15 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  className="bg-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between gap-6 shadow-xl hover:border-slate-700 transition group"
+                  className="bg-neutral-950/70 border border-neutral-800 rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between gap-6 shadow-xl hover:border-neutral-700 transition group"
                 >
                   <div className="space-y-4">
                     {/* Status & Section Pill */}
@@ -430,18 +430,18 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className={`text-[9px] font-mono tracking-wider font-extrabold px-2.5 py-0.5 rounded uppercase border ${
                           quiz.isActive 
-                            ? "text-emerald-400 bg-emerald-400/10 border-emerald-400/20" 
-                            : "text-indigo-400 bg-indigo-400/10 border-indigo-400/20"
+                            ? "text-white bg-white/10 border-white/20" 
+                            : "text-neutral-400 bg-neutral-900 border-neutral-800"
                         }`}>
                           {quiz.isActive ? "Active Run" : "Concluded"}
                         </span>
 
                         {subData?.gradedScore !== undefined ? (
-                          <span className="text-[9px] font-mono font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded">
+                          <span className="text-[9px] font-mono font-bold text-white bg-white/10 border border-white/20 px-2 py-0.5 rounded">
                             Evaluated
                           </span>
                         ) : (
-                          <span className="text-[9px] font-mono font-bold text-slate-400 bg-slate-950 border border-slate-800 px-2 py-0.5 rounded">
+                          <span className="text-[9px] font-mono font-bold text-neutral-400 bg-black border border-neutral-800 px-2 py-0.5 rounded">
                             Attempted
                           </span>
                         )}
@@ -449,13 +449,13 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
 
                       {quiz.targetSections && quiz.targetSections.length > 0 ? (
                         <span 
-                          className="text-[9px] font-mono font-bold text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800 truncate max-w-[140px]" 
+                          className="text-[9px] font-mono font-bold text-neutral-400 bg-black px-2 py-0.5 rounded border border-neutral-800 truncate max-w-[140px]" 
                           title={quiz.targetSections.map(sid => sections.find(s => s.id === sid)?.name || sid).join(", ")}
                         >
                           Sec: {quiz.targetSections.includes("All") ? "All" : quiz.targetSections.map(sid => sections.find(s => s.id === sid)?.name || sid).join(", ")}
                         </span>
                       ) : quiz.targetSection && quiz.targetSection !== "All" ? (
-                        <span className="text-[9px] font-mono font-bold text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
+                        <span className="text-[9px] font-mono font-bold text-neutral-400 bg-black px-2 py-0.5 rounded border border-neutral-800">
                           {sections.find(s => s.id === quiz.targetSection)?.name || quiz.targetSection}
                         </span>
                       ) : null}
@@ -463,60 +463,50 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
 
                     {/* Quiz Title */}
                     <div>
-                      <h3 className="text-base font-bold text-white tracking-tight group-hover:text-indigo-300 transition-colors line-clamp-2">
+                      <h3 className="text-base font-bold text-white tracking-tight group-hover:text-neutral-300 transition-colors line-clamp-2">
                         {quiz.title}
                       </h3>
                       {quiz.description && (
-                        <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-neutral-400 mt-1 line-clamp-2 leading-relaxed">
                           {quiz.description}
                         </p>
                       )}
                     </div>
 
                     {/* Score Bar & Metrics */}
-                    <div className="bg-slate-950 rounded-xl p-4 border border-slate-800/80 space-y-3">
+                    <div className="bg-black rounded-xl p-4 border border-neutral-800 space-y-3">
                       <div className="flex items-end justify-between">
                         <div>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono block">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 font-mono block">
                             Final Grade
                           </span>
                           <span className="text-2xl font-black text-white font-mono">
-                            {userMark} <span className="text-sm font-semibold text-slate-600">/ {totalPossible}</span>
+                            {userMark} <span className="text-sm font-semibold text-neutral-600">/ {totalPossible}</span>
                           </span>
                         </div>
                         <div className="text-right">
-                          <span className={`text-xs font-black font-mono px-2 py-0.5 rounded ${
-                            scorePct >= 80 ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" :
-                            scorePct >= 60 ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20" :
-                            "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                          }`}>
+                          <span className="text-xs font-black font-mono px-2 py-0.5 rounded bg-white/10 text-white border border-white/20">
                             {scorePct.toFixed(0)}%
                           </span>
                         </div>
                       </div>
 
                       {/* Visual Progress Bar */}
-                      <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                      <div className="w-full bg-neutral-800 rounded-full h-1.5 overflow-hidden">
                         <div 
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            scorePct >= 80 ? "bg-emerald-500" : scorePct >= 60 ? "bg-indigo-500" : "bg-amber-500"
-                          }`}
+                          className="h-full rounded-full transition-all duration-500 bg-white"
                           style={{ width: `${Math.min(100, Math.max(0, scorePct))}%` }}
                         />
                       </div>
 
                       {/* Section Comparison */}
-                      <div className="pt-1 flex items-center justify-between text-xs border-t border-slate-800/50">
-                        <span className="text-[11px] text-slate-400 font-mono flex items-center gap-1">
-                          <Users className="w-3.5 h-3.5 text-slate-500" />
-                          Sec Avg: <strong className="text-slate-200">{sectionAvg}</strong>
+                      <div className="pt-1 flex items-center justify-between text-xs border-t border-neutral-800/80">
+                        <span className="text-[11px] text-neutral-400 font-mono flex items-center gap-1">
+                          <Users className="w-3.5 h-3.5 text-neutral-500" />
+                          Sec Avg: <strong className="text-white">{sectionAvg}</strong>
                         </span>
 
-                        <span className={`text-[10px] font-bold font-mono px-1.5 py-0.5 rounded ${
-                          diffFromAvg >= 0 
-                            ? "text-emerald-400 bg-emerald-500/10" 
-                            : "text-rose-400 bg-rose-500/10"
-                        }`}>
+                        <span className="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded text-neutral-300 bg-neutral-900 border border-neutral-800">
                           {diffFromAvg >= 0 ? `+${diffFromAvg} Above` : `${diffFromAvg} Below`}
                         </span>
                       </div>
@@ -524,11 +514,11 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
 
                     {/* Assessor Feedback */}
                     {subData.gradedFeedback ? (
-                      <div className="p-3.5 bg-indigo-500/5 border border-indigo-500/20 rounded-xl space-y-1">
-                        <span className="text-[9px] font-bold text-indigo-400 uppercase tracking-widest block font-mono">
+                      <div className="p-3.5 bg-neutral-900/60 border border-neutral-800 rounded-xl space-y-1">
+                        <span className="text-[9px] font-bold text-white uppercase tracking-widest block font-mono">
                           Faculty Assessor Feedback
                         </span>
-                        <p className="text-xs text-slate-300 italic leading-relaxed">
+                        <p className="text-xs text-neutral-300 italic leading-relaxed">
                           &quot;{subData.gradedFeedback}&quot;
                         </p>
                       </div>
@@ -536,15 +526,15 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
                   </div>
 
                   {/* Card Footer */}
-                  <div className="pt-3 border-t border-slate-800/70 flex items-center justify-between text-xs text-slate-400">
+                  <div className="pt-3 border-t border-neutral-800/80 flex items-center justify-between text-xs text-neutral-400">
                     <div className="flex items-center gap-1.5">
-                      <User className="w-3.5 h-3.5 text-slate-500" />
-                      <span className="text-[11px] text-slate-400 truncate max-w-[160px]">
-                        Assessor: <strong className="text-slate-200">{profName}</strong>
+                      <User className="w-3.5 h-3.5 text-neutral-500" />
+                      <span className="text-[11px] text-neutral-400 truncate max-w-[160px]">
+                        Assessor: <strong className="text-white">{profName}</strong>
                       </span>
                     </div>
 
-                    <span className="text-[10px] font-mono text-slate-500">
+                    <span className="text-[10px] font-mono text-neutral-500">
                       {quiz.questions?.length || 0} Questions
                     </span>
                   </div>

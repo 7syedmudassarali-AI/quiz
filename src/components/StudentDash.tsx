@@ -411,16 +411,16 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
         <motion.div 
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-red-500/10 border border-red-500/20 p-5 rounded-2xl flex items-start gap-4 text-red-400"
+          className="bg-neutral-900 border border-neutral-700 p-5 rounded-2xl flex items-start gap-4 text-white"
         >
-          <WifiOff className="w-6 h-6 shrink-0 mt-0.5" />
+          <WifiOff className="w-6 h-6 shrink-0 mt-0.5 text-white" />
           <div className="flex-1">
-            <h4 className="font-bold text-sm tracking-tight">Offline Access Restricted</h4>
-            <p className="text-xs text-red-300/80 mt-1 leading-relaxed">{onlineError}</p>
+            <h4 className="font-bold text-sm tracking-tight text-white">Offline Access Restricted</h4>
+            <p className="text-xs text-neutral-300 mt-1 leading-relaxed">{onlineError}</p>
           </div>
           <button 
             onClick={() => setOnlineError(null)}
-            className="text-[10px] uppercase font-bold tracking-widest text-red-500 hover:text-red-400 px-3 py-1 rounded-lg border border-red-500/10 hover:border-red-500/30 font-mono"
+            className="text-[10px] uppercase font-bold tracking-widest text-neutral-300 hover:text-white px-3 py-1 rounded-lg border border-neutral-700 hover:border-white font-mono cursor-pointer"
           >
             Dismiss
           </button>
@@ -431,35 +431,23 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
         <motion.div 
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`p-5 rounded-2xl flex items-start gap-4 border ${
-            syncStatus.type === "success" 
-              ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-              : syncStatus.type === "error"
-                ? "bg-amber-500/10 border-amber-500/20 text-amber-400"
-                : "bg-indigo-500/10 border-indigo-500/20 text-indigo-400"
-          }`}
+          className="p-5 rounded-2xl flex items-start gap-4 border bg-neutral-900 border-neutral-700 text-white"
         >
           {syncStatus.syncing ? (
-            <RefreshCw className="w-6 h-6 shrink-0 mt-0.5 animate-spin" />
+            <RefreshCw className="w-6 h-6 shrink-0 mt-0.5 animate-spin text-white" />
           ) : (
-            <CheckCircle2 className="w-6 h-6 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-6 h-6 shrink-0 mt-0.5 text-white" />
           )}
           <div className="flex-1">
-            <h4 className="font-bold text-sm tracking-tight">
+            <h4 className="font-bold text-sm tracking-tight text-white">
               {syncStatus.syncing ? "Synchronizing Data..." : "Network Sync Status"}
             </h4>
-            <p className={`text-xs mt-1 leading-relaxed ${
-              syncStatus.type === "success" 
-                ? "text-emerald-300/80"
-                : syncStatus.type === "error"
-                  ? "text-amber-300/80"
-                  : "text-indigo-300/80"
-            }`}>{syncStatus.message}</p>
+            <p className="text-xs mt-1 leading-relaxed text-neutral-300">{syncStatus.message}</p>
           </div>
           {!syncStatus.syncing && (
             <button 
               onClick={() => setSyncStatus(p => ({ ...p, message: null }))}
-              className="text-[10px] uppercase font-bold tracking-widest px-3 py-1 rounded-lg border border-current opacity-60 hover:opacity-100 font-mono"
+              className="text-[10px] uppercase font-bold tracking-widest px-3 py-1 rounded-lg border border-neutral-700 hover:border-white text-neutral-300 hover:text-white font-mono cursor-pointer"
             >
               Dismiss
             </button>
@@ -467,30 +455,26 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
         </motion.div>
       )}
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-slate-800">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-8 border-b border-neutral-800">
         <div>
-          <h2 className="text-4xl font-bold text-slate-100 tracking-tight mb-2">Available Sessions</h2>
-          <div className="flex items-center gap-3">
-            <p className="text-slate-500 font-mono text-[10px] uppercase tracking-[0.2em] font-bold">Select an assessment protocol to begin</p>
-            <div className="h-1 w-1 rounded-full bg-slate-700"></div>
-            <p className="text-indigo-400 font-mono text-[10px] uppercase tracking-[0.2em] font-bold">{quizzes.filter(q => q.isActive).length} SIGNALS ACTIVE</p>
-          </div>
+          <h2 className="text-4xl font-bold text-white tracking-tight mb-2">Available Sessions</h2>
+          <p className="text-neutral-500 font-mono text-[10px] uppercase tracking-[0.2em] font-bold">Select an assessment protocol to begin</p>
         </div>
       </div>
 
       <div className="space-y-6">
-        <div className="flex items-center justify-between mb-4 border-b border-slate-800/40 pb-3">
-          <h3 className="text-xl font-bold text-slate-100 tracking-tight">Active Assessments</h3>
-          <span className="px-2.5 py-1 bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-[10px] font-bold uppercase rounded-full">
+        <div className="flex items-center justify-between mb-4 border-b border-neutral-800 pb-3">
+          <h3 className="text-xl font-bold text-white tracking-tight">Active Assessments</h3>
+          <span className="px-2.5 py-1 bg-white/10 text-white border border-white/20 text-[10px] font-bold uppercase rounded-full">
             Live Runs
           </span>
         </div>
 
         {quizzes.filter(q => q.isActive && isQuizAccessible(q)).length === 0 ? (
-          <div className="bg-slate-900/50 border-2 border-dashed border-slate-800 rounded-3xl p-16 text-center">
-            <AlertCircle className="w-12 h-12 text-slate-800 mx-auto mb-4" />
-            <h3 className="text-xl font-bold text-slate-500 tracking-tight">No Active Protocols</h3>
-            <p className="text-slate-600 text-sm mt-1">Contact your professor to release assessment signals.</p>
+          <div className="bg-neutral-900/50 border-2 border-dashed border-neutral-800 rounded-3xl p-16 text-center">
+            <AlertCircle className="w-12 h-12 text-neutral-700 mx-auto mb-4" />
+            <h3 className="text-xl font-bold text-neutral-400 tracking-tight">No Active Protocols</h3>
+            <p className="text-neutral-500 text-sm mt-1">Contact your professor to release assessment signals.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -504,33 +488,33 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                     key={quiz.id}
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="group relative bg-slate-900 rounded-3xl p-8 border border-slate-800 hover:border-slate-700 transition-all shadow-xl hover:shadow-indigo-500/5 flex flex-col min-h-[340px] overflow-hidden"
+                    className="group relative bg-neutral-950/70 rounded-3xl p-8 border border-neutral-800 hover:border-neutral-700 transition-all shadow-xl hover:shadow-white/5 flex flex-col min-h-[340px] overflow-hidden"
                   >
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 blur-3xl -mr-16 -mt-16 rounded-full group-hover:bg-indigo-600/10 transition-colors z-10"></div>
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 blur-3xl -mr-16 -mt-16 rounded-full group-hover:bg-white/10 transition-colors z-10"></div>
 
                     {quiz.imageUrl && (
-                      <div className="h-36 -mx-8 -mt-8 mb-6 overflow-hidden relative z-0 border-b border-slate-800">
+                      <div className="h-36 -mx-8 -mt-8 mb-6 overflow-hidden relative z-0 border-b border-neutral-800">
                         <img 
                           src={quiz.imageUrl} 
                           alt={quiz.title} 
                           className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"
                           referrerPolicy="no-referrer"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-900 to-transparent"></div>
+                        <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 to-transparent"></div>
                       </div>
                     )}
 
                     <div className="flex justify-between items-start mb-6 relative z-10">
                       <div className="flex flex-col gap-2">
-                        <div className="bg-indigo-600/10 p-3 rounded-2xl border border-indigo-500/20 w-fit">
-                          <FileText className="w-6 h-6 text-indigo-400" />
+                        <div className="bg-white/10 p-3 rounded-2xl border border-white/20 w-fit">
+                          <FileText className="w-6 h-6 text-white" />
                         </div>
                         {quiz.targetSections && quiz.targetSections.length > 0 ? (
-                          <span className="text-[9px] font-black uppercase tracking-widest text-indigo-300 px-2 py-0.5 bg-indigo-500/10 rounded border border-indigo-500/20 max-w-[180px] truncate" title={quiz.targetSections.map(sid => sections.find(s => s.id === sid)?.name || sid).join(", ")}>
+                          <span className="text-[9px] font-black uppercase tracking-widest text-neutral-300 px-2 py-0.5 bg-neutral-800 rounded border border-neutral-700 max-w-[180px] truncate" title={quiz.targetSections.map(sid => sections.find(s => s.id === sid)?.name || sid).join(", ")}>
                             {quiz.targetSections.includes("All") ? "All Sections" : quiz.targetSections.map(sid => sections.find(s => s.id === sid)?.name || sid).join(", ")}
                           </span>
                         ) : quiz.targetSection && quiz.targetSection !== "All" ? (
-                          <span className="text-[9px] font-black uppercase tracking-widest text-indigo-300 px-2 py-0.5 bg-indigo-500/10 rounded border border-indigo-500/20">
+                          <span className="text-[9px] font-black uppercase tracking-widest text-neutral-300 px-2 py-0.5 bg-neutral-800 rounded border border-neutral-700">
                             {sections.find(s => s.id === quiz.targetSection)?.name || "Restricted Section"}
                           </span>
                         ) : null}
@@ -538,30 +522,30 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                       <div className="flex flex-col items-end gap-2">
                         {quiz.isActive && quiz.deployedAt && !hasSubmitted && (
                           <div className="flex flex-col items-end gap-1">
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-800 text-indigo-400 text-[10px] font-mono font-bold uppercase tracking-wider rounded-lg border border-indigo-500/20 shadow-md">
-                              <Lock className="w-3.5 h-3.5 text-indigo-400" />
+                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-neutral-900 text-white text-[10px] font-mono font-bold uppercase tracking-wider rounded-lg border border-neutral-700 shadow-md">
+                              <Lock className="w-3.5 h-3.5 text-white" />
                               Requires Key
                             </div>
                           </div>
                         )}
                         {hasSubmitted && (
                           <>
-                            <div className="flex items-center gap-2 px-3 py-1 bg-emerald-500/10 text-emerald-500 text-[10px] font-bold uppercase tracking-widest border border-emerald-500/20 rounded-full">
-                              <CheckCircle2 className="w-3 h-3" />
+                            <div className="flex items-center gap-2 px-3 py-1 bg-white/10 text-white text-[10px] font-bold uppercase tracking-widest border border-white/20 rounded-full">
+                              <CheckCircle2 className="w-3 h-3 text-white" />
                               Finalized
                             </div>
                             {subData.gradedScore !== undefined ? (
-                              <div className="bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20 flex flex-col items-center gap-0.5">
-                                <span className="text-[8px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1">
-                                  <span className="w-1 h-1 rounded-full bg-emerald-400 animate-pulse" />
+                              <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/20 flex flex-col items-center gap-0.5">
+                                <span className="text-[8px] font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-1">
+                                  <span className="w-1 h-1 rounded-full bg-white animate-pulse" />
                                   Final Grade
                                 </span>
-                                <span className="text-xs font-black text-emerald-400">{subData.gradedScore} marks</span>
+                                <span className="text-xs font-black text-white">{subData.gradedScore} marks</span>
                               </div>
                             ) : subData.score !== undefined ? (
-                              <div className="bg-slate-800 px-3 py-1 rounded-lg border border-slate-700 flex items-center gap-2">
-                                <span className="text-[9px] font-bold text-slate-500 uppercase">Score:</span>
-                                <span className="text-xs font-black text-indigo-400">{subData.score}/{subData.total}</span>
+                              <div className="bg-neutral-900 px-3 py-1 rounded-lg border border-neutral-700 flex items-center gap-2">
+                                <span className="text-[9px] font-bold text-neutral-400 uppercase">Score:</span>
+                                <span className="text-xs font-black text-white">{subData.score}/{subData.total}</span>
                               </div>
                             ) : null}
                           </>
@@ -569,25 +553,25 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                       </div>
                     </div>
 
-                    <h3 className="text-xl font-semibold text-slate-100 mb-2 line-clamp-1 group-hover:text-indigo-300 transition-colors relative z-10">{quiz.title}</h3>
-                    <p className="text-sm text-slate-400 line-clamp-2 mb-8 h-10 leading-relaxed text-[13px] relative z-10">{quiz.description}</p>
+                    <h3 className="text-xl font-semibold text-white mb-2 line-clamp-1 group-hover:text-neutral-300 transition-colors relative z-10">{quiz.title}</h3>
+                    <p className="text-sm text-neutral-400 line-clamp-2 mb-8 h-10 leading-relaxed text-[13px] relative z-10">{quiz.description}</p>
 
                     <div className="mt-auto space-y-6 relative z-10">
                       <div className="flex justify-between items-center">
                         <div className="flex gap-4">
-                          <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
-                            <Clock className="w-3.5 h-3.5 text-slate-600" />
+                          <div className="flex items-center gap-2 text-[11px] text-neutral-400 font-mono">
+                            <Clock className="w-3.5 h-3.5 text-neutral-500" />
                             <span>{quiz.durationMinutes}m</span>
                           </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
-                            <FileText className="w-3.5 h-3.5 text-slate-600" />
+                          <div className="flex items-center gap-2 text-[11px] text-neutral-400 font-mono">
+                            <FileText className="w-3.5 h-3.5 text-neutral-500" />
                             <span>{quiz.questions.length}Q</span>
                           </div>
                         </div>
 
                         {quiz.deployedAt && !hasSubmitted && (
-                          <span className="text-[11px] font-mono text-amber-400 font-bold flex items-center gap-1.5 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">
-                            <Clock className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+                          <span className="text-[11px] font-mono text-white font-bold flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-lg border border-white/20">
+                            <Clock className="w-3.5 h-3.5 text-white animate-pulse" />
                             Closes in: {(() => {
                               const remaining = Math.max(0, 5 * 60 * 1000 - (currentTime - quiz.deployedAt));
                               const mins = Math.floor(remaining / 60000);
@@ -603,22 +587,22 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                         onClick={() => handleStart(quiz)}
                         className={`w-full py-4 rounded-xl font-bold text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-3 transition-all border ${
                           hasSubmitted 
-                            ? "bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed" 
-                            : "bg-indigo-600 text-white hover:bg-indigo-500 shadow-xl shadow-indigo-600/10 border-indigo-500 active:scale-[0.98]"
+                            ? "bg-neutral-900 text-neutral-500 border-neutral-800 cursor-not-allowed" 
+                            : "bg-white text-black hover:bg-neutral-200 border-white shadow-xl cursor-pointer active:scale-[0.98]"
                         }`}
                       >
                         {hasSubmitted ? "EXAM COMPLETED" : (
                           <>
-                            <PlayCircle className="w-5 h-5" />
+                            <PlayCircle className="w-5 h-5 text-black" />
                             Start Protocol
                           </>
                         )}
                       </button>
 
                       {hasSubmitted && subData.gradedFeedback && (
-                        <div className="mt-4 p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-xl relative z-10 text-left">
-                          <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-widest block mb-1">Assessor Feedback</span>
-                          <p className="text-[11px] text-slate-300 italic leading-relaxed">"{subData.gradedFeedback}"</p>
+                        <div className="mt-4 p-4 bg-neutral-900 border border-neutral-800 rounded-xl relative z-10 text-left">
+                          <span className="text-[9px] font-bold text-white uppercase tracking-widest block mb-1">Assessor Feedback</span>
+                          <p className="text-[11px] text-neutral-300 italic leading-relaxed">"{subData.gradedFeedback}"</p>
                         </div>
                       )}
                     </div>
@@ -631,45 +615,45 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
 
       {/* Access Code verification Modal */}
       {verifyingQuiz && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-slate-900 border border-slate-800 p-10 rounded-3xl max-w-md w-full shadow-2xl"
+            className="bg-neutral-950 border border-neutral-800 p-10 rounded-3xl max-w-md w-full shadow-2xl"
           >
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-4">
-                <div className="p-3 bg-indigo-600/10 border border-indigo-500/20 rounded-2xl">
-                  <Lock className="w-6 h-6 text-indigo-400" />
+                <div className="p-3 bg-white/10 border border-white/20 rounded-2xl">
+                  <Lock className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-slate-100 tracking-tight">Access Verification</h3>
-                  <p className="text-[10px] text-slate-500 uppercase tracking-widest font-black">Security Protocol Active</p>
+                  <h3 className="text-xl font-bold text-white tracking-tight">Access Verification</h3>
+                  <p className="text-[10px] text-neutral-400 uppercase tracking-widest font-black">Security Protocol Active</p>
                 </div>
               </div>
             </div>
 
             {/* Countdown timer feedback */}
             {verifyingQuiz.deployedAt && (
-              <div className="flex items-center justify-between border border-slate-800 bg-slate-950/50 p-4 rounded-2xl mb-6">
+              <div className="flex items-center justify-between border border-neutral-800 bg-neutral-900 p-4 rounded-2xl mb-6">
                 <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-indigo-400 animate-spin-slow" />
-                  <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">Key Rotation Countdown</span>
+                  <Clock className="w-4 h-4 text-white animate-spin-slow" />
+                  <span className="text-[10px] text-neutral-400 uppercase tracking-wider font-bold">Key Rotation Countdown</span>
                 </div>
                 <div className="font-mono text-sm font-black">
                   {(() => {
                     const elapsed = currentTime - (verifyingQuiz.deployedAt || 0);
                     const secondsRemaining = 60 - Math.floor((elapsed % 60000) / 1000);
                     return (
-                      <span className="text-emerald-400">00:{secondsRemaining < 10 ? `0${secondsRemaining}` : secondsRemaining}</span>
+                      <span className="text-white">00:{secondsRemaining < 10 ? `0${secondsRemaining}` : secondsRemaining}</span>
                     );
                   })()}
                 </div>
               </div>
             )}
 
-            <p className="text-slate-400 text-sm mb-6 leading-relaxed">
-              This session is restricted. Please enter the <span className="text-indigo-400 font-bold">Assign Key</span> provided by your professor to initiate the assessment.
+            <p className="text-neutral-300 text-sm mb-6 leading-relaxed">
+              This session is restricted. Please enter the <span className="text-white font-bold">Assign Key</span> provided by your professor to initiate the assessment.
             </p>
 
             <div className="space-y-6">
@@ -685,14 +669,14 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                     setAccessError(false);
                   }}
                   onKeyDown={(e) => e.key === 'Enter' && confirmAccessCode()}
-                  className={`w-full bg-slate-950 px-6 py-5 rounded-2xl border transition-all text-center font-mono text-lg tracking-[0.3em] font-black outline-none placeholder:text-slate-800 placeholder:tracking-normal placeholder:font-bold ${
+                  className={`w-full bg-black px-6 py-5 rounded-2xl border transition-all text-center font-mono text-lg tracking-[0.3em] font-black outline-none placeholder:text-neutral-700 placeholder:tracking-normal placeholder:font-bold ${
                     accessError 
-                      ? 'border-red-500/50 text-red-400 shadow-lg shadow-red-500/10' 
-                      : 'border-slate-800 text-slate-100 focus:border-indigo-500'
+                      ? 'border-white text-white shadow-lg' 
+                      : 'border-neutral-800 text-white focus:border-white'
                   } ${verifyingQuizLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
                 />
                 {accessError && (
-                  <p className="text-[10px] text-red-400 font-extrabold uppercase tracking-wider mt-3 text-center leading-normal max-w-sm mx-auto">
+                  <p className="text-[10px] text-white font-extrabold uppercase tracking-wider mt-3 text-center leading-normal max-w-sm mx-auto">
                     {accessErrorMessage || "Invalid Security Key"}
                   </p>
                 )}
@@ -702,17 +686,17 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                 <button
                   disabled={verifyingQuizLoading}
                   onClick={() => setVerifyingQuiz(null)}
-                  className="flex-grow py-4 rounded-xl text-xs font-black uppercase tracking-widest bg-slate-800 border border-slate-700 text-slate-500 hover:bg-slate-755 transition-all font-mono disabled:opacity-50"
+                  className="flex-grow py-4 rounded-xl text-xs font-black uppercase tracking-widest bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white hover:bg-neutral-800 transition-all font-mono disabled:opacity-50 cursor-pointer"
                 >
                   Abort
                 </button>
                 <button
                   disabled={verifyingQuizLoading}
                   onClick={confirmAccessCode}
-                  className="flex-grow py-4 rounded-xl text-xs font-black uppercase tracking-widest bg-indigo-600 text-white hover:bg-indigo-500 transition-all shadow-xl shadow-indigo-600/10 border border-indigo-500/30 font-mono flex items-center justify-center gap-2 min-w-[120px] disabled:opacity-50"
+                  className="flex-grow py-4 rounded-xl text-xs font-black uppercase tracking-widest bg-white text-black hover:bg-neutral-200 transition-all shadow-xl border border-white font-mono flex items-center justify-center gap-2 min-w-[120px] disabled:opacity-50 cursor-pointer"
                 >
                   {verifyingQuizLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin text-black" />
                   ) : (
                     "Verify Key"
                   )}

@@ -692,15 +692,15 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   const getCategoryBadge = (cat: ComplaintCategory) => {
     switch (cat) {
       case "quiz_issue":
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">Quiz Problem</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/10 text-white border border-white/20">Quiz Problem</span>;
       case "technical":
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30">Technical Glitch</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/10 text-white border border-white/20">Technical Glitch</span>;
       case "grading":
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/30">Grading Discrepancy</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/10 text-white border border-white/20">Grading Discrepancy</span>;
       case "access":
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/30">Access & Key</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/10 text-white border border-white/20">Access & Key</span>;
       default:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">General</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-800 text-neutral-300 border border-neutral-700">General</span>;
     }
   };
 
@@ -708,29 +708,29 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     switch (status) {
       case "open":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 text-white border border-white/20">
             <AlertCircle className="w-3.5 h-3.5" />
             OPEN
           </span>
         );
       case "in_progress":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-neutral-800 text-neutral-200 border border-neutral-700">
             <Clock className="w-3.5 h-3.5" />
             IN PROGRESS
           </span>
         );
       case "resolved":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-black border border-white">
             <CheckCircle2 className="w-3.5 h-3.5" />
             RESOLVED
           </span>
         );
       case "closed":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
-            <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-neutral-900 text-neutral-400 border border-neutral-800">
+            <CheckCircle2 className="w-3.5 h-3.5 text-neutral-400" />
             CLOSED
           </span>
         );
@@ -748,10 +748,10 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
     return (
       <span 
-        className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-rose-300 bg-rose-950/40 border border-rose-500/30 px-2 py-0.5 rounded-md"
+        className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-neutral-300 bg-neutral-900 border border-neutral-700 px-2 py-0.5 rounded-md"
         title={`Auto-deletion scheduled on ${new Date(autoDeleteAt).toLocaleString()}`}
       >
-        <Timer className="w-3 h-3 text-rose-400" />
+        <Timer className="w-3 h-3 text-neutral-400" />
         {daysLeft <= 0 ? "Auto-purging" : `Auto-deletes in ${daysLeft}d`}
       </span>
     );
@@ -761,7 +761,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   if (isStudent && loading && accessibleComplaints.length === 0) {
     return (
       <div id="student-complaints-loading" className="min-h-[60vh] flex flex-col items-center justify-center p-8 text-center animate-in fade-in duration-300">
-        <Loader2 className="w-8 h-8 animate-spin text-amber-400 mb-3" />
+        <Loader2 className="w-8 h-8 animate-spin text-white mb-3" />
         <p className="text-sm font-bold text-slate-200">Checking Support & Grievance Tickets...</p>
         <p className="text-xs text-slate-400 mt-1">Retrieving status updates from your professors and examination administration</p>
       </div>
@@ -773,40 +773,40 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     return (
       <div id="student-complaints-empty-view" className="min-h-[65vh] flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
         {toastMessage && (
-          <div className="fixed top-6 right-6 z-50 bg-slate-900 border border-amber-500/50 text-slate-100 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-top-4 duration-200 max-w-md">
-            <Info className="w-5 h-5 text-amber-400 shrink-0" />
+          <div className="fixed top-6 right-6 z-50 bg-neutral-900 border border-neutral-700 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-top-4 duration-200 max-w-md">
+            <Info className="w-5 h-5 text-white shrink-0" />
             <span className="text-xs font-medium">{toastMessage}</span>
-            <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-slate-200 ml-auto">
+            <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-slate-200 ml-auto cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        <div id="student-complaint-notice-card" className="max-w-xl w-full text-center space-y-5 p-8 sm:p-10 bg-slate-900/90 border border-slate-800/90 rounded-3xl shadow-2xl backdrop-blur-xl">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-950/40">
-            <MessageSquareWarning className="w-8 h-8" />
+        <div id="student-complaint-notice-card" className="max-w-xl w-full text-center space-y-5 p-8 sm:p-10 bg-neutral-950 border border-neutral-800 rounded-3xl shadow-2xl backdrop-blur-xl">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-white shadow-lg">
+            <MessageSquareWarning className="w-8 h-8 text-white" />
           </div>
 
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20 uppercase tracking-wider">
-              <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-white border border-white/20 uppercase tracking-wider">
+              <ShieldCheck className="w-3.5 h-3.5 text-white" />
               Student Support Notice
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-100 tracking-tight leading-snug">
+            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug">
               Tell your professor or instructor to submit a complaint
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-md mx-auto">
+            <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed max-w-md mx-auto">
               Direct complaint submission by student accounts is disabled. If you have experienced any quiz or examination issue, please inform your professor or instructor to submit a complaint ticket on your behalf.
             </p>
           </div>
 
-          <div className="p-4 bg-slate-950/70 border border-slate-800/80 rounded-2xl text-left space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-              <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
+          <div className="p-4 bg-neutral-900 border border-neutral-800 rounded-2xl text-left space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-white">
+              <Clock className="w-4 h-4 text-white shrink-0" />
               <span>Real-Time Status Visibility</span>
             </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed pl-6">
-              When your professor submits a complaint ticket regarding your exam or quiz, it will automatically appear here with real-time status updates (<span className="text-rose-400 font-semibold">Open</span>, <span className="text-amber-400 font-semibold">In Progress</span>, <span className="text-emerald-400 font-semibold">Resolved</span>) and official administrative responses.
+            <p className="text-[11px] text-neutral-400 leading-relaxed pl-6">
+              When your professor submits a complaint ticket regarding your exam or quiz, it will automatically appear here with real-time status updates (<span className="text-white font-semibold">Open</span>, <span className="text-neutral-300 font-semibold">In Progress</span>, <span className="text-white font-semibold">Resolved</span>) and official administrative responses.
             </p>
           </div>
 
@@ -815,7 +815,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               id="btn-student-refresh-complaints"
               onClick={() => loadData(true)}
               disabled={loading}
-              className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-850 text-slate-200 hover:text-white font-bold rounded-xl border border-slate-700 transition-all text-xs flex items-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+              className="px-5 py-2.5 bg-white hover:bg-neutral-200 text-black font-bold rounded-xl border border-white transition-all text-xs flex items-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>Check / Refresh for Submitted Complaints</span>
@@ -830,26 +830,26 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Toast Message Notification */}
       {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 bg-slate-900 border border-amber-500/50 text-slate-100 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-top-4 duration-200 max-w-md">
-          <Info className="w-5 h-5 text-amber-400 shrink-0" />
+        <div className="fixed top-6 right-6 z-50 bg-neutral-900 border border-neutral-700 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-top-4 duration-200 max-w-md">
+          <Info className="w-5 h-5 text-white shrink-0" />
           <span className="text-xs font-medium">{toastMessage}</span>
-          <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-slate-200 ml-auto">
+          <button onClick={() => setToastMessage(null)} className="text-neutral-400 hover:text-white ml-auto">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-neutral-800 pb-6">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-amber-500/20 text-amber-400 rounded-2xl border border-amber-500/30 shadow-lg shadow-amber-950/50">
-            <MessageSquareWarning className="w-6 h-6" />
+          <div className="p-3 bg-white/10 text-white rounded-2xl border border-white/20 shadow-lg">
+            <MessageSquareWarning className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h2 className="text-2xl font-black tracking-tight text-slate-100 uppercase">
-              {isStudent ? "Student Support &" : isProfessor ? "Instructor Grievance &" : "Complaint"} <span className="text-amber-400">{isStudent ? "Grievance Status" : "Resolution Center"}</span>
+            <h2 className="text-2xl font-black tracking-tight text-white uppercase">
+              {isStudent ? "Student Support &" : isProfessor ? "Instructor Grievance &" : "Complaint"} <span className="text-neutral-400">{isStudent ? "Grievance Status" : "Resolution Center"}</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-neutral-400 mt-0.5">
               {isStudent 
                 ? "Track the real-time status and administrative responses for complaints submitted by your professors." 
                 : isProfessor
@@ -866,17 +866,17 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 setShowBrevoModal(true);
                 setBrevoTestResult({ status: "idle" });
               }}
-              className="px-3 py-2 bg-slate-900 hover:bg-cyan-950/60 text-cyan-400 hover:text-cyan-300 rounded-xl border border-slate-800 hover:border-cyan-500/40 transition-all text-xs font-bold flex items-center gap-1.5 shadow-sm"
+              className="px-3 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white rounded-xl border border-neutral-800 transition-all text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
               title="Test Brevo transactional email delivery and inspect configuration"
             >
-              <Mail className="w-3.5 h-3.5" />
+              <Mail className="w-3.5 h-3.5 text-white" />
               Brevo Email Setup
             </button>
           )}
 
           <button
             onClick={() => loadData(true)}
-            className="p-2.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl border border-slate-800 transition-colors"
+            className="p-2.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white rounded-xl border border-neutral-800 transition-colors cursor-pointer"
             title="Refresh tickets"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
@@ -885,7 +885,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
           {isFaculty && (
             <button
               onClick={() => setShowSubmitModal(true)}
-              className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl shadow-lg shadow-amber-500/20 border border-amber-400 transition-all text-xs flex items-center gap-2"
+              className="px-4 py-2.5 bg-white hover:bg-neutral-200 text-black font-bold rounded-xl shadow-lg border border-white transition-all text-xs flex items-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
               File Complaint / Grievance
@@ -896,20 +896,20 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
       {/* Student Advisory Banner */}
       {isStudent && (
-        <div className="bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-lg shadow-emerald-950/20">
-          <div className="p-3 bg-emerald-500/10 text-emerald-400 rounded-2xl shrink-0 border border-emerald-500/30">
-            <ShieldCheck className="w-6 h-6" />
+        <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-lg">
+          <div className="p-3 bg-white/10 text-white rounded-2xl shrink-0 border border-white/20">
+            <ShieldCheck className="w-6 h-6 text-white" />
           </div>
           <div className="space-y-1 flex-1">
             <div className="flex items-center gap-2">
-              <h3 className="text-sm sm:text-base font-bold text-slate-100">
+              <h3 className="text-sm sm:text-base font-bold text-white">
                 Grievance Status Portal (Student Read-Only)
               </h3>
-              <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30 uppercase tracking-wider">
+              <span className="text-[10px] font-bold text-white bg-white/10 px-2 py-0.5 rounded-full border border-white/20 uppercase tracking-wider">
                 Live Status Tracker
               </span>
             </div>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-neutral-400 leading-relaxed">
               When your course professor submits a complaint ticket regarding an exam issue, grading discrepancy, or technical glitch, you can track its real-time progress and official resolution feedback here. Direct student submission or editing is disabled.
             </p>
           </div>
@@ -917,17 +917,17 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
       )}
 
       {/* Auto-Deletion Policy Notice Banner */}
-      <div className="bg-slate-900/90 border border-amber-500/20 rounded-2xl p-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+      <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 shrink-0">
-            <Timer className="w-4 h-4" />
+          <div className="p-2 rounded-xl bg-white/10 text-white border border-white/20 shrink-0">
+            <Timer className="w-4 h-4 text-white" />
           </div>
           <div>
-            <p className="text-xs font-bold text-slate-200">
+            <p className="text-xs font-bold text-white">
               Automatic 7-Day Resolution Purge & Admin Deletion Policy
             </p>
-            <p className="text-[11px] text-slate-400">
-              When an issue is marked as <span className="text-emerald-400 font-bold">Resolved</span>, the delete option becomes active for administrators, and the ticket is automatically deleted after 7 days.
+            <p className="text-[11px] text-neutral-400">
+              When an issue is marked as <span className="text-white font-bold">Resolved</span>, the delete option becomes active for administrators, and the ticket is automatically deleted after 7 days.
             </p>
           </div>
         </div>
@@ -938,9 +938,9 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               setBatchPurgeType("allResolved");
               setShowBatchPurgeModal(true);
             }}
-            className="px-3 py-1.5 bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 text-[11px] font-bold rounded-xl border border-slate-700 hover:border-rose-500/30 transition-all shrink-0 flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 hover:text-white text-[11px] font-bold rounded-xl border border-neutral-700 transition-all shrink-0 flex items-center gap-1.5 cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+            <Trash2 className="w-3.5 h-3.5" />
             Delete All Resolved
           </button>
         )}
@@ -948,40 +948,40 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Complaints</p>
-            <MessageSquareWarning className="w-4 h-4 text-slate-400" />
+            <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">Total Complaints</p>
+            <MessageSquareWarning className="w-4 h-4 text-neutral-400" />
           </div>
-          <p className="text-2xl font-black text-slate-100 mt-2">{totalCount}</p>
-          <p className="text-[10px] text-slate-500 mt-1">{isStudent ? "Filed for your account" : "In database"}</p>
+          <p className="text-2xl font-black text-white mt-2">{totalCount}</p>
+          <p className="text-[10px] text-neutral-500 mt-1">{isStudent ? "Filed for your account" : "In database"}</p>
         </div>
 
-        <div className="bg-rose-950/20 border border-rose-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-rose-400 uppercase tracking-wider">Pending / Open</p>
-            <AlertCircle className="w-4 h-4 text-rose-400" />
+            <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">Pending / Open</p>
+            <AlertCircle className="w-4 h-4 text-white" />
           </div>
-          <p className="text-2xl font-black text-rose-200 mt-2">{openCount}</p>
-          <p className="text-[10px] text-rose-500/70 mt-1">{isStudent ? "Under admin review" : "Requires review & action"}</p>
+          <p className="text-2xl font-black text-white mt-2">{openCount}</p>
+          <p className="text-[10px] text-neutral-500 mt-1">{isStudent ? "Under admin review" : "Requires review & action"}</p>
         </div>
 
-        <div className="bg-amber-950/20 border border-amber-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-amber-400 uppercase tracking-wider">In Progress</p>
-            <Clock className="w-4 h-4 text-amber-400" />
+            <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">In Progress</p>
+            <Clock className="w-4 h-4 text-white" />
           </div>
-          <p className="text-2xl font-black text-amber-200 mt-2">{inProgressCount}</p>
-          <p className="text-[10px] text-amber-500/70 mt-1">{isStudent ? "Active investigation" : "Currently investigated"}</p>
+          <p className="text-2xl font-black text-white mt-2">{inProgressCount}</p>
+          <p className="text-[10px] text-neutral-500 mt-1">{isStudent ? "Active investigation" : "Currently investigated"}</p>
         </div>
 
-        <div className="bg-emerald-950/20 border border-emerald-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Resolved</p>
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">Resolved</p>
+            <CheckCircle2 className="w-4 h-4 text-white" />
           </div>
-          <p className="text-2xl font-black text-emerald-200 mt-2">{resolvedCount}</p>
-          <p className="text-[10px] text-emerald-500/70 mt-1">{isStudent ? "Resolution published" : "Deletable & Auto-purges in 7d"}</p>
+          <p className="text-2xl font-black text-white mt-2">{resolvedCount}</p>
+          <p className="text-[10px] text-neutral-500 mt-1">{isStudent ? "Resolution published" : "Deletable & Auto-purges in 7d"}</p>
         </div>
       </div>
 
@@ -992,10 +992,10 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all uppercase tracking-wider ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all uppercase tracking-wider cursor-pointer ${
                 statusFilter === st
-                  ? "bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20"
-                  : "bg-slate-900/80 text-slate-400 hover:text-slate-200 border border-slate-800"
+                  ? "bg-white text-black shadow-md font-bold"
+                  : "bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800"
               }`}
             >
               {st.replace("_", " ")}
@@ -1005,18 +1005,18 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[220px]">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by keyword, student or quiz..."
-              className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500"
+              className="w-full bg-black border border-neutral-800 rounded-xl pl-10 pr-4 py-2 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-white"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-300"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1026,7 +1026,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-medium"
+            className="bg-neutral-900 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-white font-medium"
           >
             <option value="all">All Categories</option>
             <option value="quiz_issue">Quiz Problem</option>
@@ -1040,17 +1040,17 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
       {/* Main Complaints List and Detail Panel */}
       {loading ? (
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-16 text-center text-slate-400">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto text-amber-500 mb-3" />
-          <p className="text-sm font-bold text-slate-200">Loading Support & Grievance Tickets...</p>
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-16 text-center text-neutral-400">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-white mb-3" />
+          <p className="text-sm font-bold text-white">Loading Support & Grievance Tickets...</p>
         </div>
       ) : filteredComplaints.length === 0 ? (
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-12 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-3 text-amber-400">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-12 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto mb-3 text-white">
             <HelpCircle className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-slate-200">No Complaints Found</h3>
-          <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+          <h3 className="text-base font-bold text-white">No Complaints Found</h3>
+          <p className="text-xs text-neutral-400 mt-1 max-w-md mx-auto">
             {isStudent 
               ? "No complaint records on file for your account. If you encounter an issue during tests or quizzes, please tell your professor or instructor to submit a complaint." 
               : "There are no student complaints currently matching your filter criteria."}
@@ -1071,10 +1071,10 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                     setSelectedComplaint(item);
                     setAdminResponseText(item.adminResponse || "");
                   }}
-                  className={`group bg-slate-900/70 border rounded-2xl p-4 transition-all cursor-pointer hover:border-amber-500/50 relative ${
+                  className={`group bg-neutral-900/70 border rounded-2xl p-4 transition-all cursor-pointer relative ${
                     isSelected 
-                      ? "border-amber-500 bg-amber-950/10 shadow-lg shadow-amber-950/30" 
-                      : "border-slate-800/80 hover:bg-slate-800/40"
+                      ? "border-white bg-neutral-900 shadow-lg" 
+                      : "border-neutral-800 hover:border-neutral-700 hover:bg-neutral-850"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -1083,21 +1083,21 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                         {getStatusBadge(item.status)}
                         {getCategoryBadge(item.category)}
                         {renderAutoDeleteBadge(item)}
-                        <span className="text-[10px] text-indigo-400 font-mono bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 truncate max-w-[280px]" title={`Submitted by: ${item.submittedByEmail || (item.submittedBy === currentUser.uid ? currentUser.email : item.submittedByName || "Professor")}`}>
+                        <span className="text-[10px] text-white font-mono bg-white/10 px-2 py-0.5 rounded border border-white/20 truncate max-w-[280px]" title={`Submitted by: ${item.submittedByEmail || (item.submittedBy === currentUser.uid ? currentUser.email : item.submittedByName || "Professor")}`}>
                           Submitted by: {item.submittedByEmail || (item.submittedBy === currentUser.uid ? currentUser.email : item.submittedByName || "Professor")}
                         </span>
                       </div>
-                      <h4 className="text-sm font-bold text-slate-100 truncate">
+                      <h4 className="text-sm font-bold text-white truncate">
                         {item.subject}
                       </h4>
-                      <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-neutral-400 line-clamp-2 leading-relaxed">
                         {item.description}
                       </p>
                     </div>
 
                     <div className="text-right shrink-0 space-y-1">
                       <div className="flex items-center justify-end gap-1.5">
-                        <span className="text-[10px] text-slate-500 block">
+                        <span className="text-[10px] text-neutral-500 block">
                           {new Date(item.createdAt).toLocaleDateString()}
                         </span>
 
@@ -1106,8 +1106,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                             onClick={(e) => triggerDelete(item, e)}
                             className={`p-1.5 rounded-lg border transition-all ${
                               isResolved 
-                                ? "text-rose-400 hover:text-white hover:bg-rose-600 bg-rose-500/10 border-rose-500/30 cursor-pointer shadow-sm" 
-                                : "text-slate-600 bg-slate-950/40 border-slate-800/50 cursor-not-allowed"
+                                ? "text-white hover:text-black hover:bg-white bg-neutral-800 border-neutral-700 cursor-pointer shadow-sm" 
+                                : "text-neutral-600 bg-black/40 border-neutral-800 cursor-not-allowed"
                             }`}
                             title={
                               isResolved 
@@ -1121,22 +1121,22 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                       </div>
 
                       {item.adminResponse && (
-                        <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                          <CheckCircle className="w-3 h-3" /> Responded
+                        <span className="inline-flex items-center gap-1 text-[10px] text-white font-bold bg-white/10 px-2 py-0.5 rounded border border-white/20">
+                          <CheckCircle className="w-3 h-3 text-white" /> Responded
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                  <div className="mt-3 pt-3 border-t border-neutral-800 flex items-center justify-between text-[11px] text-neutral-400">
                     <div className="flex items-center gap-2 truncate">
-                      <GraduationCap className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                      <span className="text-slate-300 font-bold truncate">{item.studentName}</span>
-                      <span className="text-slate-500 truncate font-mono">({item.studentEmail})</span>
+                      <GraduationCap className="w-3.5 h-3.5 text-white shrink-0" />
+                      <span className="text-neutral-300 font-bold truncate">{item.studentName}</span>
+                      <span className="text-neutral-500 truncate font-mono">({item.studentEmail})</span>
                     </div>
 
                     {item.quizTitle && (
-                      <span className="text-[10px] text-amber-300/80 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20 truncate max-w-[150px]">
+                      <span className="text-[10px] text-white bg-white/10 px-2 py-0.5 rounded border border-white/20 truncate max-w-[150px]">
                         Quiz: {item.quizTitle}
                       </span>
                     )}
@@ -1148,18 +1148,18 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
           {/* Selected Complaint Detail & Admin Resolution Panel */}
           {selectedComplaint && (
-            <div className="lg:col-span-6 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-6 shadow-xl sticky top-6">
-              <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
+            <div className="lg:col-span-6 bg-neutral-900 border border-neutral-800 rounded-2xl p-6 space-y-6 shadow-xl sticky top-6">
+              <div className="flex items-start justify-between gap-4 border-b border-neutral-800 pb-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-2">
                     {getStatusBadge(selectedComplaint.status)}
                     {getCategoryBadge(selectedComplaint.category)}
                     {renderAutoDeleteBadge(selectedComplaint)}
-                    <span className="text-xs text-indigo-300 font-mono bg-indigo-500/10 px-2.5 py-1 rounded-lg border border-indigo-500/20 font-medium">
+                    <span className="text-xs text-white font-mono bg-white/10 px-2.5 py-1 rounded-lg border border-white/20 font-medium">
                       Submitted by: {selectedComplaint.submittedByEmail || (selectedComplaint.submittedBy === currentUser.uid ? currentUser.email : selectedComplaint.submittedByName || "Professor")}
                     </span>
                   </div>
-                  <h3 className="text-lg font-black text-slate-100">
+                  <h3 className="text-lg font-black text-white">
                     {selectedComplaint.subject}
                   </h3>
                 </div>
@@ -1171,8 +1171,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                       disabled={selectedComplaint.status !== "resolved"}
                       className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition-all flex items-center gap-1.5 ${
                         selectedComplaint.status === "resolved"
-                          ? "text-rose-400 hover:text-white bg-rose-500/10 hover:bg-rose-600 border-rose-500/30 cursor-pointer shadow-md shadow-rose-950/50"
-                          : "text-slate-500 bg-slate-950/40 border-slate-800 cursor-not-allowed opacity-60"
+                          ? "text-black bg-white hover:bg-neutral-200 border-white cursor-pointer shadow-md"
+                          : "text-neutral-500 bg-neutral-950 border-neutral-800 cursor-not-allowed opacity-60"
                       }`}
                       title={
                         selectedComplaint.status === "resolved"
@@ -1181,16 +1181,16 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                       }
                     >
                       {selectedComplaint.status !== "resolved" ? (
-                        <Lock className="w-3.5 h-3.5 text-slate-500" />
+                        <Lock className="w-3.5 h-3.5 text-neutral-500" />
                       ) : (
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5 text-black" />
                       )}
                       Delete
                     </button>
                   )}
                   <button
                     onClick={() => setSelectedComplaint(null)}
-                    className="p-2 text-slate-400 hover:text-slate-200 bg-slate-800 rounded-xl transition-colors"
+                    className="p-2 text-neutral-400 hover:text-white bg-neutral-800 rounded-xl transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -1198,50 +1198,50 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               </div>
 
               {/* Student and Ticket Meta Info */}
-              <div className="grid grid-cols-2 gap-3 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80 text-xs">
+              <div className="grid grid-cols-2 gap-3 bg-black/60 p-3.5 rounded-xl border border-neutral-800 text-xs">
                 <div>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Candidate / Student</p>
-                  <p className="font-bold text-slate-200 mt-0.5">{selectedComplaint.studentName}</p>
-                  <p className="text-[11px] text-slate-400 font-mono truncate">{selectedComplaint.studentEmail}</p>
+                  <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Candidate / Student</p>
+                  <p className="font-bold text-white mt-0.5">{selectedComplaint.studentName}</p>
+                  <p className="text-[11px] text-neutral-400 font-mono truncate">{selectedComplaint.studentEmail}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Filed Timestamp</p>
-                  <p className="text-slate-200 mt-0.5">{new Date(selectedComplaint.createdAt).toLocaleString()}</p>
+                  <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Filed Timestamp</p>
+                  <p className="text-white mt-0.5">{new Date(selectedComplaint.createdAt).toLocaleString()}</p>
                   {getSectionDisplayName(selectedComplaint.sectionId, selectedComplaint.studentId, selectedComplaint.studentEmail) && (
-                    <p className="text-[11px] text-indigo-400 mt-0.5">
-                      Section: <span className="font-semibold text-slate-200">{getSectionDisplayName(selectedComplaint.sectionId, selectedComplaint.studentId, selectedComplaint.studentEmail)}</span>
+                    <p className="text-[11px] text-neutral-300 mt-0.5">
+                      Section: <span className="font-semibold text-white">{getSectionDisplayName(selectedComplaint.sectionId, selectedComplaint.studentId, selectedComplaint.studentEmail)}</span>
                     </p>
                   )}
                 </div>
                 {selectedComplaint.quizTitle && (
-                  <div className="col-span-2 pt-2 border-t border-slate-800/60">
-                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Associated Assessment</p>
-                    <p className="font-bold text-amber-300 mt-0.5">{selectedComplaint.quizTitle}</p>
+                  <div className="col-span-2 pt-2 border-t border-neutral-800">
+                    <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Associated Assessment</p>
+                    <p className="font-bold text-white mt-0.5">{selectedComplaint.quizTitle}</p>
                   </div>
                 )}
                 {(selectedComplaint.submittedByName || selectedComplaint.submittedByEmail) && (
-                  <div className="col-span-2 pt-2 border-t border-slate-800/60 flex items-center justify-between">
+                  <div className="col-span-2 pt-2 border-t border-neutral-800 flex items-center justify-between">
                     <div>
-                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Filed By (Submitter)</p>
-                      <p className="font-bold text-indigo-300 mt-0.5">
+                      <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Filed By (Submitter)</p>
+                      <p className="font-bold text-white mt-0.5">
                         {selectedComplaint.submittedByName || selectedComplaint.submittedByEmail} 
                         {selectedComplaint.submittedByEmail ? ` (${selectedComplaint.submittedByEmail})` : ""}
                       </p>
                     </div>
                     {(selectedComplaint.submittedBy === currentUser.uid || (selectedComplaint.submittedByEmail && selectedComplaint.submittedByEmail.toLowerCase() === currentUser.email.toLowerCase())) && (
-                      <span className="text-[10px] text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30 font-bold">
+                      <span className="text-[10px] text-white bg-white/10 px-2 py-0.5 rounded border border-white/20 font-bold">
                         You submitted this ticket
                       </span>
                     )}
                   </div>
                 )}
                 {selectedComplaint.status === "resolved" && selectedComplaint.resolvedAt && (
-                  <div className="col-span-2 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400 flex items-center gap-1">
-                      <Timer className="w-3.5 h-3.5 text-rose-400" />
+                  <div className="col-span-2 pt-2 border-t border-neutral-800 flex items-center justify-between text-[11px]">
+                    <span className="text-neutral-400 flex items-center gap-1">
+                      <Timer className="w-3.5 h-3.5 text-white" />
                       Auto-Purge Expiry:
                     </span>
-                    <span className="font-mono text-rose-300 font-bold">
+                    <span className="font-mono text-white font-bold">
                       {new Date(selectedComplaint.resolvedAt + 7 * 24 * 60 * 60 * 1000).toLocaleString()}
                     </span>
                   </div>
@@ -1250,8 +1250,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
               {/* Complaint Description */}
               <div className="space-y-2">
-                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Student Description</h4>
-                <div className="bg-slate-950/80 border border-slate-800/80 rounded-xl p-4 text-xs text-slate-300 leading-relaxed whitespace-pre-wrap">
+                <h4 className="text-xs font-bold text-neutral-300 uppercase tracking-wider">Student Description</h4>
+                <div className="bg-black/80 border border-neutral-800 rounded-xl p-4 text-xs text-neutral-200 leading-relaxed whitespace-pre-wrap">
                   {selectedComplaint.description}
                 </div>
               </div>
@@ -1260,20 +1260,20 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               {selectedComplaint.adminResponse && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-white" />
                       Administrative Resolution & Feedback
                     </h4>
                     {selectedComplaint.resolvedAt && (
-                      <span className="text-[10px] text-slate-500">
+                      <span className="text-[10px] text-neutral-400">
                         {new Date(selectedComplaint.resolvedAt).toLocaleString()}
                       </span>
                     )}
                   </div>
-                  <div className="bg-emerald-950/20 border border-emerald-500/30 rounded-xl p-4 text-xs text-emerald-200 leading-relaxed whitespace-pre-wrap">
+                  <div className="bg-neutral-950 border border-neutral-700 rounded-xl p-4 text-xs text-neutral-200 leading-relaxed whitespace-pre-wrap">
                     {selectedComplaint.adminResponse}
                     {selectedComplaint.resolvedBy && (
-                      <p className="text-[10px] text-emerald-400/70 mt-2 font-mono">
+                      <p className="text-[10px] text-neutral-400 mt-2 font-mono">
                         {selectedComplaint.resolvedBy.includes("@") ? "Resolved by Admin" : selectedComplaint.resolvedBy}
                       </p>
                     )}
@@ -1283,16 +1283,16 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
               {/* Administrative Resolution & Action Controls (Admin Only) */}
               {isAdmin ? (
-                <div className="space-y-4 pt-4 border-t border-slate-800">
+                <div className="space-y-4 pt-4 border-t border-neutral-800">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
+                    <h4 className="text-xs font-bold text-white uppercase tracking-wider">
                       Resolve or Update Ticket
                     </h4>
-                    <span className="text-[10px] text-slate-500 font-mono">Admin Action</span>
+                    <span className="text-[10px] text-neutral-400 font-mono">Admin Action</span>
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[11px] font-bold text-slate-400 block">
+                    <label className="text-[11px] font-bold text-neutral-400 block">
                       Resolution Remarks / Student Feedback
                     </label>
                     <textarea
@@ -1300,28 +1300,15 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                       value={adminResponseText}
                       onChange={(e) => setAdminResponseText(e.target.value)}
                       placeholder="Type your official administrative feedback or instructions for the student here..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                      className="w-full bg-black border border-neutral-800 rounded-xl p-3 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white"
                     />
-                  </div>
-
-                  {/* Brevo Automated Email Banner */}
-                  <div className="flex items-start gap-2.5 text-[11px] text-cyan-300 bg-cyan-950/40 border border-cyan-500/30 p-3 rounded-xl">
-                    <Mail className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
-                    <div className="leading-relaxed">
-                      <strong className="text-cyan-200">Automated Resolution Email:</strong> Marking this issue as <strong>Resolved</strong> will dispatch official resolution notices to both candidate <span className="font-mono text-cyan-200">{selectedComplaint.studentEmail}</span>
-                      {selectedComplaint.submittedByEmail ? (
-                        <> and submitting professor <span className="font-mono text-cyan-200">{selectedComplaint.submittedByEmail}</span></>
-                      ) : (
-                        <> and the submitting professor</>
-                      )}.
-                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       disabled={isUpdatingStatus}
                       onClick={() => handleUpdateStatus(selectedComplaint.id, "in_progress")}
-                      className="px-3 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-50"
+                      className="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                     >
                       <Clock className="w-3.5 h-3.5" />
                       Mark In Progress
@@ -1331,13 +1318,13 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                       id="btn-resolve-and-email"
                       disabled={isUpdatingStatus}
                       onClick={() => handleUpdateStatus(selectedComplaint.id, "resolved")}
-                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/30 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                      title={`Resolves issue, enables deletion, and dispatches automated Brevo resolution emails to ${selectedComplaint.studentEmail} & ${selectedComplaint.submittedByEmail || "submitting professor"}`}
+                      className="px-4 py-2.5 bg-white hover:bg-neutral-200 text-black font-bold rounded-xl text-xs transition-all shadow-md flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      title={`Resolves issue, enables deletion, and dispatches automated resolution email`}
                     >
                       {isUpdatingStatus ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-black" />
                       ) : (
-                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-black" />
                       )}
                       <span>Resolve &amp; Email Student + Professor</span>
                     </button>
@@ -1347,8 +1334,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                       disabled={selectedComplaint.status !== "resolved"}
                       className={`px-3 py-2 text-xs font-bold rounded-xl border transition-all ml-auto flex items-center gap-1.5 ${
                         selectedComplaint.status === "resolved"
-                          ? "bg-rose-600 hover:bg-rose-500 text-white border-rose-500 shadow-md shadow-rose-950/50 cursor-pointer"
-                          : "bg-slate-950 text-slate-600 border-slate-800 cursor-not-allowed opacity-60"
+                          ? "bg-neutral-800 hover:bg-neutral-700 text-white border-neutral-600 shadow-md cursor-pointer"
+                          : "bg-neutral-950 text-neutral-600 border-neutral-800 cursor-not-allowed opacity-60"
                       }`}
                       title={
                         selectedComplaint.status === "resolved"
@@ -1362,52 +1349,52 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   </div>
 
                   {selectedComplaint.status !== "resolved" && (
-                    <p className="text-[11px] text-amber-400/80 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-xl flex items-center gap-2">
-                      <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <p className="text-[11px] text-neutral-400 bg-neutral-950 border border-neutral-800 p-2.5 rounded-xl flex items-center gap-2">
+                      <Lock className="w-3.5 h-3.5 text-white shrink-0" />
                       Deletion is protected: Click <strong>&apos;Resolve Issue&apos;</strong> above to resolve the complaint and enable the Delete button.
                     </p>
                   )}
                 </div>
               ) : isProfessor ? (
-                <div className="pt-4 border-t border-slate-800 space-y-3">
+                <div className="pt-4 border-t border-neutral-800 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <Clock className="w-3.5 h-3.5 text-amber-400" />
+                    <h4 className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-2">
+                      <Clock className="w-3.5 h-3.5 text-white" />
                       Complaint Status & Resolution Tracking
                     </h4>
-                    <span className="text-[10px] text-amber-400 font-semibold bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                    <span className="text-[10px] text-white font-semibold bg-white/10 px-2 py-0.5 rounded border border-white/20">
                       Instructor View (Read-Only)
                     </span>
                   </div>
 
-                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3.5 text-xs text-slate-400 space-y-2">
+                  <div className="bg-black/70 border border-neutral-800 rounded-xl p-3.5 text-xs text-neutral-400 space-y-2">
                     <p className="leading-relaxed">
                       Only institutional administrators can modify ticket statuses, mark complaints as in progress or resolved, and delete records.
                     </p>
-                    <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-300">
-                      <span className="text-slate-500">Current Ticket Status:</span>
+                    <div className="flex items-center gap-2 pt-1 text-[11px] text-white">
+                      <span className="text-neutral-500">Current Ticket Status:</span>
                       {getStatusBadge(selectedComplaint.status)}
                     </div>
                   </div>
                 </div>
               ) : isStudent ? (
-                <div className="pt-4 border-t border-slate-800 space-y-3">
+                <div className="pt-4 border-t border-neutral-800 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <h4 className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-2">
+                      <ShieldCheck className="w-3.5 h-3.5 text-white" />
                       Grievance Status & Faculty Submitter
                     </h4>
-                    <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                    <span className="text-[10px] text-white font-semibold bg-white/10 px-2 py-0.5 rounded border border-white/20">
                       Student View (Read-Only)
                     </span>
                   </div>
 
-                  <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3.5 text-xs text-slate-400 space-y-2">
+                  <div className="bg-black/70 border border-neutral-800 rounded-xl p-3.5 text-xs text-neutral-400 space-y-2">
                     <p className="leading-relaxed">
-                      This grievance ticket was submitted on your behalf by Professor <strong className="text-slate-200 font-mono">{selectedComplaint.submittedByEmail || selectedComplaint.submittedByName || "your instructor"}</strong>. Administrative responses and ticket updates are published directly by the examination committee. Students cannot edit or submit complaints directly.
+                      This grievance ticket was submitted on your behalf by Professor <strong className="text-white font-mono">{selectedComplaint.submittedByEmail || selectedComplaint.submittedByName || "your instructor"}</strong>. Administrative responses and ticket updates are published directly by the examination committee. Students cannot edit or submit complaints directly.
                     </p>
-                    <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-300">
-                      <span className="text-slate-500">Current Ticket Status:</span>
+                    <div className="flex items-center gap-2 pt-1 text-[11px] text-white">
+                      <span className="text-neutral-500">Current Ticket Status:</span>
                       {getStatusBadge(selectedComplaint.status)}
                     </div>
                   </div>
@@ -1421,39 +1408,39 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
       {/* In-App Single Complaint Deletion Modal (100% Reliable in iframe) */}
       {complaintToDelete && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-rose-500/30 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-200">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-rose-500/20 text-rose-400 rounded-2xl border border-rose-500/30">
+              <div className="p-3 bg-white/10 text-white rounded-2xl border border-white/20">
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-100">Permanently Delete Ticket?</h3>
-                <p className="text-xs text-slate-400 font-mono">#{complaintToDelete.id}</p>
+                <h3 className="text-base font-bold text-white">Permanently Delete Ticket?</h3>
+                <p className="text-xs text-neutral-400 font-mono">#{complaintToDelete.id}</p>
               </div>
             </div>
 
-            <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-xs space-y-1.5">
-              <p className="text-slate-300 font-bold">{complaintToDelete.subject}</p>
-              <p className="text-slate-400 text-[11px]">
+            <div className="bg-black p-3.5 rounded-xl border border-neutral-800 text-xs space-y-1.5">
+              <p className="text-white font-bold">{complaintToDelete.subject}</p>
+              <p className="text-neutral-400 text-[11px]">
                 Filed by: {complaintToDelete.studentName} ({complaintToDelete.studentEmail})
               </p>
               <div className="pt-2 flex items-center gap-2">
-                <span className="text-[10px] text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                <span className="text-[10px] text-white font-bold bg-white/10 px-2 py-0.5 rounded border border-white/20">
                   Status: {complaintToDelete.status.toUpperCase()}
                 </span>
               </div>
             </div>
 
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-neutral-400">
               This will permanently remove the complaint record and associated logs from the database. This action cannot be undone.
             </p>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-neutral-800">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setComplaintToDelete(null)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition-colors"
+                className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white font-bold rounded-xl text-xs transition-colors"
               >
                 Cancel
               </button>
@@ -1461,7 +1448,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 type="button"
                 disabled={isDeleting}
                 onClick={confirmDeleteComplaint}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs transition-all shadow-lg shadow-rose-600/30 flex items-center gap-2 disabled:opacity-50"
+                className="px-4 py-2 bg-white hover:bg-neutral-200 text-black font-bold rounded-xl text-xs transition-all shadow-lg flex items-center gap-2 disabled:opacity-50"
               >
                 {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                 Confirm Delete
@@ -1474,31 +1461,31 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
       {/* In-App Batch Purge Modal */}
       {showBatchPurgeModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-rose-500/30 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-200">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-rose-500/20 text-rose-400 rounded-2xl border border-rose-500/30">
+              <div className="p-3 bg-white/10 text-white rounded-2xl border border-white/20">
                 <Trash2 className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-100">
+                <h3 className="text-base font-bold text-white">
                   {batchPurgeType === "older7" ? "Purge Resolved Complaints (>7 Days)" : "Delete All Resolved Tickets"}
                 </h3>
-                <p className="text-xs text-slate-400">Database cleanup operation</p>
+                <p className="text-xs text-neutral-400">Database cleanup operation</p>
               </div>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-neutral-300 leading-relaxed">
               {batchPurgeType === "older7" 
                 ? "This will delete all tickets that were marked Resolved more than 7 days ago."
                 : "This will immediately delete ALL currently resolved tickets regardless of resolution date."}
             </p>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-neutral-800">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setShowBatchPurgeModal(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition-colors"
+                className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white font-bold rounded-xl text-xs transition-colors"
               >
                 Cancel
               </button>
@@ -1506,7 +1493,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 type="button"
                 disabled={isDeleting}
                 onClick={confirmBatchPurge}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs transition-all shadow-lg shadow-rose-600/30 flex items-center gap-2 disabled:opacity-50"
+                className="px-4 py-2 bg-white hover:bg-neutral-200 text-black font-bold rounded-xl text-xs transition-all shadow-lg flex items-center gap-2 disabled:opacity-50"
               >
                 {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                 Execute Purge
@@ -1519,22 +1506,22 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
       {/* Faculty / Admin Submit Complaint Modal */}
       {showSubmitModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-200 overflow-hidden">
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-800 p-4 sm:p-5 shrink-0 bg-slate-900">
+            <div className="flex items-center justify-between border-b border-neutral-800 p-4 sm:p-5 shrink-0 bg-neutral-900">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
+                <div className="p-2 rounded-xl bg-white/10 border border-white/20 text-white">
                   <MessageSquareWarning className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-100">File Student Grievance / Complaint</h3>
-                  <p className="text-[11px] text-slate-400">Instructor submission on behalf of student candidate</p>
+                  <h3 className="text-base font-bold text-white">File Student Grievance / Complaint</h3>
+                  <p className="text-[11px] text-neutral-400">Instructor submission on behalf of student candidate</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSubmitModal(false)}
-                className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+                className="text-neutral-400 hover:text-white p-1.5 rounded-lg hover:bg-neutral-800 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1544,11 +1531,11 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
             <form onSubmit={handleSubmitComplaint} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-300">
-                    Select Email <span className="text-rose-400">*</span>
+                  <label className="text-xs font-bold text-neutral-300">
+                    Select Email <span className="text-white font-bold">*</span>
                   </label>
                   {isProfessor && (
-                    <span className="text-[10px] text-amber-400 font-medium">
+                    <span className="text-[10px] text-neutral-400 font-medium">
                       {registeredStudents.length} registered candidate{registeredStudents.length !== 1 ? 's' : ''}
                     </span>
                   )}
@@ -1557,7 +1544,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   required
                   value={formData.studentId}
                   onChange={(e) => setFormData(prev => ({ ...prev, studentId: e.target.value }))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500 font-medium font-mono"
+                  className="w-full bg-black border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-white font-medium font-mono"
                 >
                   <option value="">-- Select Email --</option>
                   {(isProfessor || isAdmin) && (
@@ -1579,8 +1566,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-300">
-                  Subject / Summary <span className="text-rose-400">*</span>
+                <label className="text-xs font-bold text-neutral-300">
+                  Subject / Summary <span className="text-white font-bold">*</span>
                 </label>
                 <input
                   type="text"
@@ -1588,19 +1575,19 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   placeholder="e.g. Midterm exam timer anomaly for Section A"
                   value={formData.subject}
                   onChange={(e) => setFormData(prev => ({ ...prev, subject: e.target.value }))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500 font-medium"
+                  className="w-full bg-black border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white font-medium"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-300">
-                    Category <span className="text-rose-400">*</span>
+                  <label className="text-xs font-bold text-neutral-300">
+                    Category <span className="text-white font-bold">*</span>
                   </label>
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value as ComplaintCategory }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                    className="w-full bg-black border border-neutral-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-white"
                   >
                     <option value="quiz_issue">Quiz Technical Issue</option>
                     <option value="technical">Platform Glitch</option>
@@ -1611,13 +1598,13 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-300">
+                  <label className="text-xs font-bold text-neutral-300">
                     Related Quiz (Optional)
                   </label>
                   <select
                     value={formData.quizId}
                     onChange={(e) => setFormData(prev => ({ ...prev, quizId: e.target.value }))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                    className="w-full bg-black border border-neutral-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-white"
                   >
                     <option value="">None / General</option>
                     {quizzes.map((q) => (
@@ -1630,8 +1617,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-300">
-                  Detailed Description <span className="text-rose-400">*</span>
+                <label className="text-xs font-bold text-neutral-300">
+                  Detailed Description <span className="text-white font-bold">*</span>
                 </label>
                 <textarea
                   required
@@ -1639,30 +1626,30 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   placeholder="Please describe the issue or grievance in detail, including question numbers, timestamps, or student details..."
                   value={formData.description}
                   onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500 leading-relaxed resize-none"
+                  className="w-full bg-black border border-neutral-800 rounded-xl p-3 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white leading-relaxed resize-none"
                 />
               </div>
 
-              <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-xl flex items-start gap-2.5 text-xs text-indigo-200">
-                <Mail className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+              <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-xl flex items-start gap-2.5 text-xs text-neutral-300">
+                <Mail className="w-4 h-4 text-white shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold text-indigo-300">Automated Dual Email Dispatch:</span> Upon filing, an official notification copy will automatically be emailed to both the selected student's email and your professor email ({currentUser.email}).
+                  <span className="font-bold text-white">Automated Dual Email Dispatch:</span> Upon filing, an official notification copy will automatically be emailed to both the selected student's email and your professor email ({currentUser.email}).
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800 shrink-0">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-800 shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowSubmitModal(false)}
-                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition-colors"
+                  className="px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white font-bold rounded-xl text-xs transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-lg shadow-amber-500/20 flex items-center gap-2 disabled:opacity-50"
+                  className="px-5 py-2.5 bg-white hover:bg-neutral-200 text-black font-bold rounded-xl text-xs transition-all shadow-lg flex items-center gap-2 disabled:opacity-50"
                 >
                   {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                   Submit Grievance Ticket
@@ -1675,38 +1662,38 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
       {/* Brevo Email Gateway Setup & Diagnostics Modal */}
       {showBrevoModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-cyan-500/30 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="bg-gradient-to-r from-cyan-950 via-slate-900 to-indigo-950 p-5 border-b border-cyan-500/20 flex items-center justify-between">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="bg-neutral-950 p-5 border-b border-neutral-800 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-cyan-500/20 text-cyan-300 rounded-2xl border border-cyan-500/30">
+                <div className="p-2.5 bg-white/10 text-white rounded-2xl border border-white/20">
                   <Mail className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-black text-slate-100 text-base flex items-center gap-2">
+                  <h3 className="font-black text-white text-base flex items-center gap-2">
                     Brevo Transactional Email Gateway
                   </h3>
-                  <p className="text-[11px] text-cyan-400 font-mono">
+                  <p className="text-[11px] text-neutral-400 font-mono">
                     Automated Student Resolution & Closure Notifications
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowBrevoModal(false)}
-                className="text-slate-400 hover:text-slate-200 p-1 rounded-lg hover:bg-slate-800"
+                className="text-neutral-400 hover:text-white p-1 rounded-lg hover:bg-neutral-800"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Tabs */}
-            <div className="flex border-b border-slate-800 px-6 pt-3 bg-slate-950/40">
+            <div className="flex border-b border-neutral-800 px-6 pt-3 bg-black">
               <button
                 onClick={() => setBrevoModalTab("test")}
                 className={`pb-3 px-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 ${
                   brevoModalTab === "test"
-                    ? "border-cyan-500 text-cyan-300"
-                    : "border-transparent text-slate-400 hover:text-slate-200"
+                    ? "border-white text-white"
+                    : "border-transparent text-neutral-400 hover:text-white"
                 }`}
               >
                 <Send className="w-3.5 h-3.5" />
@@ -1716,8 +1703,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                 onClick={() => setBrevoModalTab("preview")}
                 className={`pb-3 px-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 ${
                   brevoModalTab === "preview"
-                    ? "border-cyan-500 text-cyan-300"
-                    : "border-transparent text-slate-400 hover:text-slate-200"
+                    ? "border-white text-white"
+                    : "border-transparent text-neutral-400 hover:text-white"
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -1729,19 +1716,19 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               {brevoModalTab === "test" ? (
                 <>
                   {/* Configuration Status Card */}
-                  <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+                  <div className="bg-black border border-neutral-800 rounded-2xl p-4 space-y-3">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-400">Sender Address:</span>
-                      <span className="font-mono font-bold text-cyan-300">7syedmudassarali@gmail.com</span>
+                      <span className="text-neutral-400">Sender Address:</span>
+                      <span className="font-mono font-bold text-white">7syedmudassarali@gmail.com</span>
                     </div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-400">Sender Name:</span>
-                      <span className="font-medium text-slate-200">UET Lahore Academic Support</span>
+                      <span className="text-neutral-400">Sender Name:</span>
+                      <span className="font-medium text-white">UET Lahore Academic Support</span>
                     </div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-400">Brevo API Key:</span>
-                      <span className="font-mono text-emerald-400 font-bold flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-neutral-400">Brevo API Key:</span>
+                      <span className="font-mono text-white font-bold flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-white" />
                         xkeysib-b378...MYPUYg1
                       </span>
                     </div>
@@ -1749,7 +1736,7 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
                   {/* Live Test Form */}
                   <div className="space-y-3">
-                    <label className="text-xs font-bold text-slate-300 block">
+                    <label className="text-xs font-bold text-neutral-300 block">
                       Send Live Test Resolution Email
                     </label>
                     <div className="flex gap-2">
@@ -1758,12 +1745,12 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                         value={testEmailAddress}
                         onChange={(e) => setTestEmailAddress(e.target.value)}
                         placeholder="Enter recipient email address..."
-                        className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-cyan-500"
+                        className="flex-1 bg-black border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono focus:outline-none focus:border-white"
                       />
                       <button
                         onClick={handleTestBrevoEmail}
                         disabled={isTestingBrevo}
-                        className="px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-xl text-xs transition-all shadow-md shadow-cyan-600/20 flex items-center gap-2 disabled:opacity-50 shrink-0"
+                        className="px-4 py-2.5 bg-white hover:bg-neutral-200 text-black font-bold rounded-xl text-xs transition-all shadow-md flex items-center gap-2 disabled:opacity-50 shrink-0"
                       >
                         {isTestingBrevo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                         Send Test
@@ -1773,42 +1760,42 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
                   {/* Test Result Display */}
                   {brevoTestResult.status === "success" && (
-                    <div className="p-4 bg-emerald-950/40 border border-emerald-500/30 rounded-2xl space-y-2 animate-in fade-in">
-                      <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <div className="p-4 bg-neutral-950 border border-neutral-700 rounded-2xl space-y-2 animate-in fade-in">
+                      <div className="flex items-center gap-2 text-white font-bold text-xs">
+                        <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
                         <span>Brevo Gateway Active & Ready</span>
                       </div>
-                      <p className="text-[11px] text-slate-300 font-mono break-all">
+                      <p className="text-[11px] text-neutral-300 font-mono break-all">
                         {brevoTestResult.message}
                       </p>
                     </div>
                   )}
 
                   {brevoTestResult.status === "error" && (
-                    <div className="p-4 bg-rose-950/40 border border-rose-500/30 rounded-2xl space-y-3 animate-in fade-in">
-                      <div className="flex items-center gap-2 text-rose-300 font-bold text-xs">
-                        <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                    <div className="p-4 bg-neutral-950 border border-neutral-700 rounded-2xl space-y-3 animate-in fade-in">
+                      <div className="flex items-center gap-2 text-white font-bold text-xs">
+                        <AlertTriangle className="w-4 h-4 text-white shrink-0" />
                         <span>Brevo API Delivery Alert</span>
                       </div>
                       
-                      <div className="text-[11px] text-rose-200 font-mono bg-slate-950/80 p-2.5 rounded-xl border border-rose-500/20 break-all">
+                      <div className="text-[11px] text-neutral-200 font-mono bg-black p-2.5 rounded-xl border border-neutral-800 break-all">
                         {brevoTestResult.message}
                       </div>
 
                       {/* Brevo IP Restriction Direct Helper */}
-                      <div className="bg-slate-950/90 border border-amber-500/30 rounded-xl p-3 space-y-2">
-                        <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                          <Wrench className="w-3.5 h-3.5 text-amber-400" />
+                      <div className="bg-black border border-neutral-800 rounded-xl p-3 space-y-2">
+                        <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                          <Wrench className="w-3.5 h-3.5 text-white" />
                           How to Resolve Brevo IP Restriction:
                         </p>
-                        <ol className="text-[11px] text-slate-300 space-y-1.5 list-decimal pl-4">
+                        <ol className="text-[11px] text-neutral-300 space-y-1.5 list-decimal pl-4">
                           <li>
                             Log in to Brevo and open the{" "}
                             <a
                               href="https://app.brevo.com/security/authorised_ips"
                               target="_blank"
                               rel="noreferrer"
-                              className="text-cyan-400 underline font-bold inline-flex items-center gap-1 hover:text-cyan-300"
+                              className="text-white underline font-bold inline-flex items-center gap-1 hover:text-neutral-300"
                             >
                               Authorised IP Addresses Settings <ExternalLink className="w-3 h-3" />
                             </a>
@@ -1827,20 +1814,20 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
               ) : (
                 /* Email Template Preview */
                 <div className="space-y-3 animate-in fade-in">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span className="font-medium text-slate-300">Transaction Email Template Preview</span>
-                    <span className="text-[11px] text-emerald-400 font-medium">Clean Professional Light Layout</span>
+                  <div className="flex items-center justify-between text-xs text-neutral-400">
+                    <span className="font-medium text-neutral-300">Transaction Email Template Preview</span>
+                    <span className="text-[11px] text-white font-medium">Clean Monochrome Layout</span>
                   </div>
 
                   {/* Template selector pills */}
-                  <div className="flex items-center gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800">
+                  <div className="flex items-center gap-2 p-1 bg-black rounded-xl border border-neutral-800">
                     <button
                       type="button"
                       onClick={() => setPreviewType("submission")}
                       className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all ${
                         previewType === "submission"
-                          ? "bg-indigo-600 text-white shadow"
-                          : "text-slate-400 hover:text-slate-200"
+                          ? "bg-white text-black shadow"
+                          : "text-neutral-400 hover:text-white"
                       }`}
                     >
                       ● New Grievance Submission Email
@@ -1850,8 +1837,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                       onClick={() => setPreviewType("resolved")}
                       className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all ${
                         previewType === "resolved"
-                          ? "bg-emerald-600 text-white shadow"
-                          : "text-slate-400 hover:text-slate-200"
+                          ? "bg-white text-black shadow"
+                          : "text-neutral-400 hover:text-white"
                       }`}
                     >
                       ✓ Ticket Resolution Email
@@ -1859,16 +1846,16 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   </div>
 
                   {/* Outer Mail Container */}
-                  <div className="bg-slate-100 p-4 sm:p-5 rounded-2xl border border-slate-700 shadow-inner">
+                  <div className="bg-black p-4 sm:p-5 rounded-2xl border border-neutral-800 shadow-inner">
                     {/* Inner White Card */}
-                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-slate-700 font-sans space-y-4">
+                    <div className="bg-neutral-950 rounded-xl border border-neutral-800 shadow-sm overflow-hidden text-neutral-300 font-sans space-y-4">
                       {/* Top Accent Brand Line */}
-                      <div className={`h-1 w-full ${previewType === "submission" ? "bg-indigo-600" : "bg-blue-600"}`} />
+                      <div className="h-1 w-full bg-white" />
 
                       {/* Header Bar */}
-                      <div className="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between">
+                      <div className="px-5 pt-3 pb-3 border-b border-neutral-800 flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full border-2 border-indigo-200 overflow-hidden bg-white shadow-sm flex items-center justify-center flex-shrink-0">
+                          <div className="w-10 h-10 rounded-full border border-neutral-700 overflow-hidden bg-neutral-900 shadow-sm flex items-center justify-center flex-shrink-0">
                             <img
                               src="/StoreLogo_sm.png"
                               alt="UET Lahore Logo"
@@ -1883,15 +1870,15 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                             />
                           </div>
                           <div>
-                            <div className="text-sm font-bold text-slate-900 leading-tight">
+                            <div className="text-sm font-bold text-white leading-tight">
                               UET Lahore
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-[11px] text-neutral-400">
                               Academic Support & Examination Portal
                             </div>
                           </div>
                         </div>
-                        <span className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-md text-[11px] font-mono font-semibold text-indigo-700">
+                        <span className="px-2.5 py-1 bg-neutral-900 border border-neutral-800 rounded-md text-[11px] font-mono font-semibold text-white">
                           Submitted by: {currentUser.email}
                         </span>
                       </div>
@@ -1900,81 +1887,81 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                         <div className="px-5 pb-5 space-y-4">
                           {/* Status Badge */}
                           <div>
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-xs font-bold text-blue-800">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-white">
                               ● Grievance Ticket Filed
                             </span>
                           </div>
 
                           {/* Heading */}
                           <div>
-                            <h4 className="text-lg font-bold text-slate-900">
+                            <h4 className="text-lg font-bold text-white">
                               Academic grievance ticket recorded
                             </h4>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-xs text-neutral-400 mt-0.5">
                               Recorded on {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                             </p>
                           </div>
 
                           {/* Body Text */}
-                          <p className="text-xs text-slate-600 leading-relaxed">
-                            Hello <strong className="text-slate-900">Alex Johnson (student@uet.edu.pk)</strong>,<br />
-                            This is an automated notification to inform you that Professor <strong className="text-indigo-700">{currentUser.email}</strong> has submitted an official academic grievance ticket regarding <strong className="text-slate-900">"Potential unauthorized window blur during Question 7"</strong>.
+                          <p className="text-xs text-neutral-300 leading-relaxed">
+                            Hello <strong className="text-white">Alex Johnson (student@uet.edu.pk)</strong>,<br />
+                            This is an automated notification to inform you that Professor <strong className="text-white font-mono">{currentUser.email}</strong> has submitted an official academic grievance ticket regarding <strong className="text-white">"Potential unauthorized window blur during Question 7"</strong>.
                           </p>
 
                           {/* Statement Box */}
-                          <div className="bg-slate-50 border border-slate-200 border-l-4 border-l-indigo-600 rounded-lg p-3.5 space-y-1">
-                            <div className="text-[10px] font-bold text-indigo-900 uppercase tracking-wider">
+                          <div className="bg-black border border-neutral-800 border-l-4 border-l-white rounded-lg p-3.5 space-y-1">
+                            <div className="text-[10px] font-bold text-white uppercase tracking-wider">
                               Professor Statement & Grievance Description
                             </div>
-                            <p className="text-xs text-slate-700 leading-relaxed">
+                            <p className="text-xs text-neutral-300 leading-relaxed">
                               Multiple window blur anomalies were detected during the final assessment window. Student is requested to clarify system state during the 5-minute proctor review.
                             </p>
                           </div>
 
                           {/* Details Table */}
-                          <div className="border border-slate-200 rounded-lg overflow-hidden text-xs">
-                            <div className="bg-slate-50 px-3.5 py-2 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                          <div className="border border-neutral-800 rounded-lg overflow-hidden text-xs">
+                            <div className="bg-neutral-900 px-3.5 py-2 border-b border-neutral-800 text-[11px] font-bold text-neutral-300 uppercase tracking-wider">
                               Ticket Information
                             </div>
-                            <div className="divide-y divide-slate-100 bg-white">
+                            <div className="divide-y divide-neutral-800 bg-black">
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Submitted By</span>
-                                <span className="font-semibold font-mono text-indigo-700">{currentUser.email}</span>
+                                <span className="text-neutral-400">Submitted By</span>
+                                <span className="font-semibold font-mono text-white">{currentUser.email}</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Candidate Email</span>
-                                <span className="font-mono text-slate-800">student@uet.edu.pk</span>
+                                <span className="text-neutral-400">Candidate Email</span>
+                                <span className="font-mono text-white">student@uet.edu.pk</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Subject</span>
-                                <span className="font-medium text-slate-900">Potential unauthorized window blur</span>
+                                <span className="text-neutral-400">Subject</span>
+                                <span className="font-medium text-white">Potential unauthorized window blur</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Category</span>
-                                <span className="font-semibold text-blue-600">PROCTORING / CHEATING</span>
+                                <span className="text-neutral-400">Category</span>
+                                <span className="font-semibold text-white">PROCTORING / CHEATING</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Assessment</span>
-                                <span className="text-slate-800">Midterm Examination</span>
+                                <span className="text-neutral-400">Assessment</span>
+                                <span className="text-white">Midterm Examination</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Status</span>
-                                <span className="font-bold text-amber-600">OPEN / UNDER REVIEW</span>
+                                <span className="text-neutral-400">Status</span>
+                                <span className="font-bold text-white">OPEN / UNDER REVIEW</span>
                               </div>
                             </div>
                           </div>
 
                           {/* Instructions */}
-                          <p className="text-xs text-slate-500 leading-relaxed">
-                            <strong className="text-slate-700 block mb-1">This is an automated email, please do not reply to this email.</strong>
+                          <p className="text-xs text-neutral-400 leading-relaxed">
+                            <strong className="text-white block mb-1">This is an automated email, please do not reply to this email.</strong>
                             This notification is generated from the examination portal. Administrative officers and department coordinators will review the grievance and provide an update through the portal upon resolution.
                           </p>
 
                           {/* Sign-off */}
-                          <div className="text-xs text-slate-600 pt-2 border-t border-slate-100">
+                          <div className="text-xs text-neutral-400 pt-2 border-t border-neutral-800">
                             <p className="mb-2">Best regards,</p>
                             <div className="flex items-center gap-2.5">
-                              <div className="w-8 h-8 rounded-full border border-slate-300 overflow-hidden bg-white shadow-xs flex items-center justify-center flex-shrink-0">
+                              <div className="w-8 h-8 rounded-full border border-neutral-700 overflow-hidden bg-neutral-900 shadow-xs flex items-center justify-center flex-shrink-0">
                                 <img
                                   src="/StoreLogo_sm.png"
                                   alt="UET Logo"
@@ -1983,8 +1970,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                                 />
                               </div>
                               <div>
-                                <strong className="text-slate-900 block text-xs">Academic Support & Integrity Team</strong>
-                                <span className="text-[10px] text-slate-500">University of Engineering and Technology Lahore</span>
+                                <strong className="text-white block text-xs">Academic Support & Integrity Team</strong>
+                                <span className="text-[10px] text-neutral-400">University of Engineering and Technology Lahore</span>
                               </div>
                             </div>
                           </div>
@@ -1993,70 +1980,70 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                         <div className="px-5 pb-5 space-y-4">
                           {/* Status Badge */}
                           <div>
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
-                              <Check className="w-3.5 h-3.5 text-emerald-600" /> Ticket Resolved
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-white">
+                              <Check className="w-3.5 h-3.5 text-white" /> Ticket Resolved
                             </span>
                           </div>
 
                           {/* Heading */}
                           <div>
-                            <h4 className="text-lg font-bold text-slate-900">
+                            <h4 className="text-lg font-bold text-white">
                               Your support ticket has been resolved
                             </h4>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-xs text-neutral-400 mt-0.5">
                               Processed on {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                             </p>
                           </div>
 
                           {/* Body Text */}
-                          <p className="text-xs text-slate-600 leading-relaxed">
-                            Hello <strong className="text-slate-900">Alex Johnson (student@uet.edu.pk)</strong>,<br />
-                            We are following up to let you know that the academic support ticket regarding <strong className="text-slate-900">"Camera disconnection during Question 4"</strong> (submitted by Professor <strong className="text-indigo-700">{currentUser.email}</strong>) has been reviewed and marked as <strong className="text-emerald-700">RESOLVED</strong> by the administration team.
+                          <p className="text-xs text-neutral-300 leading-relaxed">
+                            Hello <strong className="text-white">Alex Johnson (student@uet.edu.pk)</strong>,<br />
+                            We are following up to let you know that the academic support ticket regarding <strong className="text-white">"Camera disconnection during Question 4"</strong> (submitted by Professor <strong className="text-white font-mono">{currentUser.email}</strong>) has been reviewed and marked as <strong className="text-white">RESOLVED</strong> by the administration team.
                           </p>
 
                           {/* Official Resolution Note Box */}
-                          <div className="bg-slate-50 border border-slate-200 border-l-4 border-l-emerald-500 rounded-lg p-3.5 space-y-1">
-                            <div className="text-[10px] font-bold text-emerald-900 uppercase tracking-wider">
+                          <div className="bg-black border border-neutral-800 border-l-4 border-l-white rounded-lg p-3.5 space-y-1">
+                            <div className="text-[10px] font-bold text-white uppercase tracking-wider">
                               Resolution & Feedback Note
                             </div>
-                            <p className="text-xs text-slate-700 leading-relaxed">
+                            <p className="text-xs text-neutral-300 leading-relaxed">
                               We reviewed your session recording and confirmed the momentary video interruption was caused by a network fluctuation. The security flag has been dismissed and your quiz attempt is verified.
                             </p>
                           </div>
 
                           {/* Details Table */}
-                          <div className="border border-slate-200 rounded-lg overflow-hidden text-xs">
-                            <div className="bg-slate-50 px-3.5 py-2 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                          <div className="border border-neutral-800 rounded-lg overflow-hidden text-xs">
+                            <div className="bg-neutral-900 px-3.5 py-2 border-b border-neutral-800 text-[11px] font-bold text-neutral-300 uppercase tracking-wider">
                               Ticket Information
                             </div>
-                            <div className="divide-y divide-slate-100 bg-white">
+                            <div className="divide-y divide-neutral-800 bg-black">
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Submitted By</span>
-                                <span className="font-semibold font-mono text-indigo-700">{currentUser.email}</span>
+                                <span className="text-neutral-400">Submitted By</span>
+                                <span className="font-semibold font-mono text-white">{currentUser.email}</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Candidate Email</span>
-                                <span className="font-mono text-slate-800">student@uet.edu.pk</span>
+                                <span className="text-neutral-400">Candidate Email</span>
+                                <span className="font-mono text-white">student@uet.edu.pk</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Subject</span>
-                                <span className="font-medium text-slate-900">Camera disconnection</span>
+                                <span className="text-neutral-400">Subject</span>
+                                <span className="font-medium text-white">Camera disconnection</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Category</span>
-                                <span className="font-semibold text-blue-600">TECHNICAL</span>
+                                <span className="text-neutral-400">Category</span>
+                                <span className="font-semibold text-white">TECHNICAL</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Assessment</span>
-                                <span className="text-slate-800">Midterm Examination</span>
+                                <span className="text-neutral-400">Assessment</span>
+                                <span className="text-white">Midterm Examination</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Resolved By</span>
-                                <span className="font-medium text-slate-800">Resolved by Admin</span>
+                                <span className="text-neutral-400">Resolved By</span>
+                                <span className="font-medium text-white">Resolved by Admin</span>
                               </div>
                               <div className="flex justify-between px-3.5 py-2">
-                                <span className="text-slate-500">Status</span>
-                                <span className="font-bold text-emerald-700">RESOLVED</span>
+                                <span className="text-neutral-400">Status</span>
+                                <span className="font-bold text-white">RESOLVED</span>
                               </div>
                             </div>
                           </div>

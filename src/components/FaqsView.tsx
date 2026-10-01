@@ -179,16 +179,16 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
   return (
     <div id="faqs-view-container" className="space-y-8 animate-in fade-in duration-300 max-w-5xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-800 pb-6">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-indigo-600/20 text-indigo-400 rounded-2xl border border-indigo-500/30 shadow-lg shadow-indigo-950/50">
+          <div className="p-3 bg-white/10 text-white rounded-2xl border border-white/20 shadow-lg shadow-white/5">
             <HelpCircle className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-2xl font-black tracking-tight text-slate-100 uppercase">
-              Frequently Asked <span className="text-indigo-400">Questions</span>
+            <h2 className="text-2xl font-black tracking-tight text-white uppercase">
+              Frequently Asked <span className="text-neutral-400">Questions</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-neutral-400 mt-0.5">
               Everything you need to know about exam protocols, proctoring security & system usage
             </p>
           </div>
@@ -198,13 +198,13 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
         <div className="flex items-center gap-2">
           <button
             onClick={expandAll}
-            className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl border border-slate-800 text-xs font-bold transition-all cursor-pointer"
+            className="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white rounded-xl border border-neutral-800 text-xs font-bold transition-all cursor-pointer"
           >
             Expand All
           </button>
           <button
             onClick={collapseAll}
-            className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl border border-slate-800 text-xs font-bold transition-all cursor-pointer"
+            className="px-3 py-1.5 bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white rounded-xl border border-neutral-800 text-xs font-bold transition-all cursor-pointer"
           >
             Collapse All
           </button>
@@ -213,18 +213,18 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
 
       {/* Search Bar */}
       <div className="relative">
-        <Search className="w-5 h-5 text-slate-500 absolute left-4 top-1/2 -translate-y-1/2" />
+        <Search className="w-5 h-5 text-neutral-500 absolute left-4 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           placeholder="Search questions by keyword (e.g. 'lockdown', 'timer', 'breach', 'retake', 'access code')..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full bg-slate-900/80 border border-slate-800 rounded-2xl pl-12 pr-10 py-3.5 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all shadow-inner"
+          className="w-full bg-black border border-neutral-800 rounded-2xl pl-12 pr-10 py-3.5 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-white transition-all shadow-inner font-mono"
         />
         {searchQuery && (
           <button
             onClick={() => setSearchQuery("")}
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 p-1"
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-white p-1"
           >
             <X className="w-4 h-4" />
           </button>
@@ -232,7 +232,7 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
       </div>
 
       {/* Filter Stats */}
-      <div className="flex items-center justify-between text-xs text-slate-500 font-mono px-1">
+      <div className="flex items-center justify-between text-xs text-neutral-500 font-mono px-1">
         <span>Showing {filteredFaqs.length} of {faqList.length} questions</span>
         {searchQuery && (
           <span>Filtered by &ldquo;{searchQuery}&rdquo;</span>
@@ -241,17 +241,17 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
 
       {/* FAQ Accordion List */}
       {filteredFaqs.length === 0 ? (
-        <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-12 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+        <div className="bg-neutral-900/40 border border-neutral-800 rounded-2xl p-12 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-neutral-800 flex items-center justify-center mx-auto text-neutral-400">
             <Search className="w-6 h-6" />
           </div>
-          <h3 className="text-sm font-bold text-slate-200">No matching questions found</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+          <h3 className="text-sm font-bold text-white">No matching questions found</h3>
+          <p className="text-xs text-neutral-400 max-w-sm mx-auto">
             Try adjusting your search keywords to explore relevant topics.
           </p>
           <button
             onClick={() => setSearchQuery("")}
-            className="px-4 py-2 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 rounded-xl text-xs font-bold border border-indigo-500/30 transition-all cursor-pointer"
+            className="px-4 py-2 bg-neutral-900 hover:bg-white text-neutral-300 hover:text-black rounded-xl text-xs font-bold border border-neutral-700 hover:border-white transition-all cursor-pointer"
           >
             Reset Search
           </button>
@@ -264,10 +264,10 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
               <div
                 key={faq.id}
                 id={faq.id}
-                className={`bg-slate-900/70 border rounded-2xl transition-all overflow-hidden ${
+                className={`bg-neutral-950/70 border rounded-2xl transition-all overflow-hidden ${
                   isExpanded 
-                    ? "border-indigo-500/40 shadow-lg shadow-indigo-950/40" 
-                    : "border-slate-800 hover:border-slate-700/80"
+                    ? "border-white/40 shadow-lg shadow-white/5" 
+                    : "border-neutral-800 hover:border-neutral-700"
                 }`}
               >
                 <button
@@ -277,24 +277,24 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
                 >
                   <div className="space-y-1.5 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-400 bg-indigo-500/10 px-2.5 py-0.5 rounded-md border border-indigo-500/20">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-white bg-white/10 px-2.5 py-0.5 rounded-md border border-white/20">
                         {faq.categoryLabel}
                       </span>
                       {faq.roleBadge && (
-                        <span className="text-[10px] font-mono text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-700/60">
+                        <span className="text-[10px] font-mono text-neutral-300 bg-neutral-900 px-2 py-0.5 rounded-md border border-neutral-800">
                           {faq.roleBadge}
                         </span>
                       )}
                     </div>
-                    <h3 className="text-sm font-bold text-slate-100 leading-snug">
+                    <h3 className="text-sm font-bold text-white leading-snug">
                       {faq.question}
                     </h3>
                   </div>
 
                   <div className={`p-1.5 rounded-xl border transition-all mt-0.5 ${
                     isExpanded 
-                      ? "bg-indigo-600/20 text-indigo-300 border-indigo-500/30 rotate-180" 
-                      : "bg-slate-800 text-slate-400 border-slate-700"
+                      ? "bg-white text-black border-white rotate-180" 
+                      : "bg-neutral-900 text-neutral-400 border-neutral-800"
                   }`}>
                     <ChevronDown className="w-4 h-4" />
                   </div>
@@ -307,14 +307,14 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
                       animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={{ duration: 0.2 }}
-                      className="border-t border-slate-800/70 bg-slate-950/40"
+                      className="border-t border-neutral-800 bg-black/60"
                     >
-                      <div className="p-5 text-xs text-slate-300 leading-relaxed font-sans space-y-3">
+                      <div className="p-5 text-xs text-neutral-300 leading-relaxed font-sans space-y-3">
                         <p>{faq.answer}</p>
                         
                         {/* Tags */}
-                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/40">
-                          <span className="text-[10px] text-slate-500 font-mono">Related:</span>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-neutral-800">
+                          <span className="text-[10px] text-neutral-500 font-mono">Related:</span>
                           {faq.tags.map(tag => (
                             <span 
                               key={tag}
@@ -322,7 +322,7 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
                                 e.stopPropagation();
                                 setSearchQuery(tag);
                               }}
-                              className="text-[10px] font-mono text-slate-400 hover:text-indigo-300 bg-slate-900 px-2 py-0.5 rounded border border-slate-800 cursor-pointer transition-colors"
+                              className="text-[10px] font-mono text-neutral-400 hover:text-white bg-neutral-900 hover:bg-neutral-800 px-2 py-0.5 rounded border border-neutral-800 cursor-pointer transition-colors"
                             >
                               #{tag}
                             </span>
@@ -339,16 +339,16 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
       )}
 
       {/* Still Have Questions / Help Desk Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950/30 to-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl">
+      <div className="bg-neutral-950 border border-neutral-800 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 flex-shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-white flex-shrink-0">
             <MessageSquareWarning className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-slate-100 uppercase tracking-tight">
+            <h4 className="text-sm font-bold text-white uppercase tracking-tight">
               Can&apos;t find what you&apos;re looking for?
             </h4>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-neutral-400 mt-1">
               Submit a support ticket or dispute directly to your course instructor and administrators.
             </p>
           </div>
@@ -357,7 +357,7 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
         {onNavigateTab && (
           <button
             onClick={() => onNavigateTab("complaints")}
-            className="w-full sm:w-auto px-5 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition-all shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 cursor-pointer shrink-0"
+            className="w-full sm:w-auto px-5 py-3 bg-white hover:bg-neutral-200 text-black border border-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer shrink-0"
           >
             <span>Go to Help & Complaints</span>
             <ArrowRight className="w-4 h-4" />

@@ -683,12 +683,8 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         <div>
           <h2 className="text-3xl font-bold text-slate-100 tracking-tight">Academic Oversight</h2>
           <div className="flex items-center gap-3 mt-2">
-            <p className="text-slate-500 text-[10px] uppercase tracking-[0.2em] font-bold">
+            <p className="text-neutral-500 text-[10px] uppercase tracking-[0.2em] font-bold">
               {isAdmin ? 'System Administrator Console' : 'Management Console'}
-            </p>
-            <div className="h-1 w-1 rounded-full bg-slate-700"></div>
-            <p className="text-indigo-400 text-[10px] uppercase tracking-[0.2em] font-bold">
-              {quizzes.length} ACTIVE PROTOCOLS
             </p>
           </div>
         </div>
@@ -703,7 +699,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
             }}
             className="bg-slate-900 border border-slate-800 text-slate-200 hover:text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-slate-800 transition-all shadow-lg hover:border-slate-700 cursor-pointer"
           >
-            <ShieldAlert className="w-5 h-5 text-indigo-400" />
+            <ShieldAlert className="w-5 h-5 text-white" />
             See Average and Cheating
           </button>
           <button
@@ -731,9 +727,9 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
               });
               setIsCreating(true);
             }}
-            className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-600/10 border border-indigo-500/30 whitespace-nowrap"
+            className="bg-white text-black px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-neutral-200 transition-all shadow-lg border border-white whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-5 h-5" />
+            <Plus className="w-5 h-5 text-black" />
             Create Quiz
           </button>
         </div>
@@ -762,20 +758,20 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
             key={quiz.id}
             className="bg-slate-900 rounded-2xl border border-slate-800 p-6 hover:border-slate-700 transition-all flex flex-col group relative overflow-hidden"
           >
-            <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 blur-3xl -mr-16 -mt-16 rounded-full group-hover:bg-indigo-600/10 transition-colors"></div>
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 blur-3xl -mr-16 -mt-16 rounded-full group-hover:bg-white/10 transition-colors"></div>
             
             <div className="flex justify-between items-start mb-6 relative z-10">
               <div className="flex flex-col items-start gap-1">
                 <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest border transition-colors ${
                   quiz.isActive 
-                    ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' 
+                    ? 'bg-white/10 text-white border-white/20' 
                     : 'bg-slate-800 text-slate-500 border-slate-700'
                 }`}>
                   {quiz.isActive ? 'LIVE DEPLOYMENT' : 'DRAFT PROTOCOL'}
                 </div>
                 {quiz.isActive && quiz.deployedAt && (
-                  <span className="text-[10px] font-mono text-emerald-400 font-bold flex items-center gap-1 mt-1">
-                    <Clock className="w-3 h-3 text-emerald-500 animate-pulse" />
+                  <span className="text-[10px] font-mono text-white font-bold flex items-center gap-1 mt-1">
+                    <Clock className="w-3 h-3 text-white animate-pulse" />
                     Auto-off: {(() => {
                       const remaining = Math.max(0, 5 * 60 * 1000 - (currentTime - quiz.deployedAt));
                       const mins = Math.floor(remaining / 60000);
@@ -785,8 +781,8 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                   </span>
                 )}
                 {quiz.isActive && quiz.deployedAt && (
-                  <span className="text-[10px] font-mono text-indigo-400 font-bold flex items-center gap-1 mt-1 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 w-fit">
-                    <Lock className="w-3 h-3 text-indigo-400 animate-pulse" />
+                  <span className="text-[10px] font-mono text-white font-bold flex items-center gap-1 mt-1 bg-white/10 px-2 py-0.5 rounded border border-white/20 w-fit">
+                    <Lock className="w-3 h-3 text-white animate-pulse" />
                     Key: {getDynamicAccessCode(quiz.id, quiz.deployedAt, currentTime)} ({(() => {
                       const elapsed = currentTime - (quiz.deployedAt || 0);
                       const secondsRemaining = 60 - Math.floor((elapsed % 60000) / 1000);
@@ -822,7 +818,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
               </div>
             </div>
             
-            <h3 className="text-xl font-semibold text-slate-100 mb-2 truncate group-hover:text-indigo-300 transition-colors">{quiz.title}</h3>
+            <h3 className="text-xl font-semibold text-slate-100 mb-2 truncate group-hover:text-white transition-colors">{quiz.title}</h3>
             <p className="text-sm text-slate-400 mb-6 line-clamp-2 h-10 text-[13px] leading-relaxed">{quiz.description}</p>
             
             <div className="mt-auto space-y-4 relative z-10">
@@ -831,22 +827,22 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 <div className="flex flex-wrap gap-1.5 mt-1.5">
                   {quiz.targetSections && quiz.targetSections.length > 0 ? (
                     quiz.targetSections.includes("All") ? (
-                      <span className="text-[9px] font-bold text-indigo-400 bg-indigo-500/10 px-2.5 py-0.5 rounded border border-indigo-500/20">
+                      <span className="text-[9px] font-bold text-neutral-300 bg-neutral-800 px-2.5 py-0.5 rounded border border-neutral-700">
                         Global (All)
                       </span>
                     ) : (
                       quiz.targetSections.map(sid => (
-                        <span key={sid} className="text-[9px] font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded border border-emerald-500/20">
+                        <span key={sid} className="text-[9px] font-bold text-white bg-white/10 px-2.5 py-0.5 rounded border border-white/20">
                           {sections.find(s => s.id === sid)?.name || sid}
                         </span>
                       ))
                     )
                   ) : quiz.targetSection && quiz.targetSection !== "All" ? (
-                    <span className="text-[9px] font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded border border-emerald-500/20">
+                    <span className="text-[9px] font-bold text-white bg-white/10 px-2.5 py-0.5 rounded border border-white/20">
                       {sections.find(s => s.id === quiz.targetSection)?.name || quiz.targetSection}
                     </span>
                   ) : (
-                    <span className="text-[9px] font-bold text-indigo-400 bg-indigo-500/10 px-2.5 py-0.5 rounded border border-indigo-500/20">
+                    <span className="text-[9px] font-bold text-neutral-300 bg-neutral-800 px-2.5 py-0.5 rounded border border-neutral-700">
                       Global (All)
                     </span>
                   )}
@@ -873,10 +869,10 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
               <div className="flex gap-2">
                 <button
                   onClick={() => toggleQuizStatus(quiz)}
-                  className={`flex-grow py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all border ${
+                  className={`flex-grow py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all border cursor-pointer ${
                     quiz.isActive 
                       ? 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700' 
-                      : 'bg-indigo-600 text-white border-indigo-500 hover:bg-indigo-500 shadow-lg shadow-indigo-600/10'
+                      : 'bg-white text-black border-white hover:bg-neutral-200 shadow-lg'
                   }`}
                 >
                   {quiz.isActive ? 'STAND DOWN' : 'DEPLOY'}
@@ -884,14 +880,14 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 <div className="flex gap-1">
                   <button
                     onClick={() => handleEditClick(quiz)}
-                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all"
+                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all cursor-pointer"
                     title="Edit Protocol"
                   >
                     <FileText className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => viewSubmissions(quiz)}
-                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all"
+                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all cursor-pointer"
                     title="View Submissions"
                   >
                     <Eye className="w-4 h-4" />
@@ -901,17 +897,17 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                       setSelectedAnalyticsQuizId(quiz.id);
                       setIsSideMenuOpen(true);
                     }}
-                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-indigo-400 hover:border-indigo-500/30 transition-all"
+                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-white hover:border-neutral-500 transition-all cursor-pointer"
                     title="Integrity & Section Stats"
                   >
-                    <ShieldAlert className="w-4 h-4 text-indigo-400" />
+                    <ShieldAlert className="w-4 h-4 text-white" />
                   </button>
                   <button
                     onClick={() => handleDownloadAnswerKey(quiz)}
-                    className={`p-2.5 rounded-lg border transition-all ${
+                    className={`p-2.5 rounded-lg border transition-all cursor-pointer ${
                       !isAdmin && !accessPermissions.allowProfessorAnswerKeyDownload
-                        ? "bg-slate-900 border-rose-500/30 text-rose-400/80 hover:border-rose-500/60"
-                        : "bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700 hover:text-emerald-400 hover:border-emerald-500/30"
+                        ? "bg-slate-900 border-neutral-700 text-neutral-500 hover:border-neutral-500"
+                        : "bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700 hover:text-white hover:border-neutral-500"
                     }`}
                     title={
                       !isAdmin && !accessPermissions.allowProfessorAnswerKeyDownload
@@ -920,9 +916,9 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                     }
                   >
                     {!isAdmin && !accessPermissions.allowProfessorAnswerKeyDownload ? (
-                      <Lock className="w-4 h-4 text-rose-400" />
+                      <Lock className="w-4 h-4 text-neutral-500" />
                     ) : (
-                      <FileCheck className="w-4 h-4 text-emerald-400" />
+                      <FileCheck className="w-4 h-4 text-white" />
                     )}
                   </button>
                   <button
@@ -1030,7 +1026,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                       }}
                       className={`px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all border cursor-pointer ${
                         (newQuiz.targetSections?.includes("All") || (!newQuiz.targetSections || newQuiz.targetSections.length === 0) || newQuiz.targetSection === "All")
-                          ? "bg-indigo-600 border-indigo-500 text-white shadow-md shadow-indigo-600/15"
+                          ? "bg-white border-white text-black shadow-md"
                           : "bg-slate-900 border-slate-800/80 text-slate-400 hover:text-slate-300 hover:bg-slate-800"
                       } ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed' : ''}`}
                     >
@@ -1059,7 +1055,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                           }}
                           className={`px-3 py-1.5 text-[11px] font-bold rounded-lg transition-all border cursor-pointer ${
                             isSelected
-                              ? "bg-emerald-600 border-emerald-500 text-white shadow-md shadow-emerald-600/15"
+                              ? "bg-white border-white text-black shadow-md"
                               : "bg-slate-900 border-slate-800/80 text-slate-400 hover:text-slate-300 hover:bg-slate-800"
                           } ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed' : ''}`}
                         >
@@ -1379,10 +1375,10 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 <button
                   onClick={handleSaveQuiz}
                   disabled={isCommitting}
-                  className="flex-grow py-5 rounded-2xl font-bold uppercase tracking-widest text-xs bg-indigo-600 text-white hover:bg-indigo-500 transition-all shadow-xl shadow-indigo-600/10 border border-indigo-500/30 flex items-center justify-center gap-2"
+                  className="flex-grow py-5 rounded-2xl font-bold uppercase tracking-widest text-xs bg-white text-black hover:bg-neutral-200 transition-all shadow-xl border border-white flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isCommitting ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin text-black" />
                   ) : editingQuizId ? "Save Quiz" : "Create Quiz"}
                 </button>
               </div>
@@ -1456,8 +1452,8 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                       )}
                     </div>
                     <div className="text-xs font-mono text-slate-400 bg-slate-900 px-4 py-2.5 rounded-xl border border-slate-800 flex items-center justify-center gap-2 whitespace-nowrap">
-                      <Users className="w-3.5 h-3.5 text-indigo-400" />
-                      <span>Showing <strong className="text-indigo-400">{filteredSubmissions.length}</strong> of <strong className="text-slate-300">{submissions.length}</strong> submissions</span>
+                      <Users className="w-3.5 h-3.5 text-white" />
+                      <span>Showing <strong className="text-white">{filteredSubmissions.length}</strong> of <strong className="text-slate-300">{submissions.length}</strong> submissions</span>
                     </div>
                   </div>
 
@@ -1468,7 +1464,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                       <p className="text-slate-500 text-xs mt-1">Try searching by Roll No, Registration ID, Email, or Name</p>
                       <button 
                         onClick={() => setSearchStudentQuery("")} 
-                        className="mt-4 px-4 py-2 bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600/30 rounded-xl text-xs font-mono font-bold transition-all border border-indigo-500/30"
+                        className="mt-4 px-4 py-2 bg-neutral-800 text-white hover:bg-neutral-700 rounded-xl text-xs font-mono font-bold transition-all border border-neutral-700 cursor-pointer"
                       >
                         Clear Search Filter
                       </button>
@@ -1481,33 +1477,33 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                         <div key={sub.id} className="p-8 bg-slate-950/50 border border-slate-800 rounded-2xl hover:border-slate-700 transition-all">
                       <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
                         <div className="flex items-center gap-4">
-                          <div className="w-12 h-12 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-indigo-600/10">
+                          <div className="w-12 h-12 bg-white text-black rounded-xl flex items-center justify-center font-bold text-lg shadow-lg">
                             {(studentName || sub.studentEmail || "S")[0]?.toUpperCase()}
                           </div>
                           <div>
-                            <p className="text-[10px] text-slate-500 font-mono tracking-widest uppercase mb-0.5 font-bold text-indigo-400">{sub.studentEmail || "student@domain.com"}</p>
+                            <p className="text-[10px] text-slate-400 font-mono tracking-widest uppercase mb-0.5 font-bold">{sub.studentEmail || "student@domain.com"}</p>
                             <p className="font-bold text-lg text-slate-100">{studentName}</p>
                           </div>
                         </div>
 
                       <div className="flex items-center gap-3">
                         {sub.gradedScore !== undefined ? (
-                          <div className="flex flex-col items-center px-5 py-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
-                            <span className="text-[9px] text-emerald-400 uppercase font-black tracking-widest mb-1 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                          <div className="flex flex-col items-center px-5 py-2 bg-white/10 border border-white/20 rounded-xl">
+                            <span className="text-[9px] text-white uppercase font-black tracking-widest mb-1 flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                               Final Grade
                             </span>
                             <div className="flex items-baseline gap-1">
-                              <span className="text-xl font-bold text-emerald-400">{sub.gradedScore}</span>
-                              <span className="text-slate-600 text-xs">marks</span>
+                              <span className="text-xl font-bold text-white">{sub.gradedScore}</span>
+                              <span className="text-slate-400 text-xs">marks</span>
                             </div>
                           </div>
                         ) : sub.score !== undefined ? (
-                          <div className="flex flex-col items-center px-5 py-2 bg-indigo-500/10 border border-indigo-500/20 rounded-xl">
-                            <span className="text-[9px] text-indigo-400 uppercase font-black tracking-widest mb-1">MCQ Score</span>
+                          <div className="flex flex-col items-center px-5 py-2 bg-white/10 border border-white/20 rounded-xl">
+                            <span className="text-[9px] text-white uppercase font-black tracking-widest mb-1">MCQ Score</span>
                             <div className="flex items-baseline gap-1">
-                              <span className="text-xl font-bold text-indigo-400">{sub.score}</span>
-                              <span className="text-slate-600 text-xs">/ {sub.totalMCQs || '?'}</span>
+                              <span className="text-xl font-bold text-white">{sub.score}</span>
+                              <span className="text-slate-400 text-xs">/ {sub.totalMCQs || '?'}</span>
                             </div>
                           </div>
                         ) : (
@@ -1518,8 +1514,8 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                         )}
 
                         {sub.violations?.length > 0 && (
-                          <div className="flex items-center gap-2 bg-red-500/10 text-red-400 px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest border border-red-500/20 shadow-lg shadow-red-500/5">
-                            <AlertTriangle className="w-4 h-4" />
+                          <div className="flex items-center gap-2 bg-white/10 text-white px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest border border-white/20 shadow-lg">
+                            <AlertTriangle className="w-4 h-4 text-white" />
                             {sub.violations.length} Potential Breach{sub.violations.length > 1 ? 'es' : ''} Identified
                           </div>
                         )}
@@ -1527,9 +1523,9 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                         {editingSubmissionId !== sub.id ? (
                           <button
                             onClick={() => startEditingGrade(sub)}
-                            className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-lg shadow-indigo-600/10"
+                            className="flex items-center gap-1.5 px-4 py-2.5 bg-white hover:bg-neutral-200 text-black border border-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-lg cursor-pointer"
                           >
-                            <Edit3 className="w-3.5 h-3.5" />
+                            <Edit3 className="w-3.5 h-3.5 text-black" />
                             Edit Marks
                           </button>
                         ) : null}
@@ -1537,8 +1533,8 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                     </div>
 
                     {editingSubmissionId === sub.id && (
-                      <div className="mb-6 p-6 bg-slate-900 border border-indigo-500/30 rounded-2xl space-y-4 shadow-xl">
-                        <div className="flex items-center gap-2 text-indigo-400 font-bold text-sm uppercase tracking-wider">
+                      <div className="mb-6 p-6 bg-slate-900 border border-neutral-700 rounded-2xl space-y-4 shadow-xl">
+                        <div className="flex items-center gap-2 text-white font-bold text-sm uppercase tracking-wider">
                           <BookOpen className="w-4 h-4" />
                           <span>Student Grade and Performance Editor</span>
                         </div>
@@ -1551,7 +1547,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                               value={editGradedScore}
                               onChange={(e) => setEditGradedScore(e.target.value)}
                               placeholder={sub.score !== undefined ? String(sub.score) : "e.g. 100"}
-                              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-all font-mono"
+                              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-white transition-all font-mono"
                             />
                           </div>
                           
@@ -1562,7 +1558,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                               value={editGradedFeedback}
                               onChange={(e) => setEditGradedFeedback(e.target.value)}
                               placeholder="Provide custom constructive comments or code evaluation notes..."
-                              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition-all"
+                              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-white transition-all"
                             />
                           </div>
                         </div>
@@ -1571,16 +1567,16 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                           <button
                             type="button"
                             onClick={() => setEditingSubmissionId(null)}
-                            className="px-4 py-2 bg-slate-800 hover:bg-slate-700/80 border border-slate-700 text-slate-400 rounded-xl text-xs font-bold uppercase tracking-wider transition-all"
+                            className="px-4 py-2 bg-slate-800 hover:bg-slate-700/80 border border-slate-700 text-slate-400 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
                           >
                             Cancel
                           </button>
                           <button
                             type="button"
                             onClick={() => handleSaveGrade(sub)}
-                            className="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-indigo-600/10 transition-all flex items-center gap-1.5"
+                            className="px-5 py-2 bg-white hover:bg-neutral-200 text-black border border-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg transition-all flex items-center gap-1.5 cursor-pointer"
                           >
-                            <CheckCircle className="w-3.5 h-3.5" />
+                            <CheckCircle className="w-3.5 h-3.5 text-black" />
                             Save Grade
                           </button>
                         </div>
@@ -1588,8 +1584,8 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                     )}
 
                     {sub.gradedFeedback && (
-                      <div className="mt-4 mb-6 p-5 bg-emerald-500/5 border border-emerald-500/10 rounded-xl">
-                        <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest block mb-1">Academic Feedback</span>
+                      <div className="mt-4 mb-6 p-5 bg-white/5 border border-white/10 rounded-xl">
+                        <span className="text-[10px] font-bold text-white uppercase tracking-widest block mb-1">Academic Feedback</span>
                         <p className="text-slate-300 text-xs italic leading-relaxed">"{sub.gradedFeedback}"</p>
                       </div>
                     )}
@@ -1648,17 +1644,17 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
               {/* Drawer Header */}
               <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/40">
                 <div className="flex items-center gap-3">
-                  <div className="bg-indigo-500/10 p-2.5 rounded-xl border border-indigo-500/20">
-                    <ShieldAlert className="w-5 h-5 text-indigo-400" />
+                  <div className="bg-white/10 p-2.5 rounded-xl border border-white/20">
+                    <ShieldAlert className="w-5 h-5 text-white" />
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-slate-100">Oversight Operations Insights</h3>
-                    <p className="text-[10px] text-slate-500 font-mono uppercase tracking-wider">Security Breaches & Section Stats</p>
+                    <p className="text-[10px] text-slate-400 font-mono uppercase tracking-wider">Security Breaches & Section Stats</p>
                   </div>
                 </div>
                 <button
                   onClick={() => setIsSideMenuOpen(false)}
-                  className="p-2 text-slate-500 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                  className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1670,13 +1666,13 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 {/* Protocol Scope Filter */}
                 <div className="bg-slate-950/45 border border-slate-800 p-4 rounded-xl space-y-2 select-none">
                   <div className="flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-indigo-400 animate-pulse" />
-                    <span className="text-[9px] font-black text-indigo-300 uppercase tracking-widest font-mono">Scoped Assessment Protocol</span>
+                    <Activity className="w-4 h-4 text-white animate-pulse" />
+                    <span className="text-[9px] font-black text-white uppercase tracking-widest font-mono">Scoped Assessment Protocol</span>
                   </div>
                   <select
                     value={selectedAnalyticsQuizId || ""}
                     onChange={(e) => setSelectedAnalyticsQuizId(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-800 text-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-indigo-505 cursor-pointer hover:border-slate-700 transition-colors"
+                    className="w-full bg-slate-900 border border-slate-800 text-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-white cursor-pointer hover:border-slate-700 transition-colors"
                   >
                     <option value="all">All Assessment Protocols</option>
                     {quizzes.map((q) => (
@@ -1690,15 +1686,15 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 {/* SECTION 1: SECTION-WISE SECURITY BREACHES */}
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
-                    <Shield className="w-4 h-4 text-rose-500" />
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-350">Security Breaches (Section-Wise)</span>
+                    <Shield className="w-4 h-4 text-white" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Security Breaches (Section-Wise)</span>
                   </div>
 
                   {Object.entries(getBreachesBySection()).filter(([_, records]) => records.length > 0).length === 0 ? (
                     <div className="bg-slate-950/40 border border-slate-800/80 p-6 rounded-2xl text-center">
-                      <CheckCircle className="w-8 h-8 text-emerald-500/60 mx-auto mb-2" />
+                      <CheckCircle className="w-8 h-8 text-white/60 mx-auto mb-2" />
                       <p className="text-xs text-slate-400 font-medium font-sans">All student systems report stable integrity</p>
-                      <p className="text-[10px] text-slate-650 mt-1 font-mono uppercase tracking-wider">No violations recorded across all sections</p>
+                      <p className="text-[10px] text-slate-500 mt-1 font-mono uppercase tracking-wider">No violations recorded across all sections</p>
                     </div>
                   ) : (
                     <div className="space-y-6">
@@ -1709,11 +1705,11 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                         return (
                           <div key={sectionId} className="bg-slate-950/30 border border-slate-800 rounded-2xl p-4 space-y-3">
                             <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                              <span className="text-xs font-black uppercase tracking-wider text-indigo-400 flex items-center gap-1.5 font-sans">
-                                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
+                              <span className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5 font-sans">
+                                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                                 Section: {secName}
                               </span>
-                              <span className="px-2 py-0.5 bg-rose-500/10 text-rose-400 text-[10px] uppercase font-bold rounded border border-rose-500/20 font-mono">
+                              <span className="px-2 py-0.5 bg-white/10 text-white text-[10px] uppercase font-bold rounded border border-white/20 font-mono">
                                 {records.length} breach{records.length > 1 ? "es" : ""}
                               </span>
                             </div>
@@ -1726,7 +1722,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                                       <p className="text-xs font-bold text-slate-100 font-sans">{b.studentName}</p>
                                       <p className="text-[10px] text-slate-500 font-mono">{b.studentEmail}</p>
                                     </div>
-                                    <span className="text-[10px] font-mono text-rose-400 font-bold bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
+                                    <span className="text-[10px] font-mono text-white font-bold bg-white/10 px-2 py-0.5 rounded border border-white/20">
                                       {b.violationCount} Violations
                                     </span>
                                   </div>
@@ -1737,7 +1733,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
 
                                   {/* Detailed violations list */}
                                   <div className="pt-1 select-none">
-                                    <div className="bg-rose-500/5 rounded-lg border border-rose-500/10 p-2.5 text-[10px] text-rose-400 font-mono space-y-1">
+                                    <div className="bg-neutral-950 rounded-lg border border-neutral-800 p-2.5 text-[10px] text-neutral-300 font-mono space-y-1">
                                       {b.violations.map((v, vidx) => (
                                         <div key={vidx} className="flex justify-between items-center">
                                           <span>
@@ -1755,7 +1751,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                                                 : v.type || "Lockdown Violation"
                                             }
                                           </span>
-                                          <span className="text-[8px] text-rose-500 font-mono tracking-tighter">
+                                          <span className="text-[8px] text-neutral-500 font-mono tracking-tighter">
                                             {safeFormatDate(v.timestamp, "h:mm:ss a")}
                                           </span>
                                         </div>
@@ -1766,12 +1762,12 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                                   {/* Deletion & Reset Actions */}
                                   <div className="flex gap-2 pt-2 border-t border-slate-800/40 select-none">
                                     {isClearingBreachSubmissionId === b.submissionId ? (
-                                      <div className="w-full flex flex-col gap-1.5 p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
-                                        <p className="text-[10px] text-emerald-300 font-bold uppercase tracking-wider text-center font-sans">Clear breach violations but keep quiz records?</p>
+                                      <div className="w-full flex flex-col gap-1.5 p-2 bg-white/10 border border-white/20 rounded-lg">
+                                        <p className="text-[10px] text-white font-bold uppercase tracking-wider text-center font-sans">Clear breach violations but keep quiz records?</p>
                                         <div className="flex gap-1 font-sans">
                                           <button
                                             onClick={() => handleClearBreach(b.submissionId)}
-                                            className="flex-1 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px] font-bold transition-colors cursor-pointer"
+                                            className="flex-1 py-1 bg-white hover:bg-neutral-200 text-black rounded text-[10px] font-bold transition-colors cursor-pointer"
                                           >
                                             Yes, Pardon
                                           </button>
@@ -1784,12 +1780,12 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                                         </div>
                                       </div>
                                     ) : isDeletingSubmissionId === b.submissionId ? (
-                                      <div className="w-full flex flex-col gap-1.5 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
-                                        <p className="text-[10px] text-yellow-300 font-bold uppercase tracking-wider text-center font-sans">Delete submission record so they can retake?</p>
+                                      <div className="w-full flex flex-col gap-1.5 p-2 bg-neutral-900 border border-neutral-700 rounded-lg">
+                                        <p className="text-[10px] text-neutral-200 font-bold uppercase tracking-wider text-center font-sans">Delete submission record so they can retake?</p>
                                         <div className="flex gap-1 font-sans">
                                           <button
                                             onClick={() => handleDeleteSubmission(b.submissionId)}
-                                            className="flex-1 py-1 bg-yellow-600 hover:bg-yellow-550 text-white rounded text-[10px] font-bold transition-colors cursor-pointer"
+                                            className="flex-1 py-1 bg-neutral-800 hover:bg-neutral-700 text-white rounded text-[10px] font-bold transition-colors cursor-pointer"
                                           >
                                             Yes, Delete Submission
                                           </button>
@@ -1805,10 +1801,10 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                                       <div className="flex flex-col sm:flex-row gap-2 w-full">
                                         <button
                                           onClick={() => setIsClearingBreachSubmissionId(b.submissionId)}
-                                          className="flex-1 py-1.5 px-2 bg-emerald-950/25 hover:bg-emerald-900/45 text-[10px] font-bold text-emerald-400 hover:text-emerald-300 border border-emerald-900 hover:border-emerald-700 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                          className="flex-1 py-1.5 px-2 bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white border border-white/20 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                                           title="Pardon student's breach violations, keeping exam answers and grading"
                                         >
-                                          <CheckCircle className="w-3 h-3 text-emerald-500" />
+                                          <CheckCircle className="w-3 h-3 text-white" />
                                           Clear Breach Only
                                         </button>
                                         <button
@@ -1835,8 +1831,8 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 {/* SECTION 2: SECTION PERFORMANCE AVERAGES */}
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 pb-2 border-b border-slate-800">
-                    <BarChart3 className="w-4 h-4 text-emerald-500" />
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-350">Section Performance Averages</span>
+                    <BarChart3 className="w-4 h-4 text-white" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Section Performance Averages</span>
                   </div>
 
                   {getSectionAverages().length === 0 ? (
@@ -1856,7 +1852,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                             </div>
                             <div className="flex flex-col items-end">
                               <span className="text-[10px] text-slate-500 font-mono uppercase font-bold text-right">Avg Score</span>
-                              <span className="text-xl font-black text-emerald-400 font-mono">
+                              <span className="text-xl font-black text-white font-mono">
                                 {secAvg.averageScoreNormalised}%
                               </span>
                             </div>
@@ -1865,7 +1861,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                           {/* Progress bar */}
                           <div className="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-slate-800">
                             <div
-                              className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+                              className="bg-white h-full rounded-full transition-all duration-500"
                               style={{ width: `${Math.min(secAvg.averageScoreNormalised, 100)}%` }}
                             />
                           </div>
@@ -1873,12 +1869,12 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                           {/* Quiz breakdown within the section */}
                           {secAvg.quizBreakdown.length > 0 && (
                             <div className="pt-2.5 space-y-2 border-t border-slate-800/60">
-                              <p className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest block mb-1">Breakdown Per Protocol</p>
+                              <p className="text-[10px] font-bold text-white uppercase tracking-widest block mb-1">Breakdown Per Protocol</p>
                               <div className="space-y-1.5 font-mono text-[11px] text-slate-400">
                                 {secAvg.quizBreakdown.map((qb) => (
                                   <div key={qb.quizId} className="flex justify-between items-center bg-slate-900/40 px-3 py-1.5 rounded-lg border border-slate-800">
                                     <span className="truncate max-w-[240px] text-slate-300 font-sans font-medium">{qb.quizTitle}</span>
-                                    <span className="font-mono text-emerald-400 font-semibold ml-2 text-right">
+                                    <span className="font-mono text-white font-semibold ml-2 text-right">
                                       {qb.averagePoints} / {qb.totalPoints} pts ({qb.percentage}%)
                                     </span>
                                   </div>

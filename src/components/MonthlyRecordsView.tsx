@@ -488,12 +488,12 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
   if (currentUser.role === "student") {
     return (
-      <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-10 text-center max-w-lg mx-auto my-12">
-        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-4">
-          <ShieldAlert className="w-6 h-6 text-amber-400" />
+      <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-10 text-center max-w-lg mx-auto my-12">
+        <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto mb-4">
+          <ShieldAlert className="w-6 h-6 text-white" />
         </div>
-        <h2 className="text-lg font-bold text-slate-100 uppercase">Restricted Access</h2>
-        <p className="text-xs text-slate-400 mt-2">
+        <h2 className="text-lg font-bold text-white uppercase">Restricted Access</h2>
+        <p className="text-xs text-neutral-400 mt-2">
           Monthly Quizzes Record is restricted to faculty professors and administrative personnel only.
         </p>
       </div>
@@ -503,16 +503,16 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-neutral-800 pb-6">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-emerald-600/20 text-emerald-400 rounded-2xl border border-emerald-500/30 shadow-lg shadow-emerald-950/50">
-            <CalendarCheck className="w-6 h-6" />
+          <div className="p-3 bg-white/10 text-white rounded-2xl border border-white/20 shadow-lg">
+            <CalendarCheck className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h2 className="text-2xl font-black tracking-tight text-slate-100 uppercase">
-              Monthly Quizzes <span className="text-emerald-400">Record Check</span>
+            <h2 className="text-2xl font-black tracking-tight text-white uppercase">
+              Monthly Quizzes <span className="text-neutral-400">Record Check</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-neutral-400 mt-0.5">
               Section averages, total submissions, security breaches & enrolled student performance
             </p>
           </div>
@@ -520,14 +520,14 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
         {/* Date Selector Controls & Export Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1">
+          <div className="flex items-center bg-neutral-900 border border-neutral-800 rounded-xl p-1">
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(Number(e.target.value))}
-              className="bg-transparent text-slate-200 text-xs font-bold px-3 py-1.5 focus:outline-none cursor-pointer"
+              className="bg-transparent text-white text-xs font-bold px-3 py-1.5 focus:outline-none cursor-pointer"
             >
               {months.map((m, idx) => (
-                <option key={m} value={idx} className="bg-slate-900 text-slate-200">
+                <option key={m} value={idx} className="bg-neutral-900 text-white">
                   {m}
                 </option>
               ))}
@@ -536,10 +536,10 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="bg-transparent text-slate-200 text-xs font-bold px-3 py-1.5 focus:outline-none border-l border-slate-800 cursor-pointer"
+              className="bg-transparent text-white text-xs font-bold px-3 py-1.5 focus:outline-none border-l border-neutral-800 cursor-pointer"
             >
               {years.map((y) => (
-                <option key={y} value={y} className="bg-slate-900 text-slate-200">
+                <option key={y} value={y} className="bg-neutral-900 text-white">
                   {y}
                 </option>
               ))}
@@ -552,23 +552,23 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
               setSelectedMonth(now.getMonth());
               setSelectedYear(now.getFullYear());
             }}
-            className="px-3 py-2 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 text-xs font-bold rounded-xl border border-slate-800 transition-colors"
+            className="px-3 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white text-xs font-bold rounded-xl border border-neutral-800 transition-colors cursor-pointer"
           >
             Current Month
           </button>
 
           <button
             onClick={exportMonthlyReportExcel}
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-slate-700 inline-flex items-center gap-1.5 transition-all shadow-sm"
+            className="px-3.5 py-2 bg-white hover:bg-neutral-200 text-black text-xs font-bold rounded-xl border border-white inline-flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
             title="Download Monthly Excel Sheet"
           >
-            <Download className="w-4 h-4 text-emerald-400" />
+            <Download className="w-4 h-4 text-black" />
             <span>Excel Export</span>
           </button>
 
           <button
             onClick={() => loadData(true)}
-            className="p-2 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl border border-slate-800 transition-colors"
+            className="p-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-white rounded-xl border border-neutral-800 transition-colors cursor-pointer"
             title="Refresh records"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
@@ -578,55 +578,55 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
       {/* KPI Cards for the Selected Month */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Submissions</p>
-            <CalendarCheck className="w-4 h-4 text-slate-400" />
+            <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">Total Submissions</p>
+            <CalendarCheck className="w-4 h-4 text-neutral-400" />
           </div>
-          <p className="text-2xl font-black text-slate-100 mt-2">{totalSubmissionsCount}</p>
-          <p className="text-[10px] text-slate-500 mt-1">In {months[selectedMonth]} {selectedYear}</p>
+          <p className="text-2xl font-black text-white mt-2">{totalSubmissionsCount}</p>
+          <p className="text-[10px] text-neutral-500 mt-1">In {months[selectedMonth]} {selectedYear}</p>
         </div>
 
-        <div className="bg-indigo-950/20 border border-indigo-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider">Enrolled Students</p>
-            <Users className="w-4 h-4 text-indigo-400" />
+            <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">Enrolled Students</p>
+            <Users className="w-4 h-4 text-neutral-400" />
           </div>
-          <p className="text-2xl font-black text-indigo-200 mt-2">{studentUsers.length}</p>
-          <p className="text-[10px] text-indigo-500/70 mt-1">{uniqueStudents} active this month</p>
+          <p className="text-2xl font-black text-white mt-2">{studentUsers.length}</p>
+          <p className="text-[10px] text-neutral-500 mt-1">{uniqueStudents} active this month</p>
         </div>
 
-        <div className="bg-emerald-950/20 border border-emerald-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Class Avg Score</p>
-            <TrendingUp className="w-4 h-4 text-emerald-400" />
+            <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">Class Avg Score</p>
+            <TrendingUp className="w-4 h-4 text-neutral-400" />
           </div>
-          <p className="text-2xl font-black text-emerald-200 mt-2">{monthlyAvgPct}%</p>
-          <p className="text-[10px] text-emerald-500/70 mt-1">Across all sections</p>
+          <p className="text-2xl font-black text-white mt-2">{monthlyAvgPct}%</p>
+          <p className="text-[10px] text-neutral-500 mt-1">Across all sections</p>
         </div>
 
-        <div className="bg-amber-950/20 border border-amber-500/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-4 shadow-sm backdrop-blur-sm">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-bold text-amber-400 uppercase tracking-wider">Security Breaches</p>
-            <ShieldAlert className="w-4 h-4 text-amber-400" />
+            <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">Security Breaches</p>
+            <ShieldAlert className="w-4 h-4 text-white" />
           </div>
-          <p className="text-2xl font-black text-amber-200 mt-2">
+          <p className="text-2xl font-black text-white mt-2">
             {totalBreachesCount}
           </p>
-          <p className="text-[10px] text-amber-500/70 mt-1">{flaggedCount} flagged submissions</p>
+          <p className="text-[10px] text-neutral-500 mt-1">{flaggedCount} flagged submissions</p>
         </div>
       </div>
 
       {/* Mode Switcher and Filter Controls */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Tab switcher */}
-        <div className="flex items-center bg-slate-900/80 p-1 rounded-xl border border-slate-800/80">
+        <div className="flex items-center bg-neutral-900 p-1 rounded-xl border border-neutral-800">
           <button
             onClick={() => setActiveTab("sections")}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
               activeTab === "sections"
-                ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
-                : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                ? "bg-white text-black shadow-md font-bold"
+                : "text-neutral-400 hover:text-white hover:bg-neutral-800"
             }`}
           >
             <Layers className="w-4 h-4" />
@@ -635,10 +635,10 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
           <button
             onClick={() => setActiveTab("students")}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
               activeTab === "students"
-                ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
-                : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                ? "bg-white text-black shadow-md font-bold"
+                : "text-neutral-400 hover:text-white hover:bg-neutral-800"
             }`}
           >
             <GraduationCap className="w-4 h-4" />
@@ -649,18 +649,18 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
         {/* Search & Section Filter */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[220px]">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={activeTab === "sections" ? "Search section name..." : "Search student name or email..."}
-              className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-black border border-neutral-800 rounded-xl pl-10 pr-4 py-2 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-white"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-300"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -670,7 +670,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
           <select
             value={selectedSectionFilter}
             onChange={(e) => setSelectedSectionFilter(e.target.value)}
-            className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-medium"
+            className="bg-neutral-900 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-white font-medium"
           >
             <option value="all">All Sections</option>
             {visibleSections.map((s) => (
@@ -682,19 +682,19 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
       {/* Main Content Area */}
       {loading ? (
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-16 text-center text-slate-400">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto text-indigo-500 mb-3" />
-          <p className="text-sm font-bold text-slate-200">Querying Monthly Records from Database...</p>
-          <p className="text-xs text-slate-500 mt-1">Aggregating section averages, submissions and security breaches</p>
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-16 text-center text-neutral-400">
+          <Loader2 className="w-8 h-8 animate-spin mx-auto text-white mb-3" />
+          <p className="text-sm font-bold text-white">Querying Monthly Records from Database...</p>
+          <p className="text-xs text-neutral-500 mt-1">Aggregating section averages, submissions and security breaches</p>
         </div>
       ) : activeTab === "sections" ? (
         /* 1. Section Breakdown Matrix */
         <div className="space-y-4">
-          <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl overflow-hidden shadow-sm">
+          <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-800 bg-slate-950/50 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                  <tr className="border-b border-neutral-800 bg-black/50 text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
                     <th className="py-3.5 px-4">Section Name</th>
                     <th className="py-3.5 px-4">Enrolled Students</th>
                     <th className="py-3.5 px-4">Total Submissions</th>
@@ -703,10 +703,10 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                     <th className="py-3.5 px-4 text-right">Enrolled Students Roster</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-neutral-800">
                   {filteredSectionMetrics.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-500">
+                      <td colSpan={6} className="py-12 text-center text-neutral-500">
                         No sections found matching current filter or search criteria.
                       </td>
                     </tr>
@@ -714,41 +714,33 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                     filteredSectionMetrics.map((sec) => {
                       const isExpanded = expandedSectionId === sec.sectionId;
                       return (
-                        <tr key={sec.sectionId} className="hover:bg-slate-800/30 transition-colors">
+                        <tr key={sec.sectionId} className="hover:bg-neutral-800/30 transition-colors">
                           <td className="py-4 px-4">
                             <div className="flex items-center gap-2.5">
-                              <div className="w-8 h-8 rounded-lg bg-indigo-950/50 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-400">
-                                <Layers className="w-4 h-4" />
+                              <div className="w-8 h-8 rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center font-bold text-white">
+                                <Layers className="w-4 h-4 text-white" />
                               </div>
                               <div>
-                                <p className="font-bold text-slate-100 text-xs">{sec.sectionName}</p>
+                                <p className="font-bold text-white text-xs">{sec.sectionName}</p>
                               </div>
                             </div>
                           </td>
 
                           <td className="py-4 px-4">
-                            <span className="font-semibold text-slate-300">
+                            <span className="font-semibold text-neutral-300">
                               {sec.enrolledCount} Candidate{sec.enrolledCount !== 1 ? "s" : ""}
                             </span>
                           </td>
 
                           <td className="py-4 px-4">
-                            <span className="font-bold text-slate-200">
+                            <span className="font-bold text-neutral-200">
                               {sec.totalSubmissions} Test{sec.totalSubmissions !== 1 ? "s" : ""}
                             </span>
                           </td>
 
                           <td className="py-4 px-4">
                             <div className="flex items-center gap-2">
-                              <span
-                                className={`font-black text-xs ${
-                                  sec.averageScorePct >= 75
-                                    ? "text-emerald-400"
-                                    : sec.averageScorePct >= 50
-                                    ? "text-amber-400"
-                                    : "text-rose-400"
-                                }`}
-                              >
+                              <span className="font-black text-xs text-white">
                                 {sec.averageScorePct}%
                               </span>
                             </div>
@@ -756,13 +748,13 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
                           <td className="py-4 px-4">
                             {sec.securityBreaches > 0 ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-red-500/10 text-red-400 border border-red-500/30">
-                                <ShieldAlert className="w-3.5 h-3.5" />
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 text-white border border-white/20">
+                                <ShieldAlert className="w-3.5 h-3.5 text-white" />
                                 {sec.securityBreaches} Breach{sec.securityBreaches > 1 ? "es" : ""}
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-neutral-800 text-neutral-300 border border-neutral-700">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-white" />
                                 0 Breaches (Clean)
                               </span>
                             )}
@@ -771,7 +763,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                           <td className="py-4 px-4 text-right">
                             <button
                               onClick={() => setExpandedSectionId(isExpanded ? null : sec.sectionId)}
-                              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-lg text-xs transition-colors inline-flex items-center gap-1.5"
+                              className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-white font-bold rounded-lg text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer border border-neutral-700"
                             >
                               <span>{sec.students.length} Students</span>
                               {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -788,17 +780,17 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
           {/* If a section is expanded, display its enrolled students below */}
           {expandedSectionId && (
-            <div className="bg-slate-900/90 border border-indigo-500/30 rounded-2xl p-6 space-y-4 shadow-xl">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="bg-neutral-900/90 border border-neutral-700 rounded-2xl p-6 space-y-4 shadow-xl">
+              <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
                 <div className="flex items-center gap-2">
-                  <GraduationCap className="w-5 h-5 text-indigo-400" />
-                  <h3 className="font-bold text-slate-100 text-sm uppercase">
+                  <GraduationCap className="w-5 h-5 text-white" />
+                  <h3 className="font-bold text-white text-sm uppercase">
                     Enrolled Students in {sectionMetrics.find(s => s.sectionId === expandedSectionId)?.sectionName}
                   </h3>
                 </div>
                 <button
                   onClick={() => setExpandedSectionId(null)}
-                  className="text-slate-400 hover:text-slate-200 text-xs font-bold flex items-center gap-1"
+                  className="text-neutral-400 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <X className="w-4 h-4" /> Close
                 </button>
@@ -806,30 +798,30 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {sectionMetrics.find(s => s.sectionId === expandedSectionId)?.students.length === 0 ? (
-                  <p className="text-slate-500 text-xs col-span-full py-4 text-center">
+                  <p className="text-neutral-500 text-xs col-span-full py-4 text-center">
                     No enrolled students assigned to this section yet.
                   </p>
                 ) : (
                   sectionMetrics.find(s => s.sectionId === expandedSectionId)?.students.map((stu) => {
                     return (
-                      <div key={stu.uid} className="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                      <div key={stu.uid} className="bg-black/80 border border-neutral-800 rounded-xl p-3.5 space-y-2">
                         <div className="flex items-center justify-between">
-                          <p className="font-bold text-slate-200 text-xs truncate">{stu.displayName || "Student"}</p>
+                          <p className="font-bold text-white text-xs truncate">{stu.displayName || "Student"}</p>
                           {stu.breachesCount > 0 ? (
-                            <span className="text-[10px] font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
+                            <span className="text-[10px] font-bold text-white bg-white/10 px-2 py-0.5 rounded border border-white/20">
                               {stu.breachesCount} Flagged
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                            <span className="text-[10px] font-bold text-neutral-300 bg-neutral-800 px-2 py-0.5 rounded border border-neutral-700">
                               Clean
                             </span>
                           )}
                         </div>
-                        <p className="text-[10px] text-slate-400 font-mono truncate">{stu.email}</p>
-                        <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[11px]">
-                          <span className="text-slate-400">Tests: <strong className="text-slate-200">{stu.submissionsCount}</strong></span>
-                          <span className="text-slate-400">
-                            Avg: <strong className={stu.avgScorePct !== null ? (stu.avgScorePct >= 50 ? "text-emerald-400" : "text-rose-400") : "text-slate-500"}>
+                        <p className="text-[10px] text-neutral-400 font-mono truncate">{stu.email}</p>
+                        <div className="flex items-center justify-between pt-2 border-t border-neutral-800 text-[11px]">
+                          <span className="text-neutral-400">Tests: <strong className="text-white">{stu.submissionsCount}</strong></span>
+                          <span className="text-neutral-400">
+                            Avg: <strong className={stu.avgScorePct !== null ? "text-white" : "text-neutral-500"}>
                               {stu.avgScorePct !== null ? `${stu.avgScorePct}%` : "None"}
                             </strong>
                           </span>
@@ -844,11 +836,11 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
         </div>
       ) : (
         /* 2. Enrolled Students Aggregated Summary Table */
-        <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl overflow-hidden shadow-sm">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-800 bg-slate-950/50 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                <tr className="border-b border-neutral-800 bg-black/50 text-[10px] uppercase font-bold text-neutral-400 tracking-wider">
                   <th className="py-3.5 px-4">Student & Email</th>
                   <th className="py-3.5 px-4">Allocated Section(s)</th>
                   <th className="py-3.5 px-4">Tests Taken</th>
@@ -858,27 +850,27 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                   <th className="py-3.5 px-4 text-right">Email Report Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-neutral-800">
                 {filteredStudentSummaries.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-500">
+                    <td colSpan={7} className="py-12 text-center text-neutral-500">
                       No enrolled students found matching search criteria.
                     </td>
                   </tr>
                 ) : (
                   filteredStudentSummaries.map((stu) => {
                     return (
-                      <tr key={stu.uid} className="hover:bg-slate-800/30 transition-colors">
+                      <tr key={stu.uid} className="hover:bg-neutral-800/30 transition-colors">
                         <td className="py-3.5 px-4 min-w-[190px]">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-7 h-7 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center font-bold text-[10px] text-slate-300 shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-neutral-800 border border-neutral-700 flex items-center justify-center font-bold text-[10px] text-white shrink-0">
                               {stu.displayName ? stu.displayName.substring(0, 2).toUpperCase() : "ST"}
                             </div>
                             <div className="min-w-0">
-                              <p className="font-bold text-slate-200 text-xs truncate">
+                              <p className="font-bold text-white text-xs truncate">
                                 {stu.displayName || "Student Candidate"}
                               </p>
-                              <p className="text-[10px] text-slate-400 font-mono mt-0.5 truncate max-w-[170px] sm:max-w-xs break-all" title={stu.email}>
+                              <p className="text-[10px] text-neutral-400 font-mono mt-0.5 truncate max-w-[170px] sm:max-w-xs break-all" title={stu.email}>
                                 {stu.email}
                               </p>
                             </div>
@@ -891,50 +883,42 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                               {stu.sections.map(s => {
                                 const displayName = sectionIdToNameMap.get(s) || s;
                                 return (
-                                  <span key={s} className="px-2 py-0.5 bg-slate-800 text-slate-300 rounded text-[10px] font-bold border border-slate-700">
+                                  <span key={s} className="px-2 py-0.5 bg-neutral-800 text-neutral-300 rounded text-[10px] font-bold border border-neutral-700">
                                     {displayName}
                                   </span>
                                 );
                               })}
                             </div>
                           ) : (
-                            <span className="text-[10px] text-slate-500 italic">Unassigned</span>
+                            <span className="text-[10px] text-neutral-500 italic">Unassigned</span>
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 font-bold text-slate-200 whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-bold text-neutral-200 whitespace-nowrap">
                           {stu.totalSubmissions} Test{stu.totalSubmissions !== 1 ? "s" : ""}
                         </td>
 
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           {stu.avgScorePct !== null ? (
                             <div className="flex items-center gap-2">
-                              <span
-                                className={`font-black text-xs ${
-                                  stu.avgScorePct >= 75
-                                    ? "text-emerald-400"
-                                    : stu.avgScorePct >= 50
-                                    ? "text-amber-400"
-                                    : "text-rose-400"
-                                }`}
-                              >
+                              <span className="font-black text-xs text-white">
                                 {stu.avgScorePct}%
                               </span>
                             </div>
                           ) : (
-                            <span className="text-[10px] text-slate-500 font-mono">No submissions</span>
+                            <span className="text-[10px] text-neutral-500 font-mono">No submissions</span>
                           )}
                         </td>
 
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           {stu.securityBreaches > 0 ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/10 text-red-400 border border-red-500/30">
-                              <ShieldAlert className="w-3 h-3" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white border border-white/20">
+                              <ShieldAlert className="w-3 h-3 text-white" />
                               {stu.securityBreaches} Breach{stu.securityBreaches > 1 ? "es" : ""}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                              <CheckCircle2 className="w-3 h-3" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-800 text-neutral-300 border border-neutral-700">
+                              <CheckCircle2 className="w-3 h-3 text-white" />
                               Clean
                             </span>
                           )}
@@ -943,10 +927,10 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
                             stu.securityBreaches > 0
-                              ? "bg-red-950/40 text-red-400 border-red-500/30"
+                              ? "bg-white/10 text-white border-white/20"
                               : stu.totalSubmissions > 0
-                              ? "bg-emerald-950/40 text-emerald-400 border-emerald-500/30"
-                              : "bg-slate-800 text-slate-400 border-slate-700"
+                              ? "bg-neutral-800 text-white border-neutral-700"
+                              : "bg-neutral-900 text-neutral-400 border-neutral-800"
                           }`}>
                             {stu.securityBreaches > 0 ? "FLAGGED" : stu.totalSubmissions > 0 ? "PASSED" : "PENDING"}
                           </span>
@@ -955,9 +939,9 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
                           <button
                             onClick={() => handleOpenEmailModal(stu)}
-                            className="px-2.5 sm:px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white rounded-lg text-[11px] sm:text-xs font-bold transition-all shadow-md shadow-indigo-600/20 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                            className="px-2.5 sm:px-3 py-1.5 bg-white hover:bg-neutral-200 text-black rounded-lg text-[11px] sm:text-xs font-bold transition-all shadow-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                           >
-                            <Mail className="w-3.5 h-3.5 shrink-0" />
+                            <Mail className="w-3.5 h-3.5 shrink-0 text-black" />
                             <span>Email Report</span>
                           </button>
                         </td>
@@ -975,22 +959,22 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
       {/* 1. INDIVIDUAL STUDENT EMAIL REPORT MODAL */}
       {/* ========================================================================= */}
       {selectedStudentForEmail && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl space-y-0 my-3 sm:my-8 max-h-[92vh] flex flex-col">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-neutral-950 border border-neutral-800 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl space-y-0 my-3 sm:my-8 max-h-[92vh] flex flex-col">
             
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/60 flex items-start sm:items-center justify-between gap-3 shrink-0">
+            <div className="p-4 sm:p-5 border-b border-neutral-800 bg-neutral-900/60 flex items-start sm:items-center justify-between gap-3 shrink-0">
               <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
-                  <Mail className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 text-white border border-white/20 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+                  <Mail className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-bold text-slate-100 leading-snug">
+                  <h3 className="text-sm sm:text-base font-bold text-white leading-snug">
                     Send Monthly Performance & Integrity Report
                   </h3>
-                  <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 break-words">
-                    Recipient: <strong className="text-slate-200">{selectedStudentForEmail.displayName}</strong>
-                    <span className="text-slate-400 font-mono text-[10px] sm:text-[11px] break-all block sm:inline sm:ml-1">
+                  <p className="text-[11px] sm:text-xs text-neutral-400 mt-0.5 break-words">
+                    Recipient: <strong className="text-white">{selectedStudentForEmail.displayName}</strong>
+                    <span className="text-neutral-400 font-mono text-[10px] sm:text-[11px] break-all block sm:inline sm:ml-1">
                       ({selectedStudentForEmail.email})
                     </span>
                   </p>
@@ -998,20 +982,20 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
               </div>
               <button
                 onClick={() => setSelectedStudentForEmail(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors shrink-0"
+                className="p-1.5 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Tab Switcher */}
-            <div className="flex items-center px-4 sm:px-6 pt-3 sm:pt-4 border-b border-slate-800 bg-slate-900/90 gap-2 sm:gap-4 overflow-x-auto no-scrollbar shrink-0">
+            <div className="flex items-center px-4 sm:px-6 pt-3 sm:pt-4 border-b border-neutral-800 bg-neutral-900/90 gap-2 sm:gap-4 overflow-x-auto no-scrollbar shrink-0">
               <button
                 onClick={() => setEmailModalTab("form")}
-                className={`pb-2.5 sm:pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`pb-2.5 sm:pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   emailModalTab === "form"
-                    ? "text-indigo-400 border-indigo-500"
-                    : "text-slate-400 border-transparent hover:text-slate-200"
+                    ? "text-white border-white"
+                    : "text-neutral-400 border-transparent hover:text-white"
                 }`}
               >
                 <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -1020,10 +1004,10 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
               <button
                 onClick={() => setEmailModalTab("preview")}
-                className={`pb-2.5 sm:pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`pb-2.5 sm:pb-3 text-xs font-bold transition-all border-b-2 flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   emailModalTab === "preview"
-                    ? "text-indigo-400 border-indigo-500"
-                    : "text-slate-400 border-transparent hover:text-slate-200"
+                    ? "text-white border-white"
+                    : "text-neutral-400 border-transparent hover:text-white"
                 }`}
               >
                 <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -1037,67 +1021,55 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                 <div className="space-y-4 sm:space-y-6">
                   {/* Summary Metric Badges */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-                    <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 sm:p-3">
-                      <p className="text-[10px] font-bold uppercase text-slate-400">Tests Given</p>
-                      <p className="text-base sm:text-lg font-black text-slate-100 mt-0.5 sm:mt-1">
+                    <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 sm:p-3">
+                      <p className="text-[10px] font-bold uppercase text-neutral-400">Tests Given</p>
+                      <p className="text-base sm:text-lg font-black text-white mt-0.5 sm:mt-1">
                         {selectedStudentForEmail.totalSubmissions}
                       </p>
-                      <p className="text-[10px] text-slate-500 truncate">{months[selectedMonth]} {selectedYear}</p>
+                      <p className="text-[10px] text-neutral-500 truncate">{months[selectedMonth]} {selectedYear}</p>
                     </div>
 
-                    <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 sm:p-3">
-                      <p className="text-[10px] font-bold uppercase text-slate-400">Avg Score</p>
-                      <p className={`text-base sm:text-lg font-black mt-0.5 sm:mt-1 ${
-                        selectedStudentForEmail.avgScorePct !== null
-                          ? selectedStudentForEmail.avgScorePct >= 75
-                            ? "text-emerald-400"
-                            : selectedStudentForEmail.avgScorePct >= 50
-                            ? "text-amber-400"
-                            : "text-rose-400"
-                          : "text-slate-500"
-                      }`}>
+                    <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 sm:p-3">
+                      <p className="text-[10px] font-bold uppercase text-neutral-400">Avg Score</p>
+                      <p className="text-base sm:text-lg font-black text-white mt-0.5 sm:mt-1">
                         {selectedStudentForEmail.avgScorePct !== null ? `${selectedStudentForEmail.avgScorePct}%` : "N/A"}
                       </p>
-                      <p className="text-[10px] text-slate-500">Class Average</p>
+                      <p className="text-[10px] text-neutral-500">Class Average</p>
                     </div>
 
-                    <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 sm:p-3">
-                      <p className="text-[10px] font-bold uppercase text-slate-400">Security Breaches</p>
-                      <p className={`text-base sm:text-lg font-black mt-0.5 sm:mt-1 ${
-                        selectedStudentForEmail.securityBreaches > 0 ? "text-red-400" : "text-emerald-400"
-                      }`}>
+                    <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 sm:p-3">
+                      <p className="text-[10px] font-bold uppercase text-neutral-400">Security Breaches</p>
+                      <p className="text-base sm:text-lg font-black text-white mt-0.5 sm:mt-1">
                         {selectedStudentForEmail.securityBreaches}
                       </p>
-                      <p className="text-[10px] text-slate-500 truncate">
+                      <p className="text-[10px] text-neutral-500 truncate">
                         {selectedStudentForEmail.securityBreaches === 0 ? "Clean Integrity" : "Alerts Detected"}
                       </p>
                     </div>
 
-                    <div className="bg-slate-950/60 border border-slate-800 rounded-xl p-2.5 sm:p-3">
-                      <p className="text-[10px] font-bold uppercase text-slate-400">Final Standing</p>
-                      <p className={`text-xs font-bold mt-1 sm:mt-1.5 truncate ${
-                        selectedStudentForEmail.securityBreaches > 0 ? "text-red-400" : "text-emerald-400"
-                      }`}>
+                    <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 sm:p-3">
+                      <p className="text-[10px] font-bold uppercase text-neutral-400">Final Standing</p>
+                      <p className="text-xs font-bold mt-1 sm:mt-1.5 truncate text-white">
                         {selectedStudentForEmail.securityBreaches > 0 ? "Flagged for Review" : selectedStudentForEmail.totalSubmissions > 0 ? "Good Standing" : "Pending"}
                       </p>
-                      <p className="text-[10px] text-slate-500">Official Standing</p>
+                      <p className="text-[10px] text-neutral-500">Official Standing</p>
                     </div>
                   </div>
 
                   {/* Individual Tests Attempted Breakdown */}
                   <div className="space-y-2">
-                    <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <CalendarCheck className="w-3.5 h-3.5 text-indigo-400" />
+                    <h4 className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
+                      <CalendarCheck className="w-3.5 h-3.5 text-white" />
                       Tests Attempted in {months[selectedMonth]} {selectedYear}
                     </h4>
                     {monthlySubmissions.filter(s => s.studentId === selectedStudentForEmail.uid || s.studentEmail.trim().toLowerCase() === selectedStudentForEmail.email.trim().toLowerCase()).length === 0 ? (
-                      <div className="p-4 bg-slate-950/40 border border-slate-800 rounded-xl text-center text-xs text-slate-500 italic">
+                      <div className="p-4 bg-neutral-900 border border-neutral-800 rounded-xl text-center text-xs text-neutral-500 italic">
                         No submissions recorded for this student in {months[selectedMonth]} {selectedYear}.
                       </div>
                     ) : (
-                      <div className="border border-slate-800 rounded-xl overflow-x-auto">
+                      <div className="border border-neutral-800 rounded-xl overflow-x-auto">
                         <table className="w-full text-left text-xs min-w-[320px]">
-                          <thead className="bg-slate-950/80 border-b border-slate-800 text-[10px] font-bold text-slate-400 uppercase">
+                          <thead className="bg-neutral-900 border-b border-neutral-800 text-[10px] font-bold text-neutral-400 uppercase">
                             <tr>
                               <th className="py-2.5 px-3">Assessment Title</th>
                               <th className="py-2.5 px-3 text-center">Date</th>
@@ -1105,7 +1077,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                               <th className="py-2.5 px-3 text-right">Violations</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-800/60">
+                          <tbody className="divide-y divide-neutral-800">
                             {monthlySubmissions.filter(s => s.studentId === selectedStudentForEmail.uid || s.studentEmail.trim().toLowerCase() === selectedStudentForEmail.email.trim().toLowerCase()).map(sub => {
                               const q = quizzes.find(item => item.id === sub.quizId);
                               const vCount = sub.violations ? sub.violations.length : 0;
@@ -1113,21 +1085,21 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                               const maxVal = sub.total ?? sub.totalMCQs ?? 100;
                               const pct = maxVal > 0 ? Math.round((scoreVal / maxVal) * 100) : 0;
                               return (
-                                <tr key={sub.id} className="hover:bg-slate-800/30">
-                                  <td className="py-2.5 px-3 font-semibold text-slate-200">{q?.title || sub.quizId}</td>
-                                  <td className="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px]">
+                                <tr key={sub.id} className="hover:bg-neutral-800/30">
+                                  <td className="py-2.5 px-3 font-semibold text-white">{q?.title || sub.quizId}</td>
+                                  <td className="py-2.5 px-3 text-center text-neutral-400 font-mono text-[11px]">
                                     {new Date(sub.submittedAt).toLocaleDateString()}
                                   </td>
-                                  <td className="py-2.5 px-3 text-center font-bold text-emerald-400">
+                                  <td className="py-2.5 px-3 text-center font-bold text-white">
                                     {scoreVal}/{maxVal} ({pct}%)
                                   </td>
                                   <td className="py-2.5 px-3 text-right">
                                     {vCount > 0 ? (
-                                      <span className="text-red-400 font-bold text-[10px] bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
+                                      <span className="text-white font-bold text-[10px] bg-white/10 px-2 py-0.5 rounded border border-white/20">
                                         {vCount} Flag{vCount > 1 ? "s" : ""}
                                       </span>
                                     ) : (
-                                      <span className="text-emerald-400 font-bold text-[10px] bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                                      <span className="text-neutral-300 font-bold text-[10px] bg-neutral-800 px-2 py-0.5 rounded border border-neutral-700">
                                         Clean
                                       </span>
                                     )}
@@ -1143,7 +1115,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
                   {/* Optional Faculty Notes / Remarks */}
                   <div className="space-y-2">
-                    <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
+                    <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider">
                       Faculty / Administration Comments & Advice (Optional)
                     </label>
                     <textarea
@@ -1151,7 +1123,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                       value={emailRemarks}
                       onChange={(e) => setEmailRemarks(e.target.value)}
                       placeholder="Add personalized faculty feedback, commendations, or instructions for the student..."
-                      className="w-full bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-3 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white"
                     />
                   </div>
                 </div>
@@ -1176,7 +1148,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                     </div>
 
                   <div>
-                    <div className="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-0.5 rounded-full mb-2">
+                    <div className="inline-block bg-neutral-100 text-neutral-800 border border-neutral-300 text-[10px] sm:text-xs font-bold px-2.5 sm:px-3 py-0.5 rounded-full mb-2">
                       {selectedStudentForEmail.securityBreaches > 0 ? "Flagged for Integrity Review" : "Good Academic Standing"}
                     </div>
                     <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
@@ -1203,13 +1175,13 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                     </div>
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-center items-center">
                       <p className="text-[10px] sm:text-[11px] uppercase font-bold tracking-wider text-slate-500">Average Score</p>
-                      <p className="text-base sm:text-lg font-bold text-blue-600 mt-0.5">
+                      <p className="text-base sm:text-lg font-bold text-neutral-900 mt-0.5">
                         {selectedStudentForEmail.avgScorePct !== null ? `${selectedStudentForEmail.avgScorePct}%` : "N/A"}
                       </p>
                     </div>
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-center items-center">
                       <p className="text-[10px] sm:text-[11px] uppercase font-bold tracking-wider text-slate-500">Security Breaches</p>
-                      <p className={`text-base sm:text-lg font-bold mt-0.5 ${selectedStudentForEmail.securityBreaches > 0 ? "text-red-600" : "text-emerald-600"}`}>
+                      <p className="text-base sm:text-lg font-bold mt-0.5 text-neutral-900">
                         {selectedStudentForEmail.securityBreaches}
                         <span className="text-xs font-semibold ml-1.5">
                           ({selectedStudentForEmail.securityBreaches === 0 ? "Clean" : "Alerts Detected"})
@@ -1218,15 +1190,15 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                     </div>
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-center items-center">
                       <p className="text-[10px] sm:text-[11px] uppercase font-bold tracking-wider text-slate-500">Final Status</p>
-                      <p className={`text-xs sm:text-sm font-bold mt-1 ${selectedStudentForEmail.securityBreaches > 0 ? "text-red-600" : "text-emerald-600"}`}>
+                      <p className="text-xs sm:text-sm font-bold mt-1 text-neutral-900">
                         {selectedStudentForEmail.securityBreaches > 0 ? "Flagged for Integrity Review" : "Good Academic Standing"}
                       </p>
                     </div>
                   </div>
 
                   {emailRemarks && (
-                    <div className="bg-blue-50 border-l-4 border-blue-600 p-3 rounded text-xs text-slate-800 break-words">
-                      <p className="font-bold text-blue-900 text-[10px] uppercase tracking-wider mb-1">Faculty & Administration Remarks:</p>
+                    <div className="bg-neutral-100 border-l-4 border-black p-3 rounded text-xs text-slate-800 break-words">
+                      <p className="font-bold text-black text-[10px] uppercase tracking-wider mb-1">Faculty & Administration Remarks:</p>
                       <p>{emailRemarks}</p>
                     </div>
                   )}
@@ -1241,31 +1213,31 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
               {/* Status Alert Messages */}
               {emailStatus.type === "success" && (
-                <div className="p-3.5 sm:p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-3 text-emerald-400 text-xs">
-                  <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+                <div className="p-3.5 sm:p-4 bg-neutral-900 border border-neutral-700 rounded-xl flex items-center gap-3 text-white text-xs">
+                  <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-white" />
                   <div className="min-w-0">
                     <p className="font-bold">Email Report Dispatched Successfully!</p>
-                    <p className="text-[11px] text-emerald-500/80 mt-0.5 break-words">{emailStatus.message}</p>
+                    <p className="text-[11px] text-neutral-400 mt-0.5 break-words">{emailStatus.message}</p>
                   </div>
                 </div>
               )}
 
               {emailStatus.type === "error" && (
-                <div className="p-3.5 sm:p-4 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-3 text-red-400 text-xs">
-                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                <div className="p-3.5 sm:p-4 bg-neutral-900 border border-neutral-700 rounded-xl flex items-center gap-3 text-white text-xs">
+                  <AlertCircle className="w-5 h-5 flex-shrink-0 text-white" />
                   <div className="min-w-0">
                     <p className="font-bold">Email Dispatch Failed</p>
-                    <p className="text-[11px] text-red-500/80 mt-0.5 break-words">{emailStatus.message}</p>
+                    <p className="text-[11px] text-neutral-400 mt-0.5 break-words">{emailStatus.message}</p>
                   </div>
                 </div>
               )}
             </div>
 
             {/* Modal Footer */}
-            <div className="p-3.5 sm:p-5 border-t border-slate-800 bg-slate-950/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 shrink-0">
+            <div className="p-3.5 sm:p-5 border-t border-neutral-800 bg-neutral-900/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 shrink-0">
               <button
                 onClick={() => setSelectedStudentForEmail(null)}
-                className="w-full sm:w-auto px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl transition-colors text-center"
+                className="w-full sm:w-auto px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-bold rounded-xl transition-colors text-center cursor-pointer border border-neutral-700"
               >
                 Close
               </button>
@@ -1273,16 +1245,16 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
               <button
                 onClick={handleSendSingleEmail}
                 disabled={sendingEmail}
-                className="w-full sm:w-auto px-4 sm:px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/30 inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="w-full sm:w-auto px-4 sm:px-5 py-2.5 bg-white hover:bg-neutral-200 disabled:opacity-50 text-black text-xs font-bold rounded-xl shadow-lg inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 {sendingEmail ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin text-black" />
                     <span>Dispatching Official Email...</span>
                   </>
                 ) : (
                   <>
-                    <Send className="w-4 h-4" />
+                    <Send className="w-4 h-4 text-black" />
                     <span>Send Official Report via Email</span>
                   </>
                 )}
@@ -1296,20 +1268,20 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
       {/* 2. BATCH EMAIL REPORT MODAL */}
       {/* ========================================================================= */}
       {batchModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl space-y-0 my-3 sm:my-8 max-h-[92vh] flex flex-col">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-neutral-950 border border-neutral-800 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl space-y-0 my-3 sm:my-8 max-h-[92vh] flex flex-col">
             
             {/* Batch Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-800 bg-slate-950/60 flex items-start sm:items-center justify-between gap-3 shrink-0">
+            <div className="p-4 sm:p-5 border-b border-neutral-800 bg-neutral-900/60 flex items-start sm:items-center justify-between gap-3 shrink-0">
               <div className="flex items-start sm:items-center gap-3 min-w-0">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
-                  <Mail className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 text-white border border-white/20 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+                  <Mail className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-bold text-slate-100 leading-tight">
+                  <h3 className="text-sm sm:text-base font-bold text-white leading-tight">
                     Batch Email Performance Reports
                   </h3>
-                  <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate">
+                  <p className="text-[11px] sm:text-xs text-neutral-400 mt-0.5 truncate">
                     Dispatch monthly reports to all enrolled students for {months[selectedMonth]} {selectedYear}
                   </p>
                 </div>
@@ -1317,7 +1289,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
               <button
                 onClick={() => setBatchModalOpen(false)}
                 disabled={batchSending}
-                className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors disabled:opacity-50 shrink-0"
+                className="p-1.5 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1325,32 +1297,32 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
             {/* Batch Modal Body */}
             <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 max-h-[60vh] overflow-y-auto flex-1">
-              <div className="p-3.5 sm:p-4 bg-indigo-950/30 border border-indigo-500/30 rounded-xl space-y-1.5">
-                <p className="text-xs font-bold text-indigo-300 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-indigo-400 shrink-0" />
+              <div className="p-3.5 sm:p-4 bg-neutral-900 border border-neutral-800 rounded-xl space-y-1.5">
+                <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-white shrink-0" />
                   Target Recipients: {filteredStudentSummaries.length} Student Candidates
                 </p>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
+                <p className="text-[11px] text-neutral-400 leading-relaxed">
                   Each student will receive their individual assessment performance, class average score, proctoring security breach count, and official final standing for {months[selectedMonth]} {selectedYear}.
                 </p>
               </div>
 
               {batchSending && (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs text-slate-300 font-bold">
+                  <div className="flex items-center justify-between text-xs text-neutral-300 font-bold">
                     <span>Dispatching Reports ({batchProgress.current} / {batchProgress.total})</span>
                     <span>{Math.round((batchProgress.current / Math.max(1, batchProgress.total)) * 100)}%</span>
                   </div>
-                  <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                  <div className="w-full bg-neutral-800 h-2 rounded-full overflow-hidden">
                     <div 
-                      className="bg-indigo-500 h-full transition-all duration-300"
+                      className="bg-white h-full transition-all duration-300"
                       style={{ width: `${(batchProgress.current / Math.max(1, batchProgress.total)) * 100}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span className="text-emerald-400 font-semibold">✓ {batchProgress.sent} Sent</span>
+                  <div className="flex items-center justify-between text-[11px] text-neutral-400">
+                    <span className="text-white font-semibold">✓ {batchProgress.sent} Sent</span>
                     {batchProgress.failed > 0 && (
-                      <span className="text-red-400 font-semibold">✗ {batchProgress.failed} Failed</span>
+                      <span className="text-neutral-400 font-semibold">✗ {batchProgress.failed} Failed</span>
                     )}
                   </div>
                 </div>
@@ -1358,15 +1330,15 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
               {batchLogs.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-xs font-bold text-slate-300 uppercase tracking-wider">Dispatch Activity Log</p>
-                  <div className="border border-slate-800 bg-slate-950/60 rounded-xl p-3 max-h-48 overflow-y-auto divide-y divide-slate-800/40 text-xs font-mono">
+                  <p className="text-xs font-bold text-white uppercase tracking-wider">Dispatch Activity Log</p>
+                  <div className="border border-neutral-800 bg-black/60 rounded-xl p-3 max-h-48 overflow-y-auto divide-y divide-neutral-800 text-xs font-mono">
                     {batchLogs.map((log, idx) => (
                       <div key={idx} className="py-1.5 flex items-center justify-between gap-2">
-                        <span className="text-slate-300 truncate max-w-[200px] sm:max-w-[260px]">{log.student} ({log.email})</span>
+                        <span className="text-neutral-300 truncate max-w-[200px] sm:max-w-[260px]">{log.student} ({log.email})</span>
                         {log.status === "success" ? (
-                          <span className="text-emerald-400 text-[10px] font-bold shrink-0">SENT ✓</span>
+                          <span className="text-white text-[10px] font-bold shrink-0">SENT ✓</span>
                         ) : (
-                          <span className="text-red-400 text-[10px] font-bold truncate max-w-[120px] sm:max-w-[140px] shrink-0" title={log.msg}>
+                          <span className="text-neutral-400 text-[10px] font-bold truncate max-w-[120px] sm:max-w-[140px] shrink-0" title={log.msg}>
                             FAILED ✗
                           </span>
                         )}
@@ -1378,11 +1350,11 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
             </div>
 
             {/* Batch Modal Footer */}
-            <div className="p-3.5 sm:p-5 border-t border-slate-800 bg-slate-950/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 shrink-0">
+            <div className="p-3.5 sm:p-5 border-t border-neutral-800 bg-neutral-900/60 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 shrink-0">
               <button
                 onClick={() => setBatchModalOpen(false)}
                 disabled={batchSending}
-                className="w-full sm:w-auto px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl transition-colors disabled:opacity-50 text-center"
+                className="w-full sm:w-auto px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-bold rounded-xl transition-colors disabled:opacity-50 text-center cursor-pointer border border-neutral-700"
               >
                 Close
               </button>
@@ -1390,16 +1362,16 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
               <button
                 onClick={handleBatchSend}
                 disabled={batchSending || filteredStudentSummaries.length === 0}
-                className="w-full sm:w-auto px-4 sm:px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-lg shadow-indigo-600/30 inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+                className="w-full sm:w-auto px-4 sm:px-5 py-2.5 bg-white hover:bg-neutral-200 disabled:opacity-50 text-black text-xs font-bold rounded-xl shadow-lg inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 {batchSending ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin text-black" />
                     <span>Sending ({batchProgress.current}/{batchProgress.total})...</span>
                   </>
                 ) : (
                   <>
-                    <Send className="w-4 h-4" />
+                    <Send className="w-4 h-4 text-black" />
                     <span>Send {filteredStudentSummaries.length} Student Reports</span>
                   </>
                 )}

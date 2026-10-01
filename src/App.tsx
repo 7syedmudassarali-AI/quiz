@@ -151,8 +151,8 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-slate-950">
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
+      <div className="h-screen w-screen flex items-center justify-center bg-black">
+        <Loader2 className="w-8 h-8 animate-spin text-white" />
       </div>
     );
   }
@@ -162,7 +162,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200 flex flex-col font-sans">
+    <div className="min-h-screen bg-black text-neutral-200 flex flex-col font-sans">
       <BroadcastPopupModal user={user} />
       {view === "dash" && (
         <Sidebar
@@ -250,7 +250,7 @@ export default function App() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="h-screen w-screen fixed inset-0 z-50 bg-slate-950 overflow-y-auto"
+                className="h-screen w-screen fixed inset-0 z-50 bg-black overflow-y-auto"
               >
                 {activeQuizId && (
                   <QuizTaking 

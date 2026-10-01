@@ -2,14 +2,14 @@
 @plugin "@tailwindcss/typography";
 
 @theme {
-  --color-primary: #15305b; /* UET Blue */
-  --color-primary-foreground: #ffffff;
-  --color-secondary: #030712; /* Rich Black */
-  --color-secondary-foreground: #f8fafc;
-  --color-muted: #1c2a4e; /* Deep Navy Gray */
-  --color-muted-foreground: #a5b4fc;
-  --color-border: #1a2744;
-  --color-accent: #eab308; /* UET Gold Yellow */
+  --color-primary: #ffffff;
+  --color-primary-foreground: #000000;
+  --color-secondary: #09090b;
+  --color-secondary-foreground: #ffffff;
+  --color-muted: #18181b;
+  --color-muted-foreground: #a1a1aa;
+  --color-border: #27272a;
+  --color-accent: #ffffff;
 
   --font-sans: 'Outfit', 'Inter', system-ui, sans-serif;
   --font-mono: 'Space Mono', 'JetBrains Mono', monospace;
@@ -18,38 +18,25 @@
   --radius-2xl: 2rem;
   --radius-3xl: 3rem;
 
-  /* UET Logo Indigo Mapping: Deep Blue & Golden Yellow */
-  --color-indigo-50: #f0f4ff;
-  --color-indigo-100: #dbe4ff;
-  --color-indigo-200: #bac8ff;
-  --color-indigo-300: #fde047; /* Yellow highlight */
-  --color-indigo-400: #eab308; /* UET Gold/Yellow */
-  --color-indigo-500: #2563eb; /* Vibrant Royal hover */
-  --color-indigo-600: #15305b; /* Deep UET Navy Blue */
-  --color-indigo-700: #0f2444; /* Darker Navy Blue */
-  --color-indigo-800: #0a182d;
-  --color-indigo-900: #050c17;
-  --color-indigo-950: #02060b;
-
-  /* UET Logo Slate Mapping: Rich Black & Slate Blue tints */
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #263554; /* Navy Slate Tint */
-  --color-slate-800: #141f36; /* Navy Charcoal border/input */
-  --color-slate-900: #080f1e; /* Deep Royal Black Card background */
-  --color-slate-950: #020408; /* Solid Lustrous Black-Blue page background */
+  /* Pure Black & White Neutral Monochromatic Palette */
+  --color-slate-50: #fafafa;
+  --color-slate-100: #f4f4f5;
+  --color-slate-200: #e4e4e7;
+  --color-slate-300: #d4d4d8;
+  --color-slate-400: #a1a1aa;
+  --color-slate-500: #71717a;
+  --color-slate-600: #52525b;
+  --color-slate-700: #27272a;
+  --color-slate-800: #18181b;
+  --color-slate-900: #09090b;
+  --color-slate-950: #000000;
 }
 
 @layer base {
   @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
 
   html, body {
-    @apply bg-slate-950 text-slate-200 antialiased;
+    @apply bg-black text-slate-200 antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -82,15 +69,15 @@
   }
 
   .geo-card {
-    @apply bg-slate-900 border border-slate-800 rounded-[2rem] shadow-2xl overflow-hidden relative transition-all duration-300;
+    @apply bg-black border border-white/15 rounded-2xl shadow-2xl overflow-hidden relative transition-all duration-300;
   }
   
   .geo-button-primary {
-    @apply bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-4 px-8 rounded-2xl transition-all shadow-xl shadow-indigo-600/20 border border-indigo-500/30 flex items-center justify-center gap-3 uppercase tracking-[0.2em] text-[11px] disabled:opacity-50;
+    @apply bg-white hover:bg-neutral-200 text-black font-bold py-3.5 px-6 rounded-xl transition-all shadow-lg shadow-white/5 border border-white flex items-center justify-center gap-2.5 uppercase tracking-[0.15em] text-[11px] disabled:opacity-50 cursor-pointer;
   }
 
   .geo-input {
-    @apply w-full bg-slate-950 border border-slate-800 rounded-xl px-5 py-4 text-slate-100 placeholder:text-slate-700 focus:outline-none focus:border-indigo-500 transition-all font-medium text-sm;
+    @apply w-full bg-black border border-neutral-800 rounded-xl px-4 py-3.5 text-white placeholder:text-neutral-600 focus:outline-none focus:border-white transition-all font-medium text-sm;
   }
 }
 

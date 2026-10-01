@@ -201,26 +201,26 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
     switch (severity) {
       case "urgent":
         return {
-          bg: "bg-rose-500/10 text-rose-400 border-rose-500/20",
+          bg: "bg-white/10 text-white border-white/20",
           icon: ShieldAlert,
           label: "Urgent Alert"
         };
       case "warning":
         return {
-          bg: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+          bg: "bg-white/10 text-white border-white/20",
           icon: AlertTriangle,
           label: "Warning"
         };
       case "exam":
         return {
-          bg: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
+          bg: "bg-white/10 text-white border-white/20",
           icon: Sparkles,
           label: "Exam Notice"
         };
       case "info":
       default:
         return {
-          bg: "bg-sky-500/10 text-sky-400 border-sky-500/20",
+          bg: "bg-white/10 text-white border-white/20",
           icon: Info,
           label: "Info"
         };
@@ -231,20 +231,20 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
     switch (audience) {
       case "student":
         return {
-          bg: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+          bg: "bg-white/10 text-white border-white/20",
           icon: GraduationCap,
           label: "Students Only"
         };
       case "professor":
         return {
-          bg: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+          bg: "bg-white/10 text-white border-white/20",
           icon: Briefcase,
           label: "Professors Only"
         };
       case "all":
       default:
         return {
-          bg: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+          bg: "bg-white/10 text-white border-white/20",
           icon: Users,
           label: "All Users"
         };
@@ -253,12 +253,12 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
 
   if (!isAdmin) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4 p-8 text-center bg-slate-900/60 border border-slate-800 rounded-2xl">
-        <div className="p-4 bg-rose-500/10 text-rose-400 rounded-2xl border border-rose-500/20">
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4 p-8 text-center bg-neutral-900/60 border border-neutral-800 rounded-2xl">
+        <div className="p-4 bg-white/10 text-white rounded-2xl border border-white/20">
           <ShieldAlert className="w-8 h-8" />
         </div>
-        <h3 className="text-lg font-bold text-slate-100">Access Restricted</h3>
-        <p className="text-xs text-slate-400 max-w-md">
+        <h3 className="text-lg font-bold text-white">Access Restricted</h3>
+        <p className="text-xs text-neutral-400 max-w-md">
           Access Management & Login Broadcast configurations are strictly restricted to System Administrators.
         </p>
       </div>
@@ -268,8 +268,8 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-        <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
-        <p className="text-slate-400 text-sm font-medium">Loading Access Management & Notification Controls...</p>
+        <Loader2 className="w-8 h-8 animate-spin text-white" />
+        <p className="text-neutral-400 text-sm font-medium">Loading Access Management & Notification Controls...</p>
       </div>
     );
   }
@@ -283,19 +283,15 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className={`fixed top-6 right-6 z-50 px-5 py-3.5 rounded-xl border shadow-xl flex items-center gap-3 ${
-              toastMessage.type === "success"
-                ? "bg-slate-900 border-emerald-500/30 text-emerald-300"
-                : "bg-slate-900 border-rose-500/30 text-rose-300"
-            }`}
+            className="fixed top-6 right-6 z-50 px-5 py-3.5 rounded-xl border border-neutral-700 bg-neutral-900 text-white shadow-2xl flex items-center gap-3"
           >
             {toastMessage.type === "success" ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+              <CheckCircle2 className="w-5 h-5 text-white flex-shrink-0" />
             ) : (
-              <AlertTriangle className="w-5 h-5 text-rose-400 flex-shrink-0" />
+              <AlertTriangle className="w-5 h-5 text-neutral-400 flex-shrink-0" />
             )}
             <span className="text-xs font-semibold">{toastMessage.text}</span>
-            <button onClick={() => setToastMessage(null)} className="ml-2 text-slate-500 hover:text-slate-300">
+            <button onClick={() => setToastMessage(null)} className="ml-2 text-neutral-400 hover:text-white">
               <X className="w-4 h-4" />
             </button>
           </motion.div>
@@ -306,7 +302,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
         <div>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
@@ -326,7 +322,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
           <button
             id="refresh-access-mgmt-btn"
             onClick={loadData}
-            className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
+            className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer"
             title="Refresh settings"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -336,9 +332,9 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
             <button
               id="new-broadcast-btn"
               onClick={() => setIsCreatingNotif(true)}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-indigo-600/20 transition-all cursor-pointer"
+              className="px-4 py-2 bg-white hover:bg-neutral-200 text-black border border-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-lg transition-all cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 text-black" />
               New Login Broadcast
             </button>
           )}
@@ -350,7 +346,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4 text-indigo-400" />
+              <Lock className="w-4 h-4 text-white" />
               <h2 className="text-base font-bold text-slate-200 uppercase tracking-wider">
                 Professor PDF Export Security Controls
               </h2>
@@ -364,22 +360,12 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
             {/* Card 1: Download Answer Key (PDF) */}
             <div
               id="card-lock-answer-key"
-              className={`p-6 rounded-2xl border transition-all duration-300 flex flex-col justify-between ${
-                permissions.allowProfessorAnswerKeyDownload
-                  ? "bg-slate-900/90 border-emerald-500/20 hover:border-emerald-500/40"
-                  : "bg-slate-900/90 border-rose-500/30 hover:border-rose-500/50"
-              }`}
+              className="p-6 rounded-2xl border transition-all duration-300 flex flex-col justify-between bg-slate-900/90 border-slate-800 hover:border-slate-700"
             >
               <div>
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`w-12 h-12 rounded-xl border flex items-center justify-center ${
-                        permissions.allowProfessorAnswerKeyDownload
-                          ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-                          : "bg-rose-500/10 border-rose-500/20 text-rose-400"
-                      }`}
-                    >
+                    <div className="w-12 h-12 rounded-xl border flex items-center justify-center bg-white/10 border-white/20 text-white">
                       <FileCheck className="w-6 h-6" />
                     </div>
                     <div>
@@ -396,8 +382,8 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                   <span
                     className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border ${
                       permissions.allowProfessorAnswerKeyDownload
-                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                        : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                        ? "bg-white text-black border-white"
+                        : "bg-neutral-900 text-neutral-400 border-neutral-700"
                     }`}
                   >
                     {permissions.allowProfessorAnswerKeyDownload ? "UNLOCKED" : "LOCKED"}
@@ -406,12 +392,12 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
 
                 <div className="mt-4 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80 text-xs text-slate-400 leading-relaxed">
                   {permissions.allowProfessorAnswerKeyDownload ? (
-                    <div className="flex items-center gap-2 text-emerald-400/90">
+                    <div className="flex items-center gap-2 text-white/90">
                       <Unlock className="w-4 h-4 flex-shrink-0" />
                       <span>Faculty can generate and download official PDF answer keys for all deployed quizzes.</span>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-2 text-rose-400/90">
+                    <div className="flex items-center gap-2 text-neutral-400">
                       <Lock className="w-4 h-4 flex-shrink-0" />
                       <span>Answer key PDF downloads are restricted. Professors cannot export quiz solutions.</span>
                     </div>
@@ -430,8 +416,8 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                   disabled={isUpdatingPerms === "allowProfessorAnswerKeyDownload"}
                   className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
                     permissions.allowProfessorAnswerKeyDownload
-                      ? "bg-rose-600/90 hover:bg-rose-500 text-white border border-rose-500/30"
-                      : "bg-emerald-600/90 hover:bg-emerald-500 text-white border border-emerald-500/30"
+                      ? "bg-neutral-800 hover:bg-neutral-700 text-white border border-neutral-700"
+                      : "bg-white hover:bg-neutral-200 text-black border border-white"
                   } disabled:opacity-50`}
                 >
                   {isUpdatingPerms === "allowProfessorAnswerKeyDownload" ? (
@@ -454,22 +440,12 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
             {/* Card 2: Download Report (PDF) */}
             <div
               id="card-lock-report-pdf"
-              className={`p-6 rounded-2xl border transition-all duration-300 flex flex-col justify-between ${
-                permissions.allowProfessorReportPDFDownload
-                  ? "bg-slate-900/90 border-emerald-500/20 hover:border-emerald-500/40"
-                  : "bg-slate-900/90 border-rose-500/30 hover:border-rose-500/50"
-              }`}
+              className="p-6 rounded-2xl border transition-all duration-300 flex flex-col justify-between bg-slate-900/90 border-slate-800 hover:border-slate-700"
             >
               <div>
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`w-12 h-12 rounded-xl border flex items-center justify-center ${
-                        permissions.allowProfessorReportPDFDownload
-                          ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-                          : "bg-rose-500/10 border-rose-500/20 text-rose-400"
-                      }`}
-                    >
+                    <div className="w-12 h-12 rounded-xl border flex items-center justify-center bg-white/10 border-white/20 text-white">
                       <Download className="w-6 h-6" />
                     </div>
                     <div>
@@ -486,8 +462,8 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                   <span
                     className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border ${
                       permissions.allowProfessorReportPDFDownload
-                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                        : "bg-rose-500/10 text-rose-400 border-rose-500/20"
+                        ? "bg-white text-black border-white"
+                        : "bg-neutral-900 text-neutral-400 border-neutral-700"
                     }`}
                   >
                     {permissions.allowProfessorReportPDFDownload ? "UNLOCKED" : "LOCKED"}
@@ -496,12 +472,12 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
 
                 <div className="mt-4 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80 text-xs text-slate-400 leading-relaxed">
                   {permissions.allowProfessorReportPDFDownload ? (
-                    <div className="flex items-center gap-2 text-emerald-400/90">
+                    <div className="flex items-center gap-2 text-white/90">
                       <Unlock className="w-4 h-4 flex-shrink-0" />
                       <span>Faculty can compile and export detailed student score & integrity PDF reports.</span>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-2 text-rose-400/90">
+                    <div className="flex items-center gap-2 text-neutral-400">
                       <Lock className="w-4 h-4 flex-shrink-0" />
                       <span>Report PDF downloads are restricted. Professors cannot export student score summaries.</span>
                     </div>
@@ -520,8 +496,8 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                   disabled={isUpdatingPerms === "allowProfessorReportPDFDownload"}
                   className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
                     permissions.allowProfessorReportPDFDownload
-                      ? "bg-rose-600/90 hover:bg-rose-500 text-white border border-rose-500/30"
-                      : "bg-emerald-600/90 hover:bg-emerald-500 text-white border border-emerald-500/30"
+                      ? "bg-neutral-800 hover:bg-neutral-700 text-white border border-neutral-700"
+                      : "bg-white hover:bg-neutral-200 text-black border border-white"
                   } disabled:opacity-50`}
                 >
                   {isUpdatingPerms === "allowProfessorReportPDFDownload" ? (
@@ -548,7 +524,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
       <div className="space-y-4 pt-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <Bell className="w-4 h-4 text-indigo-400" />
+            <Bell className="w-4 h-4 text-white" />
             <h2 className="text-base font-bold text-slate-200 uppercase tracking-wider">
               Login Broadcast Notifications & Announcements
             </h2>
@@ -561,7 +537,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
               onClick={() => setActiveAudienceFilter("all")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 activeAudienceFilter === "all"
-                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                  ? "bg-white text-black shadow-md font-bold"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
@@ -572,7 +548,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
               onClick={() => setActiveAudienceFilter("student")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeAudienceFilter === "student"
-                  ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
+                  ? "bg-white text-black shadow-md font-bold"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
@@ -584,7 +560,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
               onClick={() => setActiveAudienceFilter("professor")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeAudienceFilter === "professor"
-                  ? "bg-purple-600 text-white shadow-md shadow-purple-600/20"
+                  ? "bg-white text-black shadow-md font-bold"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
@@ -608,7 +584,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
               <button
                 id="empty-create-broadcast-btn"
                 onClick={() => setIsCreatingNotif(true)}
-                className="mt-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold uppercase tracking-wider rounded-xl inline-flex items-center gap-2 shadow-lg shadow-indigo-600/20"
+                className="mt-2 px-4 py-2 bg-white hover:bg-neutral-200 text-black text-xs font-bold uppercase tracking-wider rounded-xl inline-flex items-center gap-2 shadow-lg cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Create First Notification
@@ -649,14 +625,14 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
 
                       <div className="flex items-center gap-2">
                         {notif.showAsPopup && (
-                          <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <span className="text-[10px] font-bold text-white bg-white/10 border border-white/20 px-2 py-0.5 rounded-full flex items-center gap-1">
                             <Sparkles className="w-3 h-3" />
                             Pop-up on Every Login
                           </span>
                         )}
                         <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${
                           notif.isActive
-                            ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                            ? "bg-white/10 text-white border-white/20"
                             : "bg-slate-800 text-slate-500 border-slate-700"
                         }`}>
                           {notif.isActive ? "ACTIVE" : "INACTIVE"}
@@ -686,10 +662,10 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                       <button
                         id={`preview-notif-${notif.id}`}
                         onClick={() => setPreviewNotification(notif)}
-                        className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all"
+                        className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
                         title="Preview Login Popup Dialog"
                       >
-                        <Eye className="w-3.5 h-3.5 text-indigo-400" />
+                        <Eye className="w-3.5 h-3.5 text-white" />
                         Preview
                       </button>
 
@@ -699,15 +675,15 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                           <button
                             id={`toggle-notif-${notif.id}`}
                             onClick={() => handleToggleNotificationActive(notif)}
-                            className={`p-1.5 rounded-lg border text-xs font-semibold transition-all ${
+                            className={`p-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
                               notif.isActive
-                                ? "bg-slate-800 border-slate-700 text-slate-400 hover:text-amber-400"
-                                : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20"
+                                ? "bg-white text-black border-white"
+                                : "bg-slate-800 border-slate-700 text-slate-400 hover:text-white"
                             }`}
                             title={notif.isActive ? "Deactivate notification" : "Activate notification"}
                           >
                             {notif.isActive ? (
-                              <ToggleRight className="w-4 h-4 text-emerald-400" />
+                              <ToggleRight className="w-4 h-4 text-black" />
                             ) : (
                               <ToggleLeft className="w-4 h-4 text-slate-500" />
                             )}
@@ -717,7 +693,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                           <button
                             id={`delete-notif-${notif.id}`}
                             onClick={() => setNotificationToDelete(notif.id)}
-                            className="p-1.5 bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700 hover:border-rose-500/30 rounded-lg transition-all"
+                            className="p-1.5 bg-slate-800 hover:bg-neutral-700 text-slate-400 hover:text-white border border-slate-700 hover:border-slate-500 rounded-lg transition-all cursor-pointer"
                             title="Delete notification"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -748,7 +724,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
             >
               <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-6">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+                  <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
                     <Send className="w-5 h-5" />
                   </div>
                   <div>
@@ -763,15 +739,15 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                 <button
                   id="close-create-modal-btn"
                   onClick={() => setIsCreatingNotif(false)}
-                  className="p-2 text-slate-500 hover:text-slate-300 hover:bg-slate-800 rounded-lg transition-colors"
+                  className="p-2 text-slate-500 hover:text-slate-300 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {formError && (
-                <div className="mb-5 p-3.5 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-400 flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                <div className="mb-5 p-3.5 bg-neutral-900 border border-neutral-700 rounded-xl text-xs text-white flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 flex-shrink-0 text-white" />
                   <span>{formError}</span>
                 </div>
               )}
@@ -787,9 +763,9 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                       type="button"
                       id="select-audience-all"
                       onClick={() => setNotifAudience("all")}
-                      className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all ${
+                      className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
                         notifAudience === "all"
-                          ? "bg-blue-600/20 border-blue-500 text-blue-300 shadow-md shadow-blue-600/10"
+                          ? "bg-white text-black border-white shadow-md font-bold"
                           : "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700"
                       }`}
                     >
@@ -800,9 +776,9 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                       type="button"
                       id="select-audience-student"
                       onClick={() => setNotifAudience("student")}
-                      className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all ${
+                      className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
                         notifAudience === "student"
-                          ? "bg-emerald-600/20 border-emerald-500 text-emerald-300 shadow-md shadow-emerald-600/10"
+                          ? "bg-white text-black border-white shadow-md font-bold"
                           : "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700"
                       }`}
                     >
@@ -813,9 +789,9 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                       type="button"
                       id="select-audience-professor"
                       onClick={() => setNotifAudience("professor")}
-                      className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all ${
+                      className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
                         notifAudience === "professor"
-                          ? "bg-purple-600/20 border-purple-500 text-purple-300 shadow-md shadow-purple-600/10"
+                          ? "bg-white text-black border-white shadow-md font-bold"
                           : "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700"
                       }`}
                     >
@@ -832,10 +808,10 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     {[
-                      { id: "info", label: "Information", icon: Info, color: "sky" },
-                      { id: "exam", label: "Exam Notice", icon: Sparkles, color: "indigo" },
-                      { id: "warning", label: "Warning", icon: AlertTriangle, color: "amber" },
-                      { id: "urgent", label: "Urgent Alert", icon: ShieldAlert, color: "rose" }
+                      { id: "info", label: "Information", icon: Info },
+                      { id: "exam", label: "Exam Notice", icon: Sparkles },
+                      { id: "warning", label: "Warning", icon: AlertTriangle },
+                      { id: "urgent", label: "Urgent Alert", icon: ShieldAlert }
                     ].map(item => {
                       const Icon = item.icon;
                       const isSelected = notifSeverity === item.id;
@@ -845,9 +821,9 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                           type="button"
                           id={`select-severity-${item.id}`}
                           onClick={() => setNotifSeverity(item.id as NotificationSeverity)}
-                          className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                          className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                             isSelected
-                              ? "bg-indigo-600/20 border-indigo-500 text-indigo-300"
+                              ? "bg-white text-black border-white font-bold"
                               : "bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700"
                           }`}
                         >
@@ -870,7 +846,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                     value={notifTitle}
                     onChange={e => setNotifTitle(e.target.value)}
                     placeholder="e.g., Mandatory Assessment Protocols & Answer Key Access"
-                    className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 text-sm focus:border-indigo-500 outline-none transition-all"
+                    className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 text-sm focus:border-white outline-none transition-all"
                   />
                 </div>
 
@@ -885,7 +861,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                     value={notifMessage}
                     onChange={e => setNotifMessage(e.target.value)}
                     placeholder="Enter the complete notification text that will appear in the pop-up modal upon user login..."
-                    className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 text-sm focus:border-indigo-500 outline-none transition-all resize-none"
+                    className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-slate-200 text-sm focus:border-white outline-none transition-all resize-none"
                   />
                 </div>
 
@@ -901,7 +877,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                       id="notif-popup-toggle"
                       checked={notifShowAsPopup}
                       onChange={e => setNotifShowAsPopup(e.target.checked)}
-                      className="w-4 h-4 accent-indigo-600 rounded cursor-pointer"
+                      className="w-4 h-4 accent-white rounded cursor-pointer"
                     />
                   </label>
 
@@ -915,7 +891,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                       id="notif-active-toggle"
                       checked={notifIsActive}
                       onChange={e => setNotifIsActive(e.target.checked)}
-                      className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+                      className="w-4 h-4 accent-white rounded cursor-pointer"
                     />
                   </label>
                 </div>
@@ -925,7 +901,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                   <button
                     type="button"
                     onClick={() => setIsCreatingNotif(false)}
-                    className="px-4 py-2.5 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors"
+                    className="px-4 py-2.5 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -933,12 +909,12 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                     type="submit"
                     id="submit-broadcast-btn"
                     disabled={isPublishing}
-                    className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-indigo-600/20 disabled:opacity-50 transition-all cursor-pointer"
+                    className="px-6 py-2.5 bg-white hover:bg-neutral-200 text-black rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-lg disabled:opacity-50 transition-all cursor-pointer"
                   >
                     {isPublishing ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin text-black" />
                     ) : (
-                      <Send className="w-4 h-4" />
+                      <Send className="w-4 h-4 text-black" />
                     )}
                     Publish Notification
                   </button>
@@ -959,9 +935,9 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
               exit={{ opacity: 0, scale: 0.95 }}
               className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4"
             >
-              <div className="flex items-center gap-3 text-rose-400">
-                <div className="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center">
-                  <Trash2 className="w-5 h-5" />
+              <div className="flex items-center gap-3 text-white">
+                <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center">
+                  <Trash2 className="w-5 h-5 text-white" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-100">Delete Notification Broadcast</h3>
@@ -976,14 +952,14 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   onClick={() => setNotificationToDelete(null)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200"
+                  className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   id="confirm-delete-broadcast-btn"
                   onClick={() => handleDeleteNotification(notificationToDelete)}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all"
+                  className="px-4 py-2 bg-white hover:bg-neutral-200 text-black rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
                 >
                   Confirm Delete
                 </button>
@@ -1001,16 +977,16 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
               initial={{ opacity: 0, scale: 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.92 }}
-              className="bg-slate-900 border border-indigo-500/40 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col"
+              className="bg-slate-900 border border-neutral-700 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col"
             >
               <div className="p-6 bg-slate-950/60 border-b border-slate-800 flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+                  <div className="w-12 h-12 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
                     <Sparkles className="w-6 h-6" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                      <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/10 text-white border border-white/20">
                         {previewNotification.severity.toUpperCase()} PREVIEW
                       </span>
                       <span className="text-[10px] font-semibold text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700">
@@ -1025,7 +1001,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
 
                 <button
                   onClick={() => setPreviewNotification(null)}
-                  className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg"
+                  className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1044,7 +1020,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
               <div className="p-4 bg-slate-950/70 border-t border-slate-800 flex items-center justify-end">
                 <button
                   onClick={() => setPreviewNotification(null)}
-                  className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider"
+                  className="px-6 py-2.5 bg-white hover:bg-neutral-200 text-black rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer"
                 >
                   Close Preview
                 </button>

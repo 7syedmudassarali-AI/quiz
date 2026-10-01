@@ -413,15 +413,15 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
   if (loading) {
     return (
-      <div ref={containerRef} className="h-screen w-screen overflow-hidden flex flex-col items-center justify-center bg-slate-950">
-        <Loader2 className="w-12 h-12 animate-spin text-indigo-400 mb-6" />
-        <p className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.4em]">Initialising Secure Protocol Alpha...</p>
-        <div className="mt-12 h-1 w-48 bg-slate-900 rounded-full overflow-hidden">
+      <div ref={containerRef} className="h-screen w-screen overflow-hidden flex flex-col items-center justify-center bg-black">
+        <Loader2 className="w-12 h-12 animate-spin text-white mb-6" />
+        <p className="text-[10px] text-neutral-500 font-bold uppercase tracking-[0.4em]">Initialising Secure Protocol Alpha...</p>
+        <div className="mt-12 h-1 w-48 bg-neutral-900 rounded-full overflow-hidden">
            <motion.div 
             initial={{ x: "-100%" }}
             animate={{ x: "100%" }}
             transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
-            className="h-full w-1/2 bg-indigo-500"
+            className="h-full w-1/2 bg-white"
            />
         </div>
       </div>
@@ -430,18 +430,18 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
   if (error || !quiz) {
     return (
-      <div ref={containerRef} className="h-screen w-screen overflow-hidden flex flex-col items-center justify-center bg-slate-950 p-6">
-        <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-slate-900 p-12 rounded-[2.5rem] shadow-2xl text-center max-w-lg border border-slate-800">
-          <div className="bg-red-500/10 p-5 rounded-3xl w-24 h-24 flex items-center justify-center mx-auto mb-8 border border-red-500/20">
-            <AlertTriangle className="w-12 h-12 text-red-500" />
+      <div ref={containerRef} className="h-screen w-screen overflow-hidden flex flex-col items-center justify-center bg-black p-6">
+        <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-neutral-950 p-12 rounded-[2.5rem] shadow-2xl text-center max-w-lg border border-neutral-800">
+          <div className="bg-white/10 p-5 rounded-3xl w-24 h-24 flex items-center justify-center mx-auto mb-8 border border-white/20">
+            <AlertTriangle className="w-12 h-12 text-white" />
           </div>
-          <h2 className="text-3xl font-bold text-slate-100 mb-4 tracking-tight">Protocol Sync Failure</h2>
-          <p className="text-slate-400 mb-10 text-sm font-medium leading-relaxed px-6">
+          <h2 className="text-3xl font-bold text-white mb-4 tracking-tight">Protocol Sync Failure</h2>
+          <p className="text-neutral-400 mb-10 text-sm font-medium leading-relaxed px-6">
             {error || "The requested assessment protocol cannot be retrieved. It may have been de-authorised or the session window has closed."}
           </p>
           <button 
             onClick={onFinish}
-            className="w-full bg-slate-800 text-slate-100 font-bold py-5 rounded-2xl hover:bg-slate-700 transition-all border border-slate-700 uppercase tracking-[0.2em] text-[11px]"
+            className="w-full bg-neutral-900 text-white font-bold py-5 rounded-2xl hover:bg-neutral-800 transition-all border border-neutral-700 uppercase tracking-[0.2em] text-[11px] cursor-pointer"
           >
             Abort and Return
           </button>
@@ -452,54 +452,54 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
   if (hasSubmitted) {
     return (
-      <div ref={containerRef} className="min-h-screen w-screen overflow-y-auto flex flex-col items-center justify-center bg-slate-950 p-6 py-12">
-        <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-slate-900 p-12 rounded-[3rem] shadow-2xl text-center max-w-md border border-slate-800">
-          <div className="bg-emerald-500/10 p-6 rounded-full w-24 h-24 flex items-center justify-center mx-auto mb-8 border border-emerald-500/20 shadow-[0_0_40px_rgba(16,185,129,0.1)]">
-            <CheckCircle className="w-12 h-12 text-emerald-500" />
+      <div ref={containerRef} className="min-h-screen w-screen overflow-y-auto flex flex-col items-center justify-center bg-black p-6 py-12">
+        <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-neutral-950 p-12 rounded-[3rem] shadow-2xl text-center max-w-md border border-neutral-800">
+          <div className="bg-white/10 p-6 rounded-full w-24 h-24 flex items-center justify-center mx-auto mb-8 border border-white/20 shadow-lg shadow-white/5">
+            <CheckCircle className="w-12 h-12 text-white" />
           </div>
-          <h2 className="text-4xl font-bold text-slate-100 mb-2 tracking-tight">Assessment Logged</h2>
-          <p className="text-slate-500 mb-8 text-[11px] uppercase tracking-[0.2em] font-bold px-4">
+          <h2 className="text-4xl font-bold text-white mb-2 tracking-tight">Assessment Logged</h2>
+          <p className="text-neutral-400 mb-8 text-[11px] uppercase tracking-[0.2em] font-bold px-4">
             {isOffline 
               ? "Saved to local encrypted storage. Pending network sync." 
               : "Secure enterprise-grade submission successful."}
           </p>
           
           {isSyncingOnScreen && (
-            <div className="mb-8 p-5 bg-indigo-500/10 border border-indigo-500/30 rounded-2xl flex items-center gap-3 text-indigo-400 text-[11px] font-bold uppercase tracking-wider justify-center">
-              <RefreshCw className="w-5 h-5 animate-spin shrink-0 text-indigo-400" />
+            <div className="mb-8 p-5 bg-neutral-900 border border-neutral-700 rounded-2xl flex items-center gap-3 text-white text-[11px] font-bold uppercase tracking-wider justify-center">
+              <RefreshCw className="w-5 h-5 animate-spin shrink-0 text-white" />
               <span>Internet Connected — Syncing Data to Cloud...</span>
             </div>
           )}
 
           {!isSyncingOnScreen && isOffline && (
-            <div className="mb-8 p-5 bg-yellow-500/5 border border-yellow-500/20 rounded-2xl flex items-center gap-3 text-yellow-400 text-[10px] font-bold uppercase tracking-widest justify-center">
-              <WifiOff className="w-5 h-5 shrink-0" />
+            <div className="mb-8 p-5 bg-neutral-900 border border-neutral-700 rounded-2xl flex items-center gap-3 text-neutral-300 text-[10px] font-bold uppercase tracking-widest justify-center">
+              <WifiOff className="w-5 h-5 shrink-0 text-white" />
               <span>OFFLINE: Will auto-submit as soon as internet connects</span>
             </div>
           )}
 
           {screenSyncSuccess && !isOffline && (
-            <div className="mb-8 p-5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center gap-3 text-emerald-400 text-[11px] font-bold uppercase tracking-wider justify-center">
-              <CloudUpload className="w-5 h-5 shrink-0 text-emerald-400 animate-bounce" />
+            <div className="mb-8 p-5 bg-neutral-900 border border-white/30 rounded-2xl flex items-center gap-3 text-white text-[11px] font-bold uppercase tracking-wider justify-center">
+              <CloudUpload className="w-5 h-5 shrink-0 text-white animate-bounce" />
               <span>Network Restored — Data Uploaded to Cloud Server!</span>
             </div>
           )}
           
           {calculatedScore && (
-            <div className="mb-10 p-8 bg-slate-950 rounded-[2rem] border border-slate-800 shadow-inner">
-              <p className="text-[10px] text-slate-500 uppercase font-bold tracking-[0.3em] mb-4">MCQ Performance Metric</p>
+            <div className="mb-10 p-8 bg-black rounded-[2rem] border border-neutral-800 shadow-inner">
+              <p className="text-[10px] text-neutral-500 uppercase font-bold tracking-[0.3em] mb-4">MCQ Performance Metric</p>
               <div className="flex items-center justify-center gap-4">
-                <span className="text-6xl font-bold text-slate-100">{calculatedScore.score}</span>
-                <span className="text-slate-700 text-3xl font-light">/</span>
-                <span className="text-slate-400 text-4xl font-bold">{calculatedScore.total}</span>
+                <span className="text-6xl font-bold text-white">{calculatedScore.score}</span>
+                <span className="text-neutral-700 text-3xl font-light">/</span>
+                <span className="text-neutral-400 text-4xl font-bold">{calculatedScore.total}</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-5 italic font-medium uppercase tracking-widest">* Algorithmic & Subjective Review Pending</p>
+              <p className="text-[10px] text-neutral-500 mt-5 italic font-medium uppercase tracking-widest">* Algorithmic & Subjective Review Pending</p>
             </div>
           )}
 
           <button 
             onClick={onFinish}
-            className="w-full bg-indigo-600 text-white font-bold py-5 rounded-2xl hover:bg-indigo-500 transition-all shadow-xl shadow-indigo-600/20 border border-indigo-500/30 uppercase tracking-[0.2em] text-[11px]"
+            className="w-full bg-white text-black font-bold py-5 rounded-2xl hover:bg-neutral-200 transition-all shadow-xl border border-white uppercase tracking-[0.2em] text-[11px] cursor-pointer"
           >
             Return to Command Center
           </button>
@@ -510,37 +510,37 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
   if (!isStarted) {
     return (
-      <div ref={containerRef} className="min-h-screen w-screen overflow-y-auto flex flex-col items-center justify-center bg-slate-950 p-4 sm:p-6 py-8 sm:py-12">
-        <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-slate-900 p-6 sm:p-10 rounded-2xl sm:rounded-[3rem] shadow-[0_30px_70px_-15px_rgba(0,0,0,0.5)] text-center max-w-xl border border-slate-800 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-600/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+      <div ref={containerRef} className="min-h-screen w-screen overflow-y-auto flex flex-col items-center justify-center bg-black p-4 sm:p-6 py-8 sm:py-12">
+        <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-neutral-950 p-6 sm:p-10 rounded-2xl sm:rounded-[3rem] shadow-[0_30px_70px_-15px_rgba(0,0,0,0.5)] text-center max-w-xl border border-neutral-800 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
           
-          <div className="bg-indigo-500/10 p-4 sm:p-5 rounded-2xl w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center mx-auto mb-4 sm:mb-6 border border-indigo-500/20 relative z-10">
-            <ShieldCheck className="w-8 h-8 sm:w-10 sm:h-10 text-indigo-400" />
+          <div className="bg-white/10 p-4 sm:p-5 rounded-2xl w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center mx-auto mb-4 sm:mb-6 border border-white/20 relative z-10">
+            <ShieldCheck className="w-8 h-8 sm:w-10 sm:h-10 text-white" />
           </div>
 
-          <h2 className="text-2xl sm:text-3.5xl font-bold text-slate-100 mb-2 sm:mb-3 tracking-tight relative z-10">{quiz.title}</h2>
-          <p className="text-slate-500 text-[10px] font-bold uppercase tracking-[0.25em] mb-6 sm:mb-8 z-10 relative">ID: {quizId}</p>
+          <h2 className="text-2xl sm:text-3.5xl font-bold text-white mb-2 sm:mb-3 tracking-tight relative z-10">{quiz.title}</h2>
+          <p className="text-neutral-500 text-[10px] font-bold uppercase tracking-[0.25em] mb-6 sm:mb-8 z-10 relative">ID: {quizId}</p>
 
-          <div className="space-y-4 mb-6 sm:mb-8 text-left bg-slate-950 p-5 sm:p-7 rounded-xl sm:rounded-[2rem] border border-slate-800/50 shadow-inner relative z-10">
+          <div className="space-y-4 mb-6 sm:mb-8 text-left bg-black p-5 sm:p-7 rounded-xl sm:rounded-[2rem] border border-neutral-800 shadow-inner relative z-10">
             <div className="flex items-start gap-3">
-              <div className="w-2 h-2 rounded-full bg-indigo-500 mt-1.5 shadow-[0_0_10px_rgba(99,102,241,0.5)]"></div>
-              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed"><strong className="text-slate-200 uppercase text-[9px] sm:text-[10px] tracking-widest mr-2">Lockdown Mode:</strong> Mandatory fullscreen execution. Any terminal exit or window refocus will be flagged as an integrity breach.</p>
+              <div className="w-2 h-2 rounded-full bg-white mt-1.5 shadow-[0_0_10px_rgba(255,255,255,0.5)]"></div>
+              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed"><strong className="text-white uppercase text-[9px] sm:text-[10px] tracking-widest mr-2">Lockdown Mode:</strong> Mandatory fullscreen execution. Any terminal exit or window refocus will be flagged as an integrity breach.</p>
             </div>
             <div className="flex items-start gap-3">
-              <div className="w-2 h-2 rounded-full bg-indigo-500 mt-1.5 shadow-[0_0_10px_rgba(99,102,241,0.5)]"></div>
-              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed"><strong className="text-slate-200 uppercase text-[9px] sm:text-[10px] tracking-widest mr-2">Temporal Window:</strong> Precise {quiz.durationMinutes} minute allocation for technical responses.</p>
+              <div className="w-2 h-2 rounded-full bg-white mt-1.5 shadow-[0_0_10px_rgba(255,255,255,0.5)]"></div>
+              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed"><strong className="text-white uppercase text-[9px] sm:text-[10px] tracking-widest mr-2">Temporal Window:</strong> Precise {quiz.durationMinutes} minute allocation for technical responses.</p>
             </div>
             <div className="flex items-start gap-3">
-              <div className="w-2 h-2 rounded-full bg-indigo-500 mt-1.5 shadow-[0_0_10px_rgba(99,102,241,0.5)]"></div>
-              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed"><strong className="text-slate-200 uppercase text-[9px] sm:text-[10px] tracking-widest mr-2">Signal Tracking:</strong> Multi-point visibility monitoring is active for this session.</p>
+              <div className="w-2 h-2 rounded-full bg-white mt-1.5 shadow-[0_0_10px_rgba(255,255,255,0.5)]"></div>
+              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed"><strong className="text-white uppercase text-[9px] sm:text-[10px] tracking-widest mr-2">Signal Tracking:</strong> Multi-point visibility monitoring is active for this session.</p>
             </div>
           </div>
 
           <button 
             onClick={startQuiz}
-            className="w-full bg-indigo-600 text-white font-bold py-4 sm:py-5 rounded-xl hover:bg-indigo-500 transition-all shadow-xl shadow-indigo-600/30 border border-indigo-500 uppercase tracking-[0.2em] text-xs sm:text-sm relative z-10 cursor-pointer flex items-center justify-center gap-3"
+            className="w-full bg-white text-black font-bold py-4 sm:py-5 rounded-xl hover:bg-neutral-200 transition-all shadow-xl border border-white uppercase tracking-[0.2em] text-xs sm:text-sm relative z-10 cursor-pointer flex items-center justify-center gap-3 active:scale-[0.98]"
           >
-            <ShieldCheck className="w-5 h-5 text-indigo-200" />
+            <ShieldCheck className="w-5 h-5 text-black" />
             START QUIZ / INITIATE TERMINAL
           </button>
         </motion.div>
@@ -551,46 +551,46 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
   const currentQuestion = quiz.questions[currentQuestionIndex];
 
   return (
-    <div ref={containerRef} className="h-full w-full flex flex-col bg-slate-950 overflow-hidden select-none text-slate-200 font-sans">
+    <div ref={containerRef} className="h-full w-full flex flex-col bg-black overflow-hidden select-none text-neutral-200 font-sans">
       <AnimatePresence>
         {keyBlockedWarning && (
           <motion.div
             initial={{ opacity: 0, y: -50, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-red-950/95 backdrop-blur-xl border border-red-500/30 px-6 py-4 rounded-2xl shadow-2xl shadow-red-950/50 flex items-center gap-4 max-w-md pointer-events-none"
+            className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-neutral-900 border border-neutral-700 px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-4 max-w-md pointer-events-none"
           >
-            <div className="bg-red-500/20 p-2.5 rounded-xl border border-red-500/30 text-red-400">
+            <div className="bg-white/10 p-2.5 rounded-xl border border-white/20 text-white">
               <AlertTriangle className="w-5 h-5 animate-bounce" />
             </div>
             <div>
-              <h4 className="text-[11px] font-bold text-red-400 uppercase tracking-widest font-mono">Security Override Active</h4>
-              <p className="text-xs text-slate-300 font-medium mt-0.5 leading-relaxed">{keyBlockedWarning}</p>
+              <h4 className="text-[11px] font-bold text-white uppercase tracking-widest font-mono">Security Override Active</h4>
+              <p className="text-xs text-neutral-300 font-medium mt-0.5 leading-relaxed">{keyBlockedWarning}</p>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Header */}
-      <header className="h-20 bg-slate-900/50 backdrop-blur-xl border-b border-slate-800 px-10 flex items-center justify-between shrink-0 z-20">
+      <header className="h-20 bg-black/90 backdrop-blur-xl border-b border-neutral-800 px-10 flex items-center justify-between shrink-0 z-20">
         <div className="flex items-center gap-6">
-          <div className="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-600/20 border border-indigo-500/30">
-             <AlertCircle className="w-7 h-7 text-white" />
+          <div className="w-12 h-12 bg-white text-black rounded-2xl flex items-center justify-center shadow-lg border border-white">
+             <AlertCircle className="w-7 h-7 text-black" />
           </div>
           <div>
-            <h1 className="text-xs font-bold tracking-[0.2em] text-slate-100 uppercase">{quiz.title}</h1>
+            <h1 className="text-xs font-bold tracking-[0.2em] text-white uppercase">{quiz.title}</h1>
             <div className="flex items-center gap-3 mt-1.5">
-               <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.5)]"></span>
-               <p className="text-[10px] text-red-400 font-bold uppercase tracking-[0.15em]">Lockdown Active</p>
+               <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]"></span>
+               <p className="text-[10px] text-white font-bold uppercase tracking-[0.15em]">Lockdown Active</p>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-10">
-           <div className="h-10 w-px bg-slate-800 hidden sm:block"></div>
+           <div className="h-10 w-px bg-neutral-800 hidden sm:block"></div>
            <div className="flex flex-col items-end">
-              <span className="text-[9px] text-slate-500 uppercase tracking-[0.2em] font-bold mb-1.5 italic">Session Expiry Counter</span>
-              <div className={`font-mono font-bold text-2xl leading-none flex items-center gap-3 ${timeRemaining < 300 ? 'text-red-400' : 'text-slate-100'}`}>
+              <span className="text-[9px] text-neutral-500 uppercase tracking-[0.2em] font-bold mb-1.5 italic">Session Expiry Counter</span>
+              <div className="font-mono font-bold text-2xl leading-none flex items-center gap-3 text-white">
                 <Clock className={`w-5 h-5 ${timeRemaining < 300 ? 'animate-pulse' : ''}`} />
                 {formatTime(timeRemaining)}
               </div>
@@ -599,7 +599,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
            {!isFullscreen && (
              <button 
               onClick={requestFullscreen}
-              className="hidden lg:flex items-center gap-3 text-[10px] bg-red-500/10 text-red-400 px-6 py-3 rounded-xl font-bold uppercase tracking-widest border border-red-500/20 hover:bg-red-500/20 transition-all font-mono"
+              className="hidden lg:flex items-center gap-3 text-[10px] bg-white/10 text-white px-6 py-3 rounded-xl font-bold uppercase tracking-widest border border-white/20 hover:bg-white/20 transition-all font-mono cursor-pointer"
              >
                <Maximize className="w-4 h-4" /> RE-ENGAGE LOCKDOWN
              </button>
@@ -610,20 +610,20 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden">
         {/* Left: Sidebar */}
-        <aside className="w-64 bg-slate-900/30 border-r border-slate-800 p-5 flex flex-col overflow-hidden hidden md:flex">
+        <aside className="w-64 bg-neutral-950 border-r border-neutral-800 p-5 flex flex-col overflow-hidden hidden md:flex">
            <div className="mb-6">
-             <h3 className="text-[9px] font-bold text-slate-500 uppercase tracking-[0.2em] mb-4 border-b border-slate-800 pb-2">Terminal Progress</h3>
+             <h3 className="text-[9px] font-bold text-neutral-500 uppercase tracking-[0.2em] mb-4 border-b border-neutral-800 pb-2">Terminal Progress</h3>
              <div className="grid grid-cols-4 gap-2">
                 {quiz.questions.map((_, idx) => (
                   <button
                     key={idx}
                     onClick={() => setCurrentQuestionIndex(idx)}
-                    className={`aspect-square rounded-lg border font-mono text-[11px] font-bold transition-all flex items-center justify-center ${
+                    className={`aspect-square rounded-lg border font-mono text-[11px] font-bold transition-all flex items-center justify-center cursor-pointer ${
                       currentQuestionIndex === idx 
-                        ? "bg-indigo-600 border-indigo-400 text-white shadow-lg shadow-indigo-600/20 scale-105 z-10" 
+                        ? "bg-white border-white text-black shadow-lg scale-105 z-10" 
                         : answers[quiz.questions[idx].id]
-                          ? "bg-slate-800 border-slate-700 text-indigo-400"
-                          : "bg-transparent border-slate-800 text-slate-600 hover:border-slate-700 hover:bg-slate-900/50"
+                          ? "bg-neutral-900 border-neutral-700 text-white font-bold"
+                          : "bg-transparent border-neutral-800 text-neutral-500 hover:border-neutral-700 hover:bg-neutral-900"
                     }`}
                   >
                     {idx < 9 ? `0${idx + 1}` : idx + 1}
@@ -633,45 +633,42 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
            </div>
            
            {violations.length > 0 && (
-             <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mt-auto p-4 bg-red-500/5 rounded-xl border border-red-500/20 shadow-lg relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-16 h-16 bg-red-500/10 rounded-full blur-xl -translate-y-1/2 translate-x-1/2"></div>
-                <div className="flex items-center gap-2 text-red-500 font-bold text-[9px] mb-2 uppercase tracking-widest">
-                  <AlertTriangle className="w-4 h-4" />
+             <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mt-auto p-4 bg-neutral-900 rounded-xl border border-neutral-700 shadow-lg relative overflow-hidden">
+                <div className="flex items-center gap-2 text-white font-bold text-[9px] mb-2 uppercase tracking-widest">
+                  <AlertTriangle className="w-4 h-4 text-white" />
                   Security Breach
                 </div>
-                <p className="text-[10px] text-red-400/80 leading-relaxed font-bold tracking-tight">Violation event {violations.length}/3 recorded. Signal stability compromised.</p>
+                <p className="text-[10px] text-neutral-300 leading-relaxed font-bold tracking-tight">Violation event {violations.length}/3 recorded. Signal stability compromised.</p>
              </motion.div>
            )}
         </aside>
 
         {/* Right Content */}
-        <section className="flex-1 flex flex-col bg-slate-950 overflow-hidden relative">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(99,102,241,0.05),transparent_70%)] pointer-events-none"></div>
-          
+        <section className="flex-1 flex flex-col bg-black overflow-hidden relative">
           <div className="flex-1 overflow-y-auto p-6 md:p-8 relative z-10">
             <div className="max-w-4xl w-full mx-auto">
               <div className="mb-6">
                  <div className="flex items-center gap-3 mb-4 flex-wrap">
-                    <span className="px-2.5 py-1 bg-indigo-500/10 text-indigo-400 text-[8px] font-bold rounded-full border border-indigo-500/20 uppercase tracking-[0.2em]">
+                    <span className="px-2.5 py-1 bg-white/10 text-white text-[8px] font-bold rounded-full border border-white/20 uppercase tracking-[0.2em]">
                        {currentQuestion.type === 'code' ? 'Algorithmic Sequence' : currentQuestion.type === 'mcq' ? 'Selective Choice' : 'Analytical Text Response'}
                     </span>
-                    <span className="text-slate-600 text-[9px] font-bold uppercase tracking-[0.2em]">Step {currentQuestionIndex + 1} • {quiz.questions.length}</span>
-                    <span className="px-2.5 py-1 bg-amber-500/10 text-amber-400 text-[9px] font-bold rounded-full border border-amber-500/20 uppercase tracking-widest ml-auto font-mono">
+                    <span className="text-neutral-500 text-[9px] font-bold uppercase tracking-[0.2em]">Step {currentQuestionIndex + 1} • {quiz.questions.length}</span>
+                    <span className="px-2.5 py-1 bg-white/10 text-white text-[9px] font-bold rounded-full border border-white/20 uppercase tracking-widest ml-auto font-mono">
                        {currentQuestion.type === 'mcq' ? '1 Mark' : `${currentQuestion.marks ?? 2} Marks`}
                     </span>
                  </div>
                  
                  {currentQuestion.imageUrl && (
-                   <div className="mb-6 rounded-xl border border-slate-800 bg-slate-900/30 p-2 max-w-xl overflow-hidden flex justify-start items-center">
+                   <div className="mb-6 rounded-xl border border-neutral-800 bg-neutral-950 p-2 max-w-xl overflow-hidden flex justify-start items-center">
                      <img 
                        src={currentQuestion.imageUrl} 
                        alt="Question reference" 
-                       className="max-h-72 w-auto rounded-lg object-contain shadow-2xl border border-slate-800" 
+                       className="max-h-72 w-auto rounded-lg object-contain shadow-2xl border border-neutral-800" 
                        referrerPolicy="no-referrer"
                      />
                    </div>
                  )}
-                 <h2 className="text-2xl font-bold text-slate-100 tracking-tight leading-normal mb-8">
+                 <h2 className="text-2xl font-bold text-white tracking-tight leading-normal mb-8">
                    {currentQuestion.text}
                  </h2>
                  
@@ -682,22 +679,18 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                          <button
                            key={oIdx}
                            onClick={() => setAnswers(prev => ({ ...prev, [currentQuestion.id]: opt }))}
-                           className={`group w-full p-4 px-5 rounded-xl border transition-all flex items-center gap-4 text-left relative overflow-hidden ${
+                           className={`group w-full p-4 px-5 rounded-xl border transition-all flex items-center gap-4 text-left relative overflow-hidden cursor-pointer ${
                              answers[currentQuestion.id] === opt
-                               ? "border-indigo-500 bg-indigo-500/5 shadow-lg shadow-indigo-600/5"
-                               : "border-slate-800 bg-slate-900 hover:border-slate-600 hover:bg-slate-800"
+                               ? "border-white bg-white/10 shadow-lg text-white font-bold"
+                               : "border-neutral-800 bg-neutral-950 hover:border-neutral-700 hover:bg-neutral-900 text-neutral-300"
                            }`}
                          >
-                           {answers[currentQuestion.id] === opt && (
-                             <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-600/10 rounded-full blur-2xl -translate-y-1/2 translate-x-1/2"></div>
-                           )}
-                           
                            <div className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all ${
-                             answers[currentQuestion.id] === opt ? "border-indigo-400 bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.3)]" : "border-slate-700 bg-slate-950"
+                             answers[currentQuestion.id] === opt ? "border-white bg-white shadow-[0_0_8px_rgba(255,255,255,0.5)]" : "border-neutral-700 bg-black"
                            }`}>
-                             {answers[currentQuestion.id] === opt && <div className="w-1.5 h-1.5 bg-white rounded-full" />}
+                             {answers[currentQuestion.id] === opt && <div className="w-1.5 h-1.5 bg-black rounded-full" />}
                            </div>
-                           <span className={`font-semibold text-sm tracking-tight transition-colors ${answers[currentQuestion.id] === opt ? "text-slate-100" : "text-slate-400 group-hover:text-slate-200"}`}>{opt}</span>
+                           <span className={`font-semibold text-sm tracking-tight transition-colors ${answers[currentQuestion.id] === opt ? "text-white" : "text-neutral-300 group-hover:text-white"}`}>{opt}</span>
                          </button>
                        ))}
                      </div>
@@ -707,26 +700,26 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                      <textarea
                        value={answers[currentQuestion.id] || ""}
                        onChange={e => setAnswers(prev => ({ ...prev, [currentQuestion.id]: e.target.value }))}
-                       className="w-full h-64 bg-slate-950 p-5 rounded-xl border border-slate-800 focus:border-indigo-500 outline-none transition-all font-sans text-sm text-slate-100 shadow-inner placeholder:text-slate-800 leading-relaxed"
+                       className="w-full h-64 bg-black p-5 rounded-xl border border-neutral-800 focus:border-white outline-none transition-all font-sans text-sm text-white shadow-inner placeholder:text-neutral-700 leading-relaxed"
                        placeholder="Synthesize textual response sequence..."
                      />
                    )}
 
                    {currentQuestion.type === "code" && (
-                     <div className="rounded-xl border border-slate-800 overflow-hidden shadow-xl bg-slate-950">
-                       <div className="h-10 bg-slate-900 border-b border-slate-800 flex items-center px-5 justify-between">
+                     <div className="rounded-xl border border-neutral-800 overflow-hidden shadow-xl bg-black">
+                       <div className="h-10 bg-neutral-950 border-b border-neutral-800 flex items-center px-5 justify-between">
                           <div className="flex items-center gap-3">
                              <div className="flex gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full bg-slate-700"></div>
-                                <div className="w-2.5 h-2.5 rounded-full bg-slate-700"></div>
-                                <div className="w-2.5 h-2.5 rounded-full bg-slate-700"></div>
+                                <div className="w-2.5 h-2.5 rounded-full bg-neutral-700"></div>
+                                <div className="w-2.5 h-2.5 rounded-full bg-neutral-700"></div>
+                                <div className="w-2.5 h-2.5 rounded-full bg-neutral-700"></div>
                              </div>
-                             <span className="text-[9px] text-slate-500 font-mono tracking-widest uppercase italic font-bold">Secure_Shell.io</span>
+                             <span className="text-[9px] text-neutral-500 font-mono tracking-widest uppercase italic font-bold">Secure_Shell.io</span>
                           </div>
                           <div className="flex items-center gap-2">
-                             <span className="text-[9px] text-indigo-400 font-mono uppercase font-bold tracking-widest">Environment: {currentQuestion.language}</span>
-                             <div className="h-3 w-px bg-slate-800 mx-1"></div>
-                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.4)]"></span>
+                             <span className="text-[9px] text-white font-mono uppercase font-bold tracking-widest">Environment: {currentQuestion.language}</span>
+                             <div className="h-3 w-px bg-neutral-800 mx-1"></div>
+                             <span className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.8)]"></span>
                           </div>
                        </div>
                        <div className="h-[380px]" id="code-editor-container-id">
@@ -744,7 +737,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                             scrollBeyondLastLine: false,
                             automaticLayout: true,
                             padding: { top: 15 },
-                            backgroundColor: '#020617',
+                            backgroundColor: '#000000',
                             cursorStyle: 'block',
                             lineHeight: 20,
                           }}
@@ -758,10 +751,10 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
           </div>
 
           {/* Sticky Footer */}
-          <footer className="h-16 bg-slate-900 border-t border-slate-800 px-6 flex items-center justify-between shrink-0 z-10 shadow-[0_-5px_15px_rgba(0,0,0,0.2)]">
+          <footer className="h-16 bg-neutral-950 border-t border-neutral-800 px-6 flex items-center justify-between shrink-0 z-10 shadow-[0_-5px_15px_rgba(0,0,0,0.5)]">
              <div className="flex items-center gap-3">
-               <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.5)] animate-pulse"></div>
-               <span className="text-[9px] text-slate-500 uppercase tracking-[0.2em] font-bold">Cloud Sync Static • Secure Encrypted Data Tunnel</span>
+               <div className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)] animate-pulse"></div>
+               <span className="text-[9px] text-neutral-500 uppercase tracking-[0.2em] font-bold">Cloud Sync Static • Secure Encrypted Data Tunnel</span>
              </div>
 
              <div className="flex items-center gap-4">
@@ -769,7 +762,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                    <button
                      disabled={currentQuestionIndex === 0}
                      onClick={() => setCurrentQuestionIndex(i => i - 1)}
-                     className="px-5 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-widest bg-slate-950 text-slate-400 hover:bg-slate-800 transition-all disabled:opacity-20 border border-slate-800 cursor-pointer"
+                     className="px-5 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-widest bg-neutral-900 text-neutral-300 hover:text-white hover:bg-neutral-800 transition-all disabled:opacity-20 border border-neutral-800 cursor-pointer"
                    >
                      Previous
                    </button>
@@ -778,14 +771,14 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                      <button
                        onClick={submitQuiz}
                        disabled={isSubmitting}
-                       className="px-6 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-[0.2em] bg-indigo-600 text-white hover:bg-indigo-500 transition-all shadow-md shadow-indigo-600/25 border border-indigo-500/25 flex items-center gap-2 cursor-pointer"
+                       className="px-6 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-[0.2em] bg-white text-black hover:bg-neutral-200 transition-all shadow-md border border-white flex items-center gap-2 cursor-pointer"
                      >
-                       {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Submit"}
+                       {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin text-black" /> : "Submit"}
                      </button>
                    ) : (
                      <button
                        onClick={() => setCurrentQuestionIndex(i => i + 1)}
-                       className="px-6 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-[0.2em] bg-slate-100 text-slate-900 hover:bg-white transition-all shadow-md border border-white flex items-center gap-2 group cursor-pointer"
+                       className="px-6 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-[0.2em] bg-white text-black hover:bg-neutral-200 transition-all shadow-md border border-white flex items-center gap-2 group cursor-pointer"
                      >
                        Next <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                      </button>

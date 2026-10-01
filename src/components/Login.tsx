@@ -182,12 +182,12 @@ export default function Login() {
         className="w-full md:w-1/2 flex flex-col justify-center items-center md:items-start text-center md:text-left z-10 pt-24 sm:pt-28 md:pt-32 lg:pt-36 pb-4 md:pb-8 md:pr-8 lg:pr-12"
       >
         <div className="max-w-xl">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-['Times_New_Roman',Times,serif] font-bold text-white tracking-normal leading-[1.2]">
+          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.08]">
             University of Engineering &amp; Technology, <span className="text-amber-400">Lahore</span>
           </h1>
 
           <div className="mt-2.5 sm:mt-3.5">
-            <h2 className="text-lg sm:text-xl md:text-2xl font-['Times_New_Roman',Times,serif] font-bold tracking-normal text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-indigo-200 to-slate-200">
+            <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-indigo-200 to-slate-200">
               Quiz Platform
             </h2>
           </div>

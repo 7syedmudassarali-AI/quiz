@@ -740,13 +740,13 @@ export default function AdminDash({ user }: Props) {
     <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6 md:space-y-8 pb-16 md:pb-20">
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6 bg-slate-900 p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-slate-800 shadow-xl md:shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-600/5 blur-3xl -mr-32 -mt-32 rounded-full"></div>
+        <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 blur-3xl -mr-32 -mt-32 rounded-full"></div>
         <div className="relative z-10">
           <div className="flex items-center gap-2.5 sm:gap-3 mb-2">
-            <div className="bg-indigo-600/10 p-1.5 sm:p-2 rounded-lg border border-indigo-500/20">
-              <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-400" />
+            <div className="bg-white/10 p-1.5 sm:p-2 rounded-lg border border-white/20">
+              <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </div>
-            <h2 className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.25em] sm:tracking-[0.3em] text-slate-500">Administration Control</h2>
+            <h2 className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.25em] sm:tracking-[0.3em] text-slate-400">Administration Control</h2>
           </div>
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-100 tracking-tight leading-tight">University Management</h1>
           <p className="text-slate-400 text-xs sm:text-sm mt-1.5 sm:mt-2 max-w-lg leading-relaxed">Orchestrate academic infrastructure: Manage sections, delegate professor authority, and maintain student records.</p>
@@ -754,16 +754,12 @@ export default function AdminDash({ user }: Props) {
       </div>
 
       {/* Database Connection Diagnostics */}
-      <div className={`p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border relative overflow-hidden shadow-xl ${
-        dbStatus.firestore.status === "connected" && dbStatus.cloudflareD1.status === "connected"
-          ? "bg-emerald-950/10 border-emerald-500/20" 
-          : "bg-amber-950/10 border-amber-500/20"
-      }`}>
-        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/5 blur-3xl -mr-32 -mt-32 rounded-full"></div>
+      <div className="p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-slate-800 bg-slate-900 relative overflow-hidden shadow-xl">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 blur-3xl -mr-32 -mt-32 rounded-full"></div>
         <div className="flex flex-col gap-4 sm:gap-6 relative z-10 w-full">
           <div>
             <div className="flex items-center gap-2 mb-1.5 sm:mb-2">
-              <Database className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-400" />
+              <Database className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
               <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.15em] sm:tracking-[0.2em] text-slate-100">Database Orchestration System</h2>
             </div>
             <p className="text-slate-400 text-xs leading-relaxed">
@@ -773,15 +769,11 @@ export default function AdminDash({ user }: Props) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             {/* Google Firestore Status Block */}
-            <div className="bg-slate-950/40 border border-slate-800/60 p-4 sm:p-5 rounded-xl sm:rounded-2xl space-y-2.5 sm:space-y-3">
+            <div className="bg-slate-950/60 border border-slate-800 p-4 sm:p-5 rounded-xl sm:rounded-2xl space-y-2.5 sm:space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Primary Storage</span>
-                <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded-full flex items-center gap-1.5 ${
-                  dbStatus.firestore.status === "connected" 
-                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" 
-                    : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                }`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${dbStatus.firestore.status === "connected" ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} />
+                <span className="px-2 py-0.5 text-[9px] font-bold uppercase rounded-full flex items-center gap-1.5 bg-white/10 text-white border border-white/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                   {dbStatus.firestore.status === "connected" ? "Connected" : "Offline"}
                 </span>
               </div>
@@ -792,22 +784,18 @@ export default function AdminDash({ user }: Props) {
                   : "Firestore is unreachable. System operations are running in high-availability offline/local synchronization mode."}
               </p>
               {dbStatus.firestore.error && (
-                <div className="p-3 bg-rose-950/20 rounded-xl border border-rose-500/10 font-mono text-[10px] text-rose-400 max-h-24 overflow-y-auto">
+                <div className="p-3 bg-slate-900 rounded-xl border border-slate-700 font-mono text-[10px] text-slate-300 max-h-24 overflow-y-auto">
                   {dbStatus.firestore.error}
                 </div>
               )}
             </div>
 
             {/* Cloudflare D1 SQL Status Block */}
-            <div className="bg-slate-950/40 border border-slate-800/60 p-4 sm:p-5 rounded-xl sm:rounded-2xl space-y-2.5 sm:space-y-3">
+            <div className="bg-slate-950/60 border border-slate-800 p-4 sm:p-5 rounded-xl sm:rounded-2xl space-y-2.5 sm:space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Failover Database</span>
-                <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded-full flex items-center gap-1.5 ${
-                  dbStatus.cloudflareD1.status === "connected" 
-                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" 
-                    : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                }`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${dbStatus.cloudflareD1.status === "connected" ? "bg-emerald-400 animate-pulse" : "bg-rose-400"}`} />
+                <span className="px-2 py-0.5 text-[9px] font-bold uppercase rounded-full flex items-center gap-1.5 bg-white/10 text-white border border-white/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                   {dbStatus.cloudflareD1.status === "connected" ? "Connected" : "Offline"}
                 </span>
               </div>
@@ -818,16 +806,16 @@ export default function AdminDash({ user }: Props) {
                   : "D1 database query proxy is currently offline. Failover backup engine is unavailable."}
               </p>
               {dbStatus.cloudflareD1.error && (
-                <div className="p-3 bg-rose-950/20 rounded-xl border border-rose-500/10 font-mono text-[10px] text-rose-400 max-h-24 overflow-y-auto">
+                <div className="p-3 bg-slate-900 rounded-xl border border-slate-700 font-mono text-[10px] text-slate-300 max-h-24 overflow-y-auto">
                   {dbStatus.cloudflareD1.error}
                 </div>
               )}
             </div>
           </div>
 
-          <div className="px-4 sm:px-5 py-2.5 sm:py-3 bg-slate-950/50 rounded-xl sm:rounded-2xl border border-slate-800 text-center uppercase tracking-widest font-mono text-[9px] sm:text-[10px] text-slate-400 w-full mt-1 sm:mt-2">
+          <div className="px-4 sm:px-5 py-2.5 sm:py-3 bg-slate-950/60 rounded-xl sm:rounded-2xl border border-slate-800 text-center uppercase tracking-widest font-mono text-[9px] sm:text-[10px] text-slate-400 w-full mt-1 sm:mt-2">
             <div className="text-slate-500 text-[8px] font-bold mb-0.5 sm:mb-1">ACTIVE REGISTRY STORAGE</div>
-            <div className="font-bold text-[11px] sm:text-xs text-amber-400 break-words">
+            <div className="font-bold text-[11px] sm:text-xs text-white break-words">
               Google Firestore <span className="text-slate-500 text-[10px] mx-1 sm:mx-2">⇄</span> Cloudflare D1 SQL Failover
             </div>
           </div>
@@ -837,11 +825,11 @@ export default function AdminDash({ user }: Props) {
       {/* Section Management */}
       {!isOwner && (
         <div className="bg-slate-900 p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-slate-800 shadow-xl overflow-hidden relative">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 blur-2xl -mr-16 -mt-16 rounded-full"></div>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 blur-2xl -mr-16 -mt-16 rounded-full"></div>
           <div className="flex items-center justify-between mb-5 sm:mb-8 relative z-10">
             <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="bg-indigo-600/10 p-1.5 sm:p-2 rounded-lg border border-indigo-500/20">
-                <Tag className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-400" />
+              <div className="bg-white/10 p-1.5 sm:p-2 rounded-lg border border-white/20">
+                <Tag className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
               </div>
               <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.15em] sm:tracking-[0.2em] text-slate-100">Academic Sections Manager</h2>
             </div>
@@ -857,14 +845,14 @@ export default function AdminDash({ user }: Props) {
                     placeholder="e.g. CS-2024-A"
                     value={newSectionName}
                     onChange={e => setNewSectionName(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3.5 sm:py-4 px-4 sm:px-5 text-sm text-slate-100 outline-none focus:border-indigo-500 transition-all font-medium"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3.5 sm:py-4 px-4 sm:px-5 text-sm text-slate-100 outline-none focus:border-white transition-all font-medium"
                   />
                   <button 
                     type="submit"
                     disabled={isCreatingSection}
-                    className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3.5 sm:py-4 rounded-xl transition-all shadow-lg shadow-indigo-600/20 text-xs uppercase tracking-widest flex items-center justify-center gap-2 border border-indigo-500/30"
+                    className="w-full bg-white hover:bg-neutral-200 text-black font-bold py-3.5 sm:py-4 rounded-xl transition-all shadow-lg text-xs uppercase tracking-widest flex items-center justify-center gap-2 border border-white cursor-pointer"
                   >
-                    {isCreatingSection ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Section"}
+                    {isCreatingSection ? <Loader2 className="w-4 h-4 animate-spin text-black" /> : "Create Section"}
                   </button>
                   {sectionError && (
                     <p className="text-red-400 text-[10px] uppercase font-bold tracking-widest text-center mt-2">{sectionError}</p>
@@ -905,8 +893,8 @@ export default function AdminDash({ user }: Props) {
       {/* User Registration Section */}
       <div className="bg-slate-900 p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-slate-800 shadow-xl">
         <div className="flex items-center gap-2.5 sm:gap-3 mb-5 sm:mb-8">
-          <div className="bg-indigo-600/10 p-1.5 sm:p-2 rounded-lg border border-indigo-500/20">
-            <UserPlus className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-400" />
+          <div className="bg-white/10 p-1.5 sm:p-2 rounded-lg border border-white/20">
+            <UserPlus className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
           </div>
           <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.15em] sm:tracking-[0.2em] text-slate-100">Identity Enrollment</h2>
         </div>
@@ -919,7 +907,7 @@ export default function AdminDash({ user }: Props) {
               required
               value={newName}
               onChange={e => setNewName(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-medium text-sm"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-white transition-all font-medium text-sm"
             />
           </div>
           <div>
@@ -929,7 +917,7 @@ export default function AdminDash({ user }: Props) {
               required
               value={newUserEmail}
               onChange={e => setNewUserEmail(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-medium text-sm"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-white transition-all font-medium text-sm"
             />
           </div>
           <div>
@@ -940,7 +928,7 @@ export default function AdminDash({ user }: Props) {
               minLength={6}
               value={newUserPass}
               onChange={e => setNewUserPass(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-mono text-sm"
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-white transition-all font-mono text-sm"
             />
           </div>
           <div>
@@ -949,7 +937,7 @@ export default function AdminDash({ user }: Props) {
               <select
                 value={newUserRole}
                 onChange={e => setNewUserRole(e.target.value as UserRole)}
-                className="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-indigo-500 transition-all font-bold text-[10px] uppercase tracking-widest appearance-none"
+                className="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-white transition-all font-bold text-[10px] uppercase tracking-widest appearance-none"
               >
                 {isOwner ? (
                   <option value="admin">Administrator</option>
@@ -963,9 +951,9 @@ export default function AdminDash({ user }: Props) {
               <button
                 type="submit"
                 disabled={isAddingUser}
-                className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl px-4 sm:px-6 py-3 sm:py-3.5 transition-all shadow-lg shadow-indigo-600/20 border border-indigo-500/30 shrink-0"
+                className="bg-white hover:bg-neutral-200 text-black font-bold rounded-xl px-4 sm:px-6 py-3 sm:py-3.5 transition-all shadow-lg border border-white shrink-0 cursor-pointer"
               >
-                {isAddingUser ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
+                {isAddingUser ? <Loader2 className="w-5 h-5 animate-spin text-black" /> : <Plus className="w-5 h-5 text-black" />}
               </button>
             </div>
           </div>
@@ -987,7 +975,7 @@ export default function AdminDash({ user }: Props) {
               <div className="bg-slate-950/20 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-4 sm:gap-6 hover:border-slate-800/30 transition-all">
                 <div>
                   <h3 className="text-slate-100 font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
                     Bulk Student Enrollment
                   </h3>
                   <p className="text-slate-500 text-xs leading-relaxed mt-1">Automate massive identity registration using Excel protocol.</p>
@@ -997,7 +985,7 @@ export default function AdminDash({ user }: Props) {
                   <button
                     onClick={downloadTemplate}
                     type="button"
-                    className="flex-grow border border-slate-700 hover:border-slate-605 text-slate-400 hover:text-slate-200 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
+                    className="flex-grow border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
                   >
                     Download Template
                   </button>
@@ -1014,16 +1002,16 @@ export default function AdminDash({ user }: Props) {
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isBulkUploadingFile}
-                      className="w-full bg-slate-800 hover:bg-slate-755 text-indigo-400 border border-slate-700 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 font-mono shadow-sm"
+                      className="w-full bg-white hover:bg-neutral-200 text-black border border-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 font-mono shadow-sm cursor-pointer"
                     >
                       {isBulkUploadingFile ? (
                          <>
-                           <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+                           <Loader2 className="w-4 h-4 animate-spin text-black" />
                            Syncing {bulkUploadProgress.current}/{bulkUploadProgress.total}
                          </>
                       ) : (
                         <>
-                          <Plus className="w-4 h-4" />
+                          <Plus className="w-4 h-4 text-black" />
                           Upload Data File
                         </>
                       )}
@@ -1041,8 +1029,8 @@ export default function AdminDash({ user }: Props) {
               {/* Deletion / Delete Column */}
               <div className="bg-slate-950/20 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-4 sm:gap-6 hover:border-slate-800/30 transition-all">
                 <div>
-                  <h3 className="text-rose-400 font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
+                  <h3 className="text-white font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
                     Bulk Student Delete
                   </h3>
                   <p className="text-slate-500 text-xs leading-relaxed mt-1">Permanently delete multiple student registry profiles using Excel list of emails.</p>
@@ -1052,7 +1040,7 @@ export default function AdminDash({ user }: Props) {
                   <button
                     onClick={downloadDeleteTemplate}
                     type="button"
-                    className="flex-grow border border-rose-500/30 hover:border-rose-500/60 text-rose-400 hover:text-rose-300 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
+                    className="flex-grow border border-neutral-700 hover:border-neutral-500 text-neutral-300 hover:text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono cursor-pointer"
                   >
                     Delete Template
                   </button>
@@ -1069,11 +1057,11 @@ export default function AdminDash({ user }: Props) {
                       type="button"
                       onClick={() => bulkDeleteFileInputRef.current?.click()}
                       disabled={isBulkDeletingFile}
-                      className="w-full bg-rose-950/30 hover:bg-rose-900/40 text-rose-400 border border-rose-500/30 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 font-mono shadow-sm"
+                      className="w-full bg-neutral-900 hover:bg-neutral-800 text-white border border-neutral-700 hover:border-neutral-500 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 font-mono shadow-sm cursor-pointer"
                     >
                       {isBulkDeletingFile ? (
                          <>
-                           <Loader2 className="w-4 h-4 animate-spin text-rose-400" />
+                           <Loader2 className="w-4 h-4 animate-spin text-white" />
                            Deleting {bulkDeleteProgress.current}/{bulkDeleteProgress.total}
                          </>
                       ) : (
@@ -1101,14 +1089,14 @@ export default function AdminDash({ user }: Props) {
       <div className="space-y-3 sm:space-y-4">
         <div className="flex flex-col md:flex-row gap-3 sm:gap-4">
           <div className="flex-grow relative group">
-            <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 group-focus-within:text-indigo-400 transition-colors" />
+            <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-white transition-colors" />
             <input
               id="admin-user-search-input"
               type="text"
               placeholder="Search by name, email, or section (e.g. CS-2021, 2025SAI)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl py-3.5 sm:py-4 pl-11 sm:pl-14 pr-10 sm:pr-12 text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-indigo-500/50 transition-all text-xs sm:text-sm font-medium shadow-sm"
+              className="w-full bg-slate-900 border border-slate-800 rounded-xl sm:rounded-2xl py-3.5 sm:py-4 pl-11 sm:pl-14 pr-10 sm:pr-12 text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-white transition-all text-xs sm:text-sm font-medium shadow-sm"
             />
             {searchQuery && (
               <button
@@ -1129,8 +1117,8 @@ export default function AdminDash({ user }: Props) {
                 onClick={() => setRoleFilter(role)}
                 className={`px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-lg sm:rounded-xl text-[9px] sm:text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap flex-1 md:flex-initial text-center ${
                   roleFilter === role 
-                    ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 border border-indigo-500/30' 
-                    : 'text-slate-500 hover:text-slate-300'
+                    ? 'bg-white text-black shadow-lg border border-white font-bold' 
+                    : 'text-slate-400 hover:text-white'
                 }`}
               >
                 {role === "all" ? "All Accounts" : `${role}s`}
@@ -1147,17 +1135,17 @@ export default function AdminDash({ user }: Props) {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 20 }}
-              className="bg-indigo-600 p-6 rounded-3xl flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6 shadow-2xl shadow-indigo-600/20 border border-indigo-500/30"
+              className="bg-neutral-900 p-6 rounded-3xl flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6 shadow-2xl border border-neutral-700"
             >
               <div className="flex items-center gap-4 shrink-0">
-                <div className="bg-white/20 p-3 rounded-xl">
+                <div className="bg-white/10 p-3 rounded-xl border border-white/20">
                   <CheckCircle2 className="w-5 h-5 text-white" />
                 </div>
                 <div className="flex flex-col">
                   <span className="text-white font-bold uppercase tracking-[0.1em] text-xs">
                     {selectedUserIds.length} Student{selectedUserIds.length > 1 ? "s" : ""} Selected
                   </span>
-                  <p className="text-indigo-200 text-[10px] font-medium opacity-80 uppercase tracking-widest">
+                  <p className="text-neutral-400 text-[10px] font-medium uppercase tracking-widest">
                     Select sections below to assign or unassign
                   </p>
                 </div>
@@ -1165,7 +1153,7 @@ export default function AdminDash({ user }: Props) {
 
               <div className="flex flex-col lg:flex-row items-start lg:items-center gap-4 w-full xl:w-auto">
                 <div className="flex flex-wrap gap-2 items-center">
-                   <span className="text-[10px] font-bold text-indigo-200 uppercase tracking-widest font-mono mr-1">
+                   <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest font-mono mr-1">
                      Sections:
                    </span>
                    {sections.map(s => {
@@ -1178,17 +1166,17 @@ export default function AdminDash({ user }: Props) {
                          )}
                          className={`px-3 py-1.5 rounded-xl text-[9px] font-bold uppercase tracking-widest transition-all border font-mono flex items-center gap-1.5 cursor-pointer ${
                            isSelected 
-                             ? 'bg-white text-indigo-600 border-white shadow-xl translate-y-[-1px]' 
-                             : 'bg-indigo-700/50 text-indigo-200 border-indigo-500/30 hover:bg-indigo-700 hover:text-white'
+                             ? 'bg-white text-black border-white shadow-xl' 
+                             : 'bg-neutral-800 text-neutral-300 border-neutral-700 hover:text-white hover:border-neutral-500'
                          }`}
                        >
-                         {isSelected && <CheckCircle2 className="w-3 h-3 text-indigo-600" />}
+                         {isSelected && <CheckCircle2 className="w-3 h-3 text-black" />}
                          {s.name}
                        </button>
                      )
                    })}
                    {sections.length === 0 && (
-                     <span className="text-[10px] text-indigo-200/70 italic">No sections created yet</span>
+                     <span className="text-[10px] text-neutral-500 italic">No sections created yet</span>
                    )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1196,10 +1184,10 @@ export default function AdminDash({ user }: Props) {
                     id="bulk-assign-sections-btn"
                     onClick={handleBulkAssign}
                     disabled={isBulkUpdating || bulkSections.length === 0}
-                    className="bg-white text-indigo-600 hover:bg-indigo-50 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-40 flex items-center gap-2 shadow-xl border border-white/20 cursor-pointer disabled:cursor-not-allowed"
+                    className="bg-white text-black hover:bg-neutral-200 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-40 flex items-center gap-2 shadow-xl border border-white cursor-pointer disabled:cursor-not-allowed"
                     title={bulkSections.length === 0 ? "Select at least one section" : `Assign ${bulkSections.length} section(s)`}
                   >
-                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
+                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-black" /> : <UserPlus className="w-3.5 h-3.5 text-black" />}
                     Assign {bulkSections.length > 0 ? `(${bulkSections.length})` : ""}
                   </button>
 
@@ -1207,10 +1195,10 @@ export default function AdminDash({ user }: Props) {
                     id="bulk-unassign-sections-btn"
                     onClick={handleBulkUnassign}
                     disabled={isBulkUpdating || bulkSections.length === 0}
-                    className="bg-amber-400 hover:bg-amber-300 text-slate-950 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-40 flex items-center gap-2 shadow-xl border border-amber-300/40 cursor-pointer disabled:cursor-not-allowed font-sans"
+                    className="bg-neutral-800 hover:bg-neutral-700 text-white px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-40 flex items-center gap-2 shadow-xl border border-neutral-600 cursor-pointer disabled:cursor-not-allowed font-sans"
                     title={bulkSections.length === 0 ? "Select at least one section to remove" : `Unassign ${bulkSections.length} section(s) from selected students`}
                   >
-                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-slate-900" /> : <UserMinus className="w-3.5 h-3.5" />}
+                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <UserMinus className="w-3.5 h-3.5 text-white" />}
                     Unassign {bulkSections.length > 0 ? `(${bulkSections.length})` : ""}
                   </button>
 
@@ -1218,9 +1206,9 @@ export default function AdminDash({ user }: Props) {
                     id="bulk-delete-selected-btn"
                     onClick={handleBulkDeleteSelected}
                     disabled={isBulkUpdating}
-                    className="bg-rose-100/10 border border-rose-500/30 hover:border-rose-400 hover:bg-rose-600 text-rose-300 hover:text-white px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-40 flex items-center gap-2 shadow-xl font-mono cursor-pointer"
+                    className="bg-neutral-900 border border-neutral-700 hover:border-neutral-500 hover:bg-neutral-800 text-neutral-300 hover:text-white px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-[0.1em] transition-all disabled:opacity-40 flex items-center gap-2 shadow-xl font-mono cursor-pointer"
                   >
-                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-rose-400" /> : <Trash2 className="w-3.5 h-3.5" />}
+                    {isBulkUpdating ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <Trash2 className="w-3.5 h-3.5" />}
                     Delete
                   </button>
                   <button
@@ -1229,7 +1217,7 @@ export default function AdminDash({ user }: Props) {
                       setSelectedUserIds([]);
                       setBulkSections([]);
                     }}
-                    className="bg-indigo-700/50 hover:bg-indigo-700 text-white p-2.5 rounded-xl transition-all border border-indigo-500/30 cursor-pointer"
+                    className="bg-neutral-800 hover:bg-neutral-700 text-white p-2.5 rounded-xl transition-all border border-neutral-700 cursor-pointer"
                     title="Cancel selection"
                   >
                     <X className="w-4 h-4" />
@@ -1244,20 +1232,20 @@ export default function AdminDash({ user }: Props) {
           <div className="flex flex-wrap justify-between items-center gap-3 px-6">
              <button 
                onClick={selectAllFiltered}
-               className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500 hover:text-indigo-400 transition-colors flex items-center gap-3 font-mono"
+               className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 hover:text-white transition-colors flex items-center gap-3 font-mono"
              >
-               <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${filteredUsers.every(u => u.role !== 'student' || selectedUserIds.includes(u.uid)) ? 'bg-indigo-600 border-indigo-500' : 'bg-slate-900 border-slate-700'}`}>
-                 {filteredUsers.every(u => u.role !== 'student' || selectedUserIds.includes(u.uid)) && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
+               <div className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all ${filteredUsers.every(u => u.role !== 'student' || selectedUserIds.includes(u.uid)) ? 'bg-white text-black border-white' : 'bg-slate-950 border-slate-700'}`}>
+                 {filteredUsers.every(u => u.role !== 'student' || selectedUserIds.includes(u.uid)) && <CheckCircle2 className="w-3.5 h-3.5 text-black" />}
                </div>
                Bulk Select Students
              </button>
              <div className="flex items-center gap-3">
                {searchQuery && (
-                 <span className="text-[10px] font-bold text-indigo-400 bg-indigo-500/10 border border-indigo-500/30 px-3 py-1 rounded-full font-mono">
+                 <span className="text-[10px] font-bold text-white bg-white/10 border border-white/20 px-3 py-1 rounded-full font-mono">
                    Section / Keyword Filter: &quot;{searchQuery}&quot;
                  </span>
                )}
-               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-600 font-mono">
+               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500 font-mono">
                  System Index: {filteredUsers.length} Nodes Loaded
                </p>
              </div>
@@ -1278,7 +1266,7 @@ export default function AdminDash({ user }: Props) {
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="mt-4 px-4 py-2 bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 rounded-xl text-xs font-semibold hover:bg-indigo-600/30 transition-colors cursor-pointer"
+                className="mt-4 px-4 py-2 bg-neutral-800 text-neutral-200 border border-neutral-700 hover:border-neutral-500 hover:text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Clear Search Filter
               </button>
@@ -1292,9 +1280,9 @@ export default function AdminDash({ user }: Props) {
               layout
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="bg-slate-900 rounded-2xl md:rounded-[2rem] border border-slate-800 p-5 sm:p-6 md:p-8 flex flex-col gap-5 sm:gap-6 md:gap-8 group hover:border-slate-700 transition-all shadow-lg hover:shadow-indigo-500/5 relative overflow-hidden"
+              className="bg-slate-900 rounded-2xl md:rounded-[2rem] border border-slate-800 p-5 sm:p-6 md:p-8 flex flex-col gap-5 sm:gap-6 md:gap-8 group hover:border-neutral-700 transition-all shadow-lg hover:shadow-white/5 relative overflow-hidden"
             >
-              <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-600/5 blur-3xl -mr-16 -mt-16 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
+              <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 blur-3xl -mr-16 -mt-16 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
               
               <div className="flex items-start justify-between relative z-10">
                 <div className="flex gap-3.5 sm:gap-6 min-w-0">
@@ -1302,20 +1290,20 @@ export default function AdminDash({ user }: Props) {
                     <div className="pt-1.5 sm:pt-2 shrink-0">
                        <button
                         onClick={() => toggleUserSelection(u.uid)}
-                        className={`w-5 h-5 sm:w-6 sm:h-6 rounded-lg border flex items-center justify-center transition-all ${selectedUserIds.includes(u.uid) ? 'bg-indigo-600 border-indigo-500 shadow-lg shadow-indigo-600/20' : 'bg-slate-950 border-slate-800 group-hover:border-slate-600 scale-105'}`}
+                        className={`w-5 h-5 sm:w-6 sm:h-6 rounded-lg border flex items-center justify-center transition-all ${selectedUserIds.includes(u.uid) ? 'bg-white text-black border-white shadow-lg' : 'bg-slate-950 border-slate-800 group-hover:border-slate-600 scale-105'}`}
                       >
-                        {selectedUserIds.includes(u.uid) && <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />}
+                        {selectedUserIds.includes(u.uid) && <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-black" />}
                       </button>
                     </div>
                   )}
-                  <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl flex items-center justify-center bg-slate-950 border border-slate-800 shadow-inner group-hover:border-indigo-500/30 transition-colors shrink-0`}>
-                    {u.role === 'student' ? <GraduationCap className="text-slate-400 group-hover:text-indigo-400 transition-colors shrink-0 w-6 h-6 sm:w-8 sm:h-8" /> : u.role === 'professor' ? <Briefcase className="text-slate-400 group-hover:text-indigo-400 transition-colors shrink-0 w-6 h-6 sm:w-8 sm:h-8" /> : <ShieldCheck className="text-slate-400 group-hover:text-indigo-400 transition-colors shrink-0 w-6 h-6 sm:w-8 sm:h-8" />}
+                  <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl flex items-center justify-center bg-slate-950 border border-slate-800 shadow-inner group-hover:border-white/30 transition-colors shrink-0`}>
+                    {u.role === 'student' ? <GraduationCap className="text-slate-400 group-hover:text-white transition-colors shrink-0 w-6 h-6 sm:w-8 sm:h-8" /> : u.role === 'professor' ? <Briefcase className="text-slate-400 group-hover:text-white transition-colors shrink-0 w-6 h-6 sm:w-8 sm:h-8" /> : <ShieldCheck className="text-slate-400 group-hover:text-white transition-colors shrink-0 w-6 h-6 sm:w-8 sm:h-8" />}
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-base sm:text-xl font-bold text-slate-100 group-hover:text-white mb-0.5 sm:mb-1 transition-colors truncate">{u.displayName}</h3>
                     <p className="text-[11px] sm:text-xs text-slate-500 font-mono italic mb-2 sm:mb-3 opacity-80 break-all">{u.email}</p>
                     <div className="flex gap-2">
-                       <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-[0.15em] sm:tracking-[0.2em] px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-indigo-500/20 bg-indigo-500/5 text-indigo-400`}>
+                       <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-[0.15em] sm:tracking-[0.2em] px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full border border-white/20 bg-white/5 text-white`}>
                          Role: {u.role}
                        </span>
                     </div>
@@ -1339,11 +1327,11 @@ export default function AdminDash({ user }: Props) {
                               onClick={() => toggleStudentSection(u.uid, s.id, isSelected)}
                               className={`px-4 py-2 rounded-xl text-[9px] font-bold uppercase tracking-widest transition-all flex items-center gap-2 border font-mono ${
                                 isSelected 
-                                 ? 'bg-indigo-600/10 text-indigo-400 border-indigo-500/30' 
-                                 : 'bg-slate-950 text-slate-500 border-slate-800 hover:border-slate-600'
+                                 ? 'bg-white text-black font-bold border-white' 
+                                 : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-600'
                               }`}
                             >
-                              {isSelected ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                              {isSelected ? <CheckCircle2 className="w-3.5 h-3.5 text-black" /> : <Plus className="w-3.5 h-3.5" />}
                               {s.name}
                             </button>
                           )
@@ -1363,11 +1351,11 @@ export default function AdminDash({ user }: Props) {
                          const sec = sections.find(s => s.id === secId);
                          if (!sec) return null;
                          return (
-                           <span key={secId} className="bg-indigo-600/10 text-indigo-400 border border-indigo-500/30 text-[10px] font-bold uppercase tracking-widest py-2 pl-4 pr-3 rounded-xl flex items-center gap-3 font-mono">
+                           <span key={secId} className="bg-white/10 text-white border border-white/20 text-[10px] font-bold uppercase tracking-widest py-2 pl-4 pr-3 rounded-xl flex items-center gap-3 font-mono">
                              {sec.name}
                              <button 
                                onClick={() => removeAssignedSection(u.uid, secId)}
-                               className="hover:text-red-400 transition-colors"
+                               className="hover:text-slate-300 transition-colors"
                              >
                                <X className="w-3.5 h-3.5" />
                              </button>
@@ -1391,7 +1379,7 @@ export default function AdminDash({ user }: Props) {
                     >
                       <select
                         name="section"
-                        className="flex-grow bg-slate-950 border border-slate-800 rounded-xl py-4 px-5 text-xs text-slate-300 outline-none focus:border-indigo-500/50 font-bold uppercase tracking-widest appearance-none"
+                        className="flex-grow bg-slate-950 border border-slate-800 rounded-xl py-4 px-5 text-xs text-slate-300 outline-none focus:border-white font-bold uppercase tracking-widest appearance-none"
                       >
                         <option value="">Grant Access to Section...</option>
                         {sections.filter(s => !u.assignedSections?.includes(s.id)).map(sec => (
@@ -1400,9 +1388,9 @@ export default function AdminDash({ user }: Props) {
                       </select>
                       <button 
                          type="submit"
-                         className="p-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl transition-all shadow-lg shadow-indigo-600/20 border border-indigo-500/30"
+                         className="p-4 bg-white hover:bg-neutral-200 text-black rounded-xl transition-all shadow-lg border border-white cursor-pointer"
                       >
-                        <Plus className="w-5 h-5 font-bold" />
+                        <Plus className="w-5 h-5 font-bold text-black" />
                       </button>
                     </form>
                   </div>

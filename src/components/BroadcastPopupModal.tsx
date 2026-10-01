@@ -31,7 +31,6 @@ export default function BroadcastPopupModal({ user }: BroadcastPopupModalProps) 
       try {
         const notifs = await api.getBroadcastNotifications(user.role);
         // Filter for active notifications with showAsPopup = true
-        // Appears every time user logs in / session loads
         const activePopups = notifs.filter(n => n.isActive && n.showAsPopup);
 
         if (isMounted && activePopups.length > 0) {
@@ -74,39 +73,39 @@ export default function BroadcastPopupModal({ user }: BroadcastPopupModalProps) 
 
   const severityConfig = {
     info: {
-      border: "border-sky-500/40",
-      bg: "bg-sky-950/40",
-      badgeBg: "bg-sky-500/20 text-sky-300 border-sky-500/30",
+      border: "border-neutral-800",
+      bg: "bg-neutral-950",
+      badgeBg: "bg-neutral-800 text-white border-neutral-700",
       icon: Info,
-      iconColor: "text-sky-400",
-      buttonBg: "bg-sky-600 hover:bg-sky-500 text-white shadow-sky-600/20",
+      iconColor: "text-white",
+      buttonBg: "bg-white hover:bg-neutral-200 text-black border border-white",
       title: "Information Notice"
     },
     warning: {
-      border: "border-amber-500/40",
-      bg: "bg-amber-950/40",
-      badgeBg: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+      border: "border-neutral-800",
+      bg: "bg-neutral-950",
+      badgeBg: "bg-neutral-800 text-white border-neutral-700",
       icon: AlertTriangle,
-      iconColor: "text-amber-400",
-      buttonBg: "bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/20",
+      iconColor: "text-white",
+      buttonBg: "bg-white hover:bg-neutral-200 text-black border border-white",
       title: "System Warning"
     },
     urgent: {
-      border: "border-rose-500/40",
-      bg: "bg-rose-950/40",
-      badgeBg: "bg-rose-500/20 text-rose-300 border-rose-500/30",
+      border: "border-neutral-700",
+      bg: "bg-neutral-950",
+      badgeBg: "bg-white/10 text-white border-white/20",
       icon: ShieldAlert,
-      iconColor: "text-rose-400",
-      buttonBg: "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/20",
+      iconColor: "text-white",
+      buttonBg: "bg-white hover:bg-neutral-200 text-black border border-white",
       title: "Urgent Priority Broadcast"
     },
     exam: {
-      border: "border-indigo-500/40",
-      bg: "bg-indigo-950/40",
-      badgeBg: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30",
+      border: "border-neutral-800",
+      bg: "bg-neutral-950",
+      badgeBg: "bg-neutral-800 text-white border-neutral-700",
       icon: Sparkles,
-      iconColor: "text-indigo-400",
-      buttonBg: "bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-600/20",
+      iconColor: "text-white",
+      buttonBg: "bg-white hover:bg-neutral-200 text-black border border-white",
       title: "Academic & Exam Notice"
     }
   };
@@ -124,7 +123,7 @@ export default function BroadcastPopupModal({ user }: BroadcastPopupModalProps) 
     <AnimatePresence>
       <div 
         id="login-broadcast-modal-backdrop" 
-        className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+        className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md"
       >
         <motion.div
           id="login-broadcast-modal-card"
@@ -132,12 +131,12 @@ export default function BroadcastPopupModal({ user }: BroadcastPopupModalProps) 
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.92, y: 20 }}
           transition={{ type: "spring", duration: 0.4, bounce: 0.15 }}
-          className={`w-full max-w-xl bg-slate-900 border ${config.border} rounded-2xl shadow-2xl overflow-hidden flex flex-col`}
+          className={`w-full max-w-xl bg-neutral-950 border ${config.border} rounded-2xl shadow-2xl overflow-hidden flex flex-col`}
         >
           {/* Header Banner */}
-          <div className={`p-6 border-b border-slate-800/80 ${config.bg} flex items-start justify-between gap-4`}>
+          <div className={`p-6 border-b border-neutral-800 ${config.bg} flex items-start justify-between gap-4`}>
             <div className="flex items-center gap-3.5">
-              <div className={`w-12 h-12 rounded-xl bg-slate-900/90 border border-slate-700/80 flex items-center justify-center flex-shrink-0 shadow-inner`}>
+              <div className="w-12 h-12 rounded-xl bg-neutral-900 border border-neutral-700 flex items-center justify-center flex-shrink-0 shadow-inner">
                 <IconComponent className={`w-6 h-6 ${config.iconColor}`} />
               </div>
               <div>
@@ -145,16 +144,16 @@ export default function BroadcastPopupModal({ user }: BroadcastPopupModalProps) 
                   <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${config.badgeBg}`}>
                     {config.title}
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-full border border-slate-700">
+                  <span className="text-[10px] font-semibold text-neutral-300 bg-neutral-900 px-2 py-0.5 rounded-full border border-neutral-800">
                     For: {audienceLabel}
                   </span>
                   {popups.length > 1 && (
-                    <span className="text-[10px] font-mono text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-500/20">
+                    <span className="text-[10px] font-mono text-neutral-300 bg-neutral-900 px-2 py-0.5 rounded-full border border-neutral-800">
                       {currentIndex + 1} of {popups.length}
                     </span>
                   )}
                 </div>
-                <h3 className="text-xl font-bold text-slate-100 mt-1.5 leading-tight">
+                <h3 className="text-xl font-bold text-white mt-1.5 leading-tight">
                   {current.title}
                 </h3>
               </div>
@@ -163,7 +162,7 @@ export default function BroadcastPopupModal({ user }: BroadcastPopupModalProps) 
             <button
               id="broadcast-popup-close-btn"
               onClick={handleDismissCurrent}
-              className="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-lg transition-colors flex-shrink-0"
+              className="p-1.5 text-neutral-400 hover:text-white hover:bg-neutral-900 rounded-lg transition-colors flex-shrink-0 cursor-pointer"
               title="Close notice"
             >
               <X className="w-5 h-5" />
@@ -172,11 +171,11 @@ export default function BroadcastPopupModal({ user }: BroadcastPopupModalProps) 
 
           {/* Body Content */}
           <div className="p-6 md:p-8 space-y-4 max-h-[60vh] overflow-y-auto">
-            <div className="text-slate-300 text-sm md:text-base leading-relaxed whitespace-pre-wrap">
+            <div className="text-neutral-300 text-sm md:text-base leading-relaxed whitespace-pre-wrap">
               {current.message}
             </div>
 
-            <div className="pt-4 border-t border-slate-800/60 flex items-center justify-between text-xs text-slate-500">
+            <div className="pt-4 border-t border-neutral-800 flex items-center justify-between text-xs text-neutral-500">
               <span>
                 Posted {format(new Date(current.createdAt), "MMM d, yyyy • h:mm a")}
               </span>
@@ -187,12 +186,12 @@ export default function BroadcastPopupModal({ user }: BroadcastPopupModalProps) 
           </div>
 
           {/* Footer Controls */}
-          <div className="p-4 md:p-6 bg-slate-950/70 border-t border-slate-800 flex items-center justify-between gap-3">
+          <div className="p-4 md:p-6 bg-black border-t border-neutral-800 flex items-center justify-between gap-3">
             {popups.length > 1 ? (
               <button
                 id="broadcast-popup-dismiss-all-btn"
                 onClick={handleDismissAll}
-                className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors"
+                className="px-4 py-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors cursor-pointer"
               >
                 Acknowledge All ({popups.length})
               </button>
@@ -205,7 +204,7 @@ export default function BroadcastPopupModal({ user }: BroadcastPopupModalProps) 
                 <button
                   id="broadcast-popup-prev-btn"
                   onClick={() => setCurrentIndex(prev => Math.max(0, prev - 1))}
-                  className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1 border border-slate-700 transition-all"
+                  className="px-3 py-2 bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white rounded-lg text-xs font-semibold flex items-center gap-1 border border-neutral-800 transition-all cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" /> Prev
                 </button>
@@ -214,7 +213,7 @@ export default function BroadcastPopupModal({ user }: BroadcastPopupModalProps) 
               <button
                 id="broadcast-popup-acknowledge-btn"
                 onClick={handleDismissCurrent}
-                className={`px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg ${config.buttonBg}`}
+                className={`px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg cursor-pointer ${config.buttonBg}`}
               >
                 <CheckCircle className="w-4 h-4" />
                 {currentIndex < popups.length - 1 ? "Next Notice" : "I Understand / Continue"}
