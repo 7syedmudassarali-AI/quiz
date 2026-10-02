@@ -228,11 +228,13 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
 
   // Find breaches and group them by section ID
   const getBreachesBySection = () => {
-    const breaches = allSubmissions.filter(s => 
-      s.violations && 
-      s.violations.length > 0 &&
-      (!selectedAnalyticsQuizId || selectedAnalyticsQuizId === "all" || s.quizId === selectedAnalyticsQuizId)
-    );
+    const breaches = allSubmissions.filter(s => {
+      const realBreaches = (s.violations || []).filter(v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY");
+      return (
+        realBreaches.length > 0 &&
+        (!selectedAnalyticsQuizId || selectedAnalyticsQuizId === "all" || s.quizId === selectedAnalyticsQuizId)
+      );
+    });
     
     // Group them
     // We will have a map: string (section ID or "Unassigned") -> list of { studentId, submissionId, studentName, studentEmail, quizTitle, violationCount, violations, submittedAt }
@@ -252,14 +254,16 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
       const studentEmail = sub.studentEmail || student?.email || "unknown@domain.com";
       const quizTitle = quiz?.title || "Unknown Assessment";
       
+      const realViolations = (sub.violations || []).filter((v: any) => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY");
+
       const breachObj = {
         studentId: sub.studentId || student?.uid || "",
         submissionId: sub.id,
         studentName,
         studentEmail,
         quizTitle,
-        violationCount: sub.violations.length,
-        violations: sub.violations,
+        violationCount: realViolations.length,
+        violations: realViolations,
         submittedAt: sub.submittedAt
       };
       
@@ -1141,8 +1145,8 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                       <Mic className="w-5 h-5 text-white" />
                     </div>
                     <div>
-                      <h4 className="text-xs font-bold text-white uppercase tracking-wider">Audio / Voice Proctoring</h4>
-                      <p className="text-[11px] text-slate-400">Detect significant voice or speech energy during the active assessment.</p>
+                      <h4 className="text-xs font-bold text-white uppercase tracking-wider">Audio Monitoring (Informational)</h4>
+                      <p className="text-[11px] text-slate-400">Monitor microphone audio activity. Normal conversation and ambient sounds are not classified as cheating.</p>
                     </div>
                   </div>
                   <button
@@ -1161,7 +1165,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                   </button>
                 </div>
                 <p className="text-[10px] text-slate-500 italic leading-relaxed pt-1 border-t border-slate-900">
-                  * Note: Detection runs locally in candidate's browser via Web Audio API. Audio is processed for activity metrics only and is not stored as a recording. Acoustic indicators may produce false positives.
+                  * Note: Audio is processed 100% locally in candidate's browser via Web Audio API. Normal conversation or ambient noise is NOT recorded as a cheating violation. Audio is never recorded, stored, or uploaded.
                 </p>
               </div>
 
@@ -1784,10 +1788,10 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                                                 ? "Escape Key Pressed (Attempted Exit)"
                                                 : v.type === "key-system-press"
                                                 ? "Windows / OS Shortcut Key Intercepted"
-                                                : v.type === "audio-voice-activity" || v.type === "audio-activity"
-                                                ? "Voice / Audio Activity Detected"
+                                                : v.type === "audio-voice-activity" || v.type === "audio-activity" || v.type === "AUDIO_ACTIVITY"
+                                                ? "Audio Activity (Informational — Not Cheating)"
                                                 : v.type === "mic-permission-denied"
-                                                ? "Microphone Permission Denied"
+                                                ? "Microphone Permission Inactive"
                                                 : v.type || "Lockdown Violation"
                                             }
                                           </span>

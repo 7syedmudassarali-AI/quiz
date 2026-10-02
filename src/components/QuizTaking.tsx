@@ -91,14 +91,14 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
   const [isSyncingOnScreen, setIsSyncingOnScreen] = useState(false);
   const [screenSyncSuccess, setScreenSyncSuccess] = useState(false);
 
-  // Audio Proctoring State
+  // Audio Monitoring State (Informational Only - Normal conversation is NOT cheating)
   const [audioState, setAudioState] = useState<AudioMonitoringState>("idle");
   const [liveVolume, setLiveVolume] = useState<number>(0);
-  const [audioViolationAlert, setAudioViolationAlert] = useState<{ message: string; timestamp: number } | null>(null);
   const [micPermissionNotice, setMicPermissionNotice] = useState<string | null>(null);
   const [isStartingWithAudio, setIsStartingWithAudio] = useState(false);
+  const lastAudioActivityLogRef = useRef<number>(0);
 
-  // Audio monitoring is active by default for quizzes unless explicitly disabled
+  // Audio monitoring is active only when required by quiz configuration
   const isAudioMonitoringRequired = quiz?.enableAudioMonitoring !== false;
   
   // Track online/offline status
@@ -331,14 +331,41 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
     };
   }, []);
 
+  // Throttled logging for informational audio activity events (NOT a cheating violation)
+  const logAudioActivity = (averageVolume: number) => {
+    const now = Date.now();
+    // Cooldown/throttle: at most once every 60 seconds to prevent excessive Cloudflare D1 writes
+    if (now - lastAudioActivityLogRef.current < 60000) {
+      return;
+    }
+    lastAudioActivityLogRef.current = now;
+
+    // Normal audio/conversation is NOT a cheating violation.
+    // Record as low-severity informational event in activity logs ONLY.
+    // Does NOT alter violations state, does NOT affect score, does NOT show cheating alarms.
+    api.logActivity({
+      type: "quiz",
+      action: "AUDIO_ACTIVITY",
+      details: `Microphone audio activity detected during quiz '${quiz?.title || quizId}' (informational indicator only; normal conversation and ambient sounds are not classified as cheating)`,
+      userEmail: user.email,
+      userRole: "student",
+      quizId,
+      severity: "info",
+      timestamp: now,
+      metadata: {
+        type: "AUDIO_ACTIVITY",
+        severity: "INFO",
+        averageVolume
+      }
+    }).catch(err => console.warn("Background audio activity log error:", err));
+  };
+
   const logViolation = (type: string, customDetails?: string) => {
     const timestamp = Date.now();
     setViolations(prev => [...prev, { type, timestamp }]);
     api.logActivity({
       type: "violation",
-      action: type === "audio-voice-activity" || type === "audio-activity"
-        ? "Voice / Audio Activity Detected"
-        : type === "mic-permission-denied"
+      action: type === "mic-permission-denied"
         ? "Microphone Permission Denied"
         : "Lockdown Violation Event",
       details: customDetails || `Proctor integrity event: ${type} during quiz '${quiz?.title || quizId}'`,
@@ -437,20 +464,15 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       setIsStartingWithAudio(true);
       try {
         await audioActivityDetector.start({
-          onVoiceActivity: ({ timestamp }) => {
-            logViolation("audio-voice-activity", "Voice/audio activity detected during quiz");
-            setAudioViolationAlert({
-              message: "Voice/audio activity detected. Note: Audio detection is an indicator and may produce false positives.",
-              timestamp
-            });
-            setTimeout(() => {
-              setAudioViolationAlert(null);
-            }, 5000);
+          onAudioActivity: ({ averageVolume }) => {
+            // Normal human conversation / audio activity != cheating.
+            // Do NOT record as cheating violation.
+            // Record as low-severity informational event in activity logs ONLY.
+            logAudioActivity(averageVolume);
           },
           onPermissionDenied: (err) => {
             console.warn("Microphone access denied:", err);
-            logViolation("mic-permission-denied", "Microphone access denied: Candidate denied required microphone access for audio monitoring");
-            setMicPermissionNotice("Microphone permission was denied. A proctoring violation has been logged to your exam record.");
+            setMicPermissionNotice("Microphone permission was denied. Audio monitoring will remain inactive.");
             setTimeout(() => {
               setMicPermissionNotice(null);
             }, 6000);
@@ -621,7 +643,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
             <div className="mb-6 sm:mb-8 text-left bg-neutral-900 border border-neutral-700 p-5 rounded-2xl relative z-10 space-y-2">
               <div className="flex items-center gap-2.5 text-white">
                 <Mic className="w-4 h-4 text-white shrink-0" />
-                <h4 className="text-xs font-bold uppercase tracking-wider">Audio Proctoring Enabled</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wider">Audio Monitoring Active</h4>
               </div>
               <p className="text-xs text-neutral-200 leading-relaxed font-sans">
                 Audio monitoring is enabled for this quiz. The system may detect voice/audio activity during the assessment. Audio is used for activity detection and is not stored as a recording.
@@ -629,7 +651,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
               <div className="pt-1.5 border-t border-neutral-800 text-[10px] text-neutral-400 italic leading-relaxed flex items-start gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 text-neutral-400 shrink-0 mt-0.5" />
                 <span>
-                  Audio detection processes acoustic energy locally in your browser to detect voice interaction indicators. False positives may occur from background environment noise. Microphone audio is never recorded, buffered, or sent to any server.
+                  Normal conversation and ambient environmental sounds are not classified as cheating. Microphone audio is processed locally in your browser and is never recorded or uploaded.
                 </span>
               </div>
             </div>
@@ -679,23 +701,6 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
           </motion.div>
         )}
 
-        {audioViolationAlert && (
-          <motion.div
-            initial={{ opacity: 0, y: -50, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-neutral-900 border border-neutral-700 px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-4 max-w-lg pointer-events-none"
-          >
-            <div className="bg-white/10 p-2.5 rounded-xl border border-white/20 text-white shrink-0">
-              <Volume2 className="w-5 h-5 animate-pulse" />
-            </div>
-            <div>
-              <h4 className="text-[11px] font-bold text-white uppercase tracking-widest font-mono">Audio Activity Anomaly</h4>
-              <p className="text-xs text-neutral-300 font-medium mt-0.5 leading-relaxed">{audioViolationAlert.message}</p>
-            </div>
-          </motion.div>
-        )}
-
         {micPermissionNotice && (
           <motion.div
             initial={{ opacity: 0, y: -50, scale: 0.95 }}
@@ -707,7 +712,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
               <MicOff className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h4 className="text-[11px] font-bold text-white uppercase tracking-widest font-mono">Microphone Permission Denied</h4>
+              <h4 className="text-[11px] font-bold text-white uppercase tracking-widest font-mono">Microphone Inactive</h4>
               <p className="text-xs text-neutral-300 font-medium mt-0.5 leading-relaxed">{micPermissionNotice}</p>
             </div>
           </motion.div>
@@ -819,8 +824,6 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                   {violations.slice(-3).map((v, i) => (
                     <div key={i} className="truncate">
                       ↳ {
-                        v.type === "audio-voice-activity" || v.type === "audio-activity" ? "Audio/voice activity" :
-                        v.type === "mic-permission-denied" ? "Mic permission denied" :
                         v.type === "fullscreen-exit" ? "Fullscreen exit" :
                         v.type === "visibility-hidden" ? "Tab switch" :
                         v.type === "window-blur" ? "Window focus lost" :
@@ -831,11 +834,6 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                     </div>
                   ))}
                 </div>
-                {violations.some(v => v.type === "audio-voice-activity" || v.type === "audio-activity") && (
-                  <p className="text-[8px] text-neutral-500 italic pt-1 border-t border-neutral-800">
-                    * Audio activity detection is an indicator; false positives may occur.
-                  </p>
-                )}
              </motion.div>
            )}
         </aside>

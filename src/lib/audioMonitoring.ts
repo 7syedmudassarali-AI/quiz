@@ -4,8 +4,9 @@
  * Complies with strict privacy and security constraints:
  * - Processes audio 100% locally in-memory via the Web Audio API (AnalyserNode).
  * - NEVER records, permanently buffers, stores, or uploads raw audio data.
- * - Detects significant sustained voice/audio activity within vocal frequencies (~100Hz-3000Hz).
- * - Applies debouncing/cooldown to prevent event spamming during ongoing speech.
+ * - Detects general speech/voice activity for informational metrics.
+ * - Normal human conversation or background ambient sound is NOT classified as cheating.
+ * - Applies throttling/cooldown to prevent excessive event emissions.
  * - Fully stops all MediaStream audio tracks and closes AudioContext immediately upon termination.
  * - Compatible with standard modern desktop browsers and Windows Tauri WebView2.
  */
@@ -15,16 +16,17 @@ export type AudioMonitoringState = "idle" | "requesting" | "active" | "denied" |
 export interface AudioMonitoringOptions {
   /** Sampling check interval in milliseconds (default: 250ms for low CPU usage) */
   pollIntervalMs?: number;
-  /** RMS volume threshold for vocal activity detection (0-100 scale, default: 18) */
+  /** RMS volume threshold for vocal activity detection (0-100 scale, default: 20) */
   volumeThreshold?: number;
-  /** Cooldown in milliseconds between consecutive logged violation events (default: 8000ms) */
+  /** Cooldown in milliseconds between consecutive logged audio activity events (default: 30000ms) */
   cooldownMs?: number;
   /** Consecutive positive windows required to confirm voice activity and reduce transient clicks (default: 2) */
   consecutiveWindowsRequired?: number;
 }
 
 export interface AudioMonitoringCallbacks {
-  onVoiceActivity: (event: { timestamp: number; averageVolume: number }) => void;
+  onAudioActivity?: (event: { timestamp: number; averageVolume: number }) => void;
+  onVoiceActivity?: (event: { timestamp: number; averageVolume: number }) => void;
   onPermissionDenied: (error: any) => void;
   onStateChange?: (state: AudioMonitoringState) => void;
   onVolumeChange?: (volume: number) => void;
@@ -37,13 +39,13 @@ class AudioActivityDetector {
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private monitorInterval: NodeJS.Timeout | null = null;
   private state: AudioMonitoringState = "idle";
-  private lastViolationTimestamp = 0;
+  private lastActivityTimestamp = 0;
   private consecutiveVoiceHits = 0;
   private callbacks: AudioMonitoringCallbacks | null = null;
   private options: Required<AudioMonitoringOptions> = {
     pollIntervalMs: 250,
-    volumeThreshold: 18,
-    cooldownMs: 8000,
+    volumeThreshold: 20,
+    cooldownMs: 30000,
     consecutiveWindowsRequired: 2
   };
 
@@ -122,7 +124,7 @@ class AudioActivityDetector {
       this.sourceNode.connect(this.analyser);
 
       this.setState("active");
-      this.lastViolationTimestamp = 0;
+      this.lastActivityTimestamp = 0;
       this.consecutiveVoiceHits = 0;
 
       // Buffer allocations for periodic analysis
@@ -171,20 +173,24 @@ class AudioActivityDetector {
           this.consecutiveVoiceHits = 0;
         }
 
-        // 4. Trigger violation callback if sustained over the required window count and cooldown elapsed
+        // 4. Trigger informational callback if sustained over the required window count and cooldown elapsed
         const now = Date.now();
         if (
           this.consecutiveVoiceHits >= this.options.consecutiveWindowsRequired &&
-          now - this.lastViolationTimestamp >= this.options.cooldownMs
+          now - this.lastActivityTimestamp >= this.options.cooldownMs
         ) {
-          this.lastViolationTimestamp = now;
+          this.lastActivityTimestamp = now;
           this.consecutiveVoiceHits = 0;
 
-          if (this.callbacks?.onVoiceActivity) {
-            this.callbacks.onVoiceActivity({
-              timestamp: now,
-              averageVolume: normalizedVolume
-            });
+          const eventPayload = {
+            timestamp: now,
+            averageVolume: normalizedVolume
+          };
+
+          if (this.callbacks?.onAudioActivity) {
+            this.callbacks.onAudioActivity(eventPayload);
+          } else if (this.callbacks?.onVoiceActivity) {
+            this.callbacks.onVoiceActivity(eventPayload);
           }
         }
       }, this.options.pollIntervalMs);
@@ -236,6 +242,12 @@ class AudioActivityDetector {
 
     if (this.mediaStream) {
       try {
+        if (typeof this.mediaStream.getAudioTracks === "function") {
+          this.mediaStream.getAudioTracks().forEach((track) => {
+            track.stop();
+            track.enabled = false;
+          });
+        }
         this.mediaStream.getTracks().forEach((track) => {
           track.stop();
           track.enabled = false;

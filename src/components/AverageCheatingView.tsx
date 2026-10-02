@@ -207,7 +207,10 @@ export default function AverageCheatingView({ currentUser }: Props) {
 
   // Calculate Breaches Grouped by Section (restricted to visibleSections)
   const getBreachesBySection = () => {
-    const breaches = filteredSubmissions.filter(s => s.violations && s.violations.length > 0);
+    const breaches = filteredSubmissions.filter(s => {
+      const realBreaches = (s.violations || []).filter(v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY");
+      return realBreaches.length > 0;
+    });
     const grouped: Record<string, { 
       studentId: string; 
       submissionId: string; 
@@ -248,6 +251,8 @@ export default function AverageCheatingView({ currentUser }: Props) {
         if (!matchesName && !matchesEmail && !matchesQuiz) return;
       }
 
+      const realViolations = (sub.violations || []).filter(v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY");
+
       const breachObj = {
         studentId: sub.studentId || student?.uid || "",
         submissionId: sub.id,
@@ -255,8 +260,8 @@ export default function AverageCheatingView({ currentUser }: Props) {
         studentEmail,
         quizTitle,
         isQuizActive: quiz.isActive,
-        violationCount: sub.violations.length,
-        violations: sub.violations,
+        violationCount: realViolations.length,
+        violations: realViolations,
         submittedAt: sub.submittedAt
       };
 
@@ -759,10 +764,10 @@ export default function AverageCheatingView({ currentUser }: Props) {
                                         ? "Escape Key Pressed (Attempted Exit)"
                                         : v.type === "key-system-press"
                                         ? "Windows / OS Shortcut Key Intercepted"
-                                        : v.type === "audio-voice-activity" || v.type === "audio-activity"
-                                        ? "Voice / Audio Activity Detected"
+                                        : v.type === "audio-voice-activity" || v.type === "audio-activity" || v.type === "AUDIO_ACTIVITY"
+                                        ? "Audio Activity (Informational — Not Cheating)"
                                         : v.type === "mic-permission-denied"
-                                        ? "Microphone Permission Denied"
+                                        ? "Microphone Permission Inactive"
                                         : v.type || "Lockdown Violation"
                                     }
                                   </span>

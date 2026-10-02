@@ -4,6 +4,7 @@ import {
   Submission, 
   Section, 
   ActivityLog, 
+  ActivityLogType,
   LogSeverity, 
   Complaint, 
   ComplaintStatus, 
@@ -710,31 +711,37 @@ export const api = {
               let violations: any[] = [];
               try { violations = typeof s.violations === "string" ? JSON.parse(s.violations) : (s.violations || []); } catch (e) {}
               
-              const hasViolations = violations.length > 0;
+              // Only genuine lockdown events are classified as cheating breaches
+              const realViolations = violations.filter((v: any) => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY");
+              const hasViolations = realViolations.length > 0;
               autoLogs.push({
                 id: `sub_log_${s.id}`,
                 type: hasViolations ? "violation" : "submission",
                 action: hasViolations ? "Submission with Proctoring Alerts" : "Quiz Completed & Submitted",
-                details: `Student ${s.studentEmail || s.studentId} submitted quiz '${s.quizId}' with score ${s.score ?? s.gradedScore ?? "N/A"}${hasViolations ? ` (${violations.length} breach events)` : ""}`,
+                details: `Student ${s.studentEmail || s.studentId} submitted quiz '${s.quizId}' with score ${s.score ?? s.gradedScore ?? "N/A"}${hasViolations ? ` (${realViolations.length} breach events)` : ""}`,
                 userEmail: s.studentEmail,
                 userRole: "student",
                 quizId: s.quizId,
                 severity: hasViolations ? "security" : "info",
                 timestamp: Number(s.submittedAt),
-                metadata: { violationsCount: violations.length, score: s.score }
+                metadata: { violationsCount: realViolations.length, score: s.score }
               });
 
-              if (hasViolations) {
+              if (violations.length > 0) {
                 violations.forEach((v: any, vIdx: number) => {
+                  const isAudioInfo = v.type === "audio-voice-activity" || v.type === "audio-activity" || v.type === "AUDIO_ACTIVITY";
                   let action = "Security Integrity Violation";
                   let details = `Candidate ${s.studentEmail} triggered proctor anomaly: ${v.type || "Lockdown Breach Detected"}`;
+                  let severity: LogSeverity = isAudioInfo ? "info" : "warning";
+                  let logType: ActivityLogType = isAudioInfo ? "quiz" : "violation";
 
-                  if (v.type === "audio-voice-activity" || v.type === "audio-activity") {
-                    action = "Voice / Audio Activity Detected";
-                    details = `Audio/voice activity detected during quiz for candidate ${s.studentEmail} (acoustic threshold exceeded)`;
+                  if (isAudioInfo) {
+                    action = "AUDIO_ACTIVITY";
+                    details = `Audio activity captured during quiz for candidate ${s.studentEmail} (informational indicator only; normal conversation is not classified as cheating)`;
                   } else if (v.type === "mic-permission-denied") {
-                    action = "Microphone Permission Denied";
-                    details = `Candidate ${s.studentEmail} denied required microphone permission for quiz audio proctoring`;
+                    action = "Microphone Permission Inactive";
+                    details = `Candidate ${s.studentEmail} declined microphone permission; audio monitoring remained disabled`;
+                    severity = "info";
                   } else if (v.type === "fullscreen-exit" || v.type === "fullscreen_change") {
                     action = "Fullscreen Lockdown Exited";
                     details = `Candidate ${s.studentEmail} exited required full-screen assessment view`;
@@ -754,13 +761,13 @@ export const api = {
 
                   autoLogs.push({
                     id: `v_log_${s.id}_${vIdx}`,
-                    type: "violation",
+                    type: logType,
                     action,
                     details,
                     userEmail: s.studentEmail,
                     userRole: "student",
                     quizId: s.quizId,
-                    severity: "warning",
+                    severity,
                     timestamp: Number(v.timestamp || s.submittedAt)
                   });
                 });
