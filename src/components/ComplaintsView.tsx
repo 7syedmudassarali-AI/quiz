@@ -771,51 +771,51 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
   // Student specific view when no complaints have been submitted by a professor yet
   if (isStudent && !loading && accessibleComplaints.length === 0) {
     return (
-      <div id="student-complaints-empty-view" className="min-h-[65vh] flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
+      <div id="student-complaints-empty-view" className="min-h-[50vh] sm:min-h-[60vh] flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-300">
         {toastMessage && (
           <div className="fixed top-6 right-6 z-50 bg-neutral-900 border border-neutral-700 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 animate-in slide-in-from-top-4 duration-200 max-w-md">
             <Info className="w-5 h-5 text-white shrink-0" />
             <span className="text-xs font-medium">{toastMessage}</span>
-            <button onClick={() => setToastMessage(null)} className="text-slate-400 hover:text-slate-200 ml-auto cursor-pointer">
+            <button onClick={() => setToastMessage(null)} className="text-neutral-400 hover:text-white ml-auto cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        <div id="student-complaint-notice-card" className="max-w-xl w-full text-center space-y-5 p-8 sm:p-10 bg-neutral-950 border border-neutral-800 rounded-3xl shadow-2xl backdrop-blur-xl">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-white shadow-lg">
-            <MessageSquareWarning className="w-8 h-8 text-white" />
+        <div id="student-complaint-notice-card" className="max-w-lg w-full text-center space-y-3.5 sm:space-y-4 p-5 sm:p-8 bg-neutral-950 border border-neutral-800 rounded-2xl sm:rounded-3xl shadow-2xl backdrop-blur-xl">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 mx-auto rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-white shadow-lg">
+            <MessageSquareWarning className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
           </div>
 
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-white border border-white/20 uppercase tracking-wider">
+          <div className="space-y-1.5 sm:space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-white/10 text-white border border-white/20 uppercase tracking-wider">
               <ShieldCheck className="w-3.5 h-3.5 text-white" />
               Student Support Notice
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug">
+            <h2 className="text-base sm:text-xl font-black text-white tracking-tight leading-snug">
               Tell your professor or instructor to submit a complaint
             </h2>
-            <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed max-w-md mx-auto">
+            <p className="text-[11px] sm:text-xs text-neutral-400 leading-relaxed max-w-md mx-auto">
               Direct complaint submission by student accounts is disabled. If you have experienced any quiz or examination issue, please inform your professor or instructor to submit a complaint ticket on your behalf.
             </p>
           </div>
 
-          <div className="p-4 bg-neutral-900 border border-neutral-800 rounded-2xl text-left space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-white">
-              <Clock className="w-4 h-4 text-white shrink-0" />
+          <div className="p-3 sm:p-3.5 bg-neutral-900 border border-neutral-800 rounded-xl sm:rounded-2xl text-left space-y-1">
+            <div className="flex items-center gap-2 text-[11px] sm:text-xs font-bold text-white">
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white shrink-0" />
               <span>Real-Time Status Visibility</span>
             </div>
-            <p className="text-[11px] text-neutral-400 leading-relaxed pl-6">
+            <p className="text-[10px] sm:text-[11px] text-neutral-400 leading-relaxed pl-5 sm:pl-6">
               When your professor submits a complaint ticket regarding your exam or quiz, it will automatically appear here with real-time status updates (<span className="text-white font-semibold">Open</span>, <span className="text-neutral-300 font-semibold">In Progress</span>, <span className="text-white font-semibold">Resolved</span>) and official administrative responses.
             </p>
           </div>
 
-          <div className="pt-2 flex justify-center">
+          <div className="pt-1 sm:pt-2 flex justify-center">
             <button
               id="btn-student-refresh-complaints"
               onClick={() => loadData(true)}
               disabled={loading}
-              className="px-5 py-2.5 bg-white hover:bg-neutral-200 text-black font-bold rounded-xl border border-white transition-all text-xs flex items-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto px-4 py-2 sm:px-5 sm:py-2.5 bg-white hover:bg-neutral-200 text-black font-bold rounded-xl border border-white transition-all text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>Check / Refresh for Submitted Complaints</span>

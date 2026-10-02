@@ -759,6 +759,10 @@ export default function AverageCheatingView({ currentUser }: Props) {
                                         ? "Escape Key Pressed (Attempted Exit)"
                                         : v.type === "key-system-press"
                                         ? "Windows / OS Shortcut Key Intercepted"
+                                        : v.type === "audio-voice-activity" || v.type === "audio-activity"
+                                        ? "Voice / Audio Activity Detected"
+                                        : v.type === "mic-permission-denied"
+                                        ? "Microphone Permission Denied"
                                         : v.type || "Lockdown Violation"
                                     }
                                   </span>

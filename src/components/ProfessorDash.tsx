@@ -30,7 +30,8 @@ import {
   Copy,
   Check,
   GraduationCap,
-  Layers
+  Layers,
+  Mic
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -101,7 +102,8 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
     questions: [],
     isActive: false,
     targetSection: "All",
-    accessCode: ""
+    accessCode: "",
+    enableAudioMonitoring: true
   });
 
   const loadData = useCallback(async (forceRefresh: boolean = false) => {
@@ -491,6 +493,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
           targetSection: newQuiz.targetSection || "All",
           targetSections: newQuiz.targetSections || (newQuiz.targetSection && newQuiz.targetSection !== "All" ? [newQuiz.targetSection] : ["All"]),
           accessCode: newQuiz.accessCode || "",
+          enableAudioMonitoring: newQuiz.enableAudioMonitoring !== false,
           createdAt: Date.now(),
           startTime: Date.now(),
           ...(editingQuizId ? { id: editingQuizId } : {})
@@ -504,7 +507,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
       setEditingQuizId(null);
       setIsRestrictedEdit(false);
       setError(null);
-      setNewQuiz({ title: "", description: "", imageUrl: "", durationMinutes: 10, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "" });
+      setNewQuiz({ title: "", description: "", imageUrl: "", durationMinutes: 10, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "", enableAudioMonitoring: true });
     } catch (err: any) {
       console.error("Save quiz error:", err);
       setError(err?.message || "Failed to save quiz protocol. Please try again.");
@@ -531,7 +534,8 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         targetSection: quiz.targetSection || "All",
         targetSections: quiz.targetSections || (quiz.targetSection && quiz.targetSection !== "All" ? [quiz.targetSection] : ["All"]),
         accessCode: quiz.accessCode || "",
-        isActive: quiz.isActive
+        isActive: quiz.isActive,
+        enableAudioMonitoring: quiz.enableAudioMonitoring !== false
       });
       setEditingQuizId(quiz.id);
       setIsCreating(true);
@@ -1127,6 +1131,38 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Anti-Cheating & Audio Proctoring Settings */}
+              <div className="p-5 bg-slate-950 border border-slate-800 rounded-2xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
+                      <Mic className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-white uppercase tracking-wider">Audio / Voice Proctoring</h4>
+                      <p className="text-[11px] text-slate-400">Detect significant voice or speech energy during the active assessment.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isRestrictedEdit}
+                    onClick={() => setNewQuiz(p => ({ ...p, enableAudioMonitoring: p.enableAudioMonitoring === false ? true : false }))}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                      newQuiz.enableAudioMonitoring !== false ? "bg-white" : "bg-slate-800"
+                    } ${isRestrictedEdit ? "opacity-50 cursor-not-allowed" : ""}`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
+                        newQuiz.enableAudioMonitoring !== false ? "translate-x-6 bg-black" : "translate-x-1 bg-slate-400"
+                      }`}
+                    />
+                  </button>
+                </div>
+                <p className="text-[10px] text-slate-500 italic leading-relaxed pt-1 border-t border-slate-900">
+                  * Note: Detection runs locally in candidate's browser via Web Audio API. Audio is processed for activity metrics only and is not stored as a recording. Acoustic indicators may produce false positives.
+                </p>
               </div>
 
               <div className="space-y-6">
@@ -1748,6 +1784,10 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                                                 ? "Escape Key Pressed (Attempted Exit)"
                                                 : v.type === "key-system-press"
                                                 ? "Windows / OS Shortcut Key Intercepted"
+                                                : v.type === "audio-voice-activity" || v.type === "audio-activity"
+                                                ? "Voice / Audio Activity Detected"
+                                                : v.type === "mic-permission-denied"
+                                                ? "Microphone Permission Denied"
                                                 : v.type || "Lockdown Violation"
                                             }
                                           </span>

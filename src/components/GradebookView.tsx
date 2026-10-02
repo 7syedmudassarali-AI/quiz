@@ -238,82 +238,82 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Cumulative Grade */}
-        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest font-mono">
+            <span className="text-[9px] sm:text-[10px] font-bold text-neutral-500 uppercase tracking-wider sm:tracking-widest font-mono truncate">
               Cumulative Average
             </span>
-            <span className="p-1.5 bg-white/10 rounded-lg text-white border border-white/20">
-              <TrendingUp className="w-3.5 h-3.5" />
+            <span className="p-1 sm:p-1.5 bg-white/10 rounded-lg text-white border border-white/20 shrink-0">
+              <TrendingUp className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
             </span>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black text-white font-mono">{cumulativePercentage}%</span>
-            <span className="text-xs text-neutral-300 font-bold">
+          <div className="flex flex-wrap items-baseline gap-1 sm:gap-2">
+            <span className="text-2xl sm:text-3xl font-black text-white font-mono">{cumulativePercentage}%</span>
+            <span className="text-[10px] sm:text-xs text-neutral-300 font-bold">
               {Number(cumulativePercentage) >= 80 ? "Grade A" : Number(cumulativePercentage) >= 65 ? "Grade B" : "Passing"}
             </span>
           </div>
-          <p className="text-[11px] text-neutral-500 mt-2">
-            Across {eligibleQuizzes.length} attempted assessment{eligibleQuizzes.length !== 1 ? "s" : ""}
+          <p className="text-[10px] sm:text-[11px] text-neutral-500 mt-1.5 sm:mt-2 truncate">
+            Across {eligibleQuizzes.length} attempted test{eligibleQuizzes.length !== 1 ? "s" : ""}
           </p>
         </div>
 
         {/* Attempted Quizzes Count */}
-        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest font-mono">
+            <span className="text-[9px] sm:text-[10px] font-bold text-neutral-500 uppercase tracking-wider sm:tracking-widest font-mono truncate">
               Attempted Tests
             </span>
-            <span className="p-1.5 bg-white/10 rounded-lg text-white border border-white/20">
-              <CheckCircle2 className="w-3.5 h-3.5" />
+            <span className="p-1 sm:p-1.5 bg-white/10 rounded-lg text-white border border-white/20 shrink-0">
+              <CheckCircle2 className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
             </span>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black text-white font-mono">{eligibleQuizzes.length}</span>
-            <span className="text-xs text-white font-bold font-mono">Submitted</span>
+          <div className="flex flex-wrap items-baseline gap-1 sm:gap-2">
+            <span className="text-2xl sm:text-3xl font-black text-white font-mono">{eligibleQuizzes.length}</span>
+            <span className="text-[10px] sm:text-xs text-white font-bold font-mono">Submitted</span>
           </div>
-          <p className="text-[11px] text-neutral-500 mt-2">
-            {eligibleQuizzes.filter(q => !q.isActive).length} finalized · {eligibleQuizzes.filter(q => q.isActive).length} active runs
+          <p className="text-[10px] sm:text-[11px] text-neutral-500 mt-1.5 sm:mt-2 truncate">
+            {eligibleQuizzes.filter(q => !q.isActive).length} finalized · {eligibleQuizzes.filter(q => q.isActive).length} active
           </p>
         </div>
 
         {/* Best Mark Achieved */}
-        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest font-mono">
+            <span className="text-[9px] sm:text-[10px] font-bold text-neutral-500 uppercase tracking-wider sm:tracking-widest font-mono truncate">
               Peak Performance
             </span>
-            <span className="p-1.5 bg-white/10 rounded-lg text-white border border-white/20">
-              <Sparkles className="w-3.5 h-3.5" />
+            <span className="p-1 sm:p-1.5 bg-white/10 rounded-lg text-white border border-white/20 shrink-0">
+              <Sparkles className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
             </span>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black text-white font-mono">{highestScorePct.toFixed(0)}%</span>
-            <span className="text-xs text-neutral-300 font-bold">Highest Score</span>
+          <div className="flex flex-wrap items-baseline gap-1 sm:gap-2">
+            <span className="text-2xl sm:text-3xl font-black text-white font-mono">{highestScorePct.toFixed(0)}%</span>
+            <span className="text-[10px] sm:text-xs text-neutral-300 font-bold">Highest Score</span>
           </div>
-          <p className="text-[11px] text-neutral-500 mt-2">
-            Top record attained in cohort
+          <p className="text-[10px] sm:text-[11px] text-neutral-500 mt-1.5 sm:mt-2 truncate">
+            Top record attained
           </p>
         </div>
 
         {/* Section Benchmark */}
-        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
+        <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl p-3.5 sm:p-5 relative overflow-hidden shadow-md hover:border-neutral-700 transition">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest font-mono">
+            <span className="text-[9px] sm:text-[10px] font-bold text-neutral-500 uppercase tracking-wider sm:tracking-widest font-mono truncate">
               Section Standing
             </span>
-            <span className="p-1.5 bg-white/10 rounded-lg text-white border border-white/20">
-              <Users className="w-3.5 h-3.5" />
+            <span className="p-1 sm:p-1.5 bg-white/10 rounded-lg text-white border border-white/20 shrink-0">
+              <Users className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
             </span>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black text-white font-mono">{aboveAvgCount}/{eligibleQuizzes.length || 0}</span>
-            <span className="text-xs text-white font-bold font-mono">≥ Peer Avg</span>
+          <div className="flex flex-wrap items-baseline gap-1 sm:gap-2">
+            <span className="text-2xl sm:text-3xl font-black text-white font-mono">{aboveAvgCount}/{eligibleQuizzes.length || 0}</span>
+            <span className="text-[10px] sm:text-xs text-white font-bold font-mono">≥ Peer Avg</span>
           </div>
-          <p className="text-[11px] text-neutral-500 mt-2">
-            Assessments meeting or exceeding cohort average
+          <p className="text-[10px] sm:text-[11px] text-neutral-500 mt-1.5 sm:mt-2 truncate">
+            Meeting cohort average
           </p>
         </div>
       </div>

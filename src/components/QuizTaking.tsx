@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { api } from "../lib/api";
 import { offlineStorage } from "../lib/offlineStorage";
 import { UserProfile, Quiz, Submission } from "../types";
+import { audioActivityDetector, AudioMonitoringState } from "../lib/audioMonitoring";
 import { 
   Loader2, 
   Clock, 
@@ -14,6 +15,9 @@ import {
   ShieldCheck,
   RefreshCw,
   CloudUpload,
+  Mic,
+  MicOff,
+  Volume2
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -86,6 +90,16 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
   const [keyBlockedWarning, setKeyBlockedWarning] = useState<string | null>(null);
   const [isSyncingOnScreen, setIsSyncingOnScreen] = useState(false);
   const [screenSyncSuccess, setScreenSyncSuccess] = useState(false);
+
+  // Audio Proctoring State
+  const [audioState, setAudioState] = useState<AudioMonitoringState>("idle");
+  const [liveVolume, setLiveVolume] = useState<number>(0);
+  const [audioViolationAlert, setAudioViolationAlert] = useState<{ message: string; timestamp: number } | null>(null);
+  const [micPermissionNotice, setMicPermissionNotice] = useState<string | null>(null);
+  const [isStartingWithAudio, setIsStartingWithAudio] = useState(false);
+
+  // Audio monitoring is active by default for quizzes unless explicitly disabled
+  const isAudioMonitoringRequired = quiz?.enableAudioMonitoring !== false;
   
   // Track online/offline status
   useEffect(() => {
@@ -310,8 +324,31 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
     };
   }, [quiz, hasSubmitted, timeRemaining]);
 
-  const logViolation = (type: string) => {
-    setViolations(prev => [...prev, { type, timestamp: Date.now() }]);
+  // Ensure audio streams and contexts are cleanly stopped when component unmounts
+  useEffect(() => {
+    return () => {
+      audioActivityDetector.stop();
+    };
+  }, []);
+
+  const logViolation = (type: string, customDetails?: string) => {
+    const timestamp = Date.now();
+    setViolations(prev => [...prev, { type, timestamp }]);
+    api.logActivity({
+      type: "violation",
+      action: type === "audio-voice-activity" || type === "audio-activity"
+        ? "Voice / Audio Activity Detected"
+        : type === "mic-permission-denied"
+        ? "Microphone Permission Denied"
+        : "Lockdown Violation Event",
+      details: customDetails || `Proctor integrity event: ${type} during quiz '${quiz?.title || quizId}'`,
+      userEmail: user.email,
+      userRole: "student",
+      quizId,
+      severity: "warning",
+      timestamp,
+      metadata: { type }
+    }).catch(err => console.warn("Background activity log error:", err));
   };
 
   const handleAutoSubmit = () => {
@@ -323,6 +360,9 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
     setIsSubmitting(true);
     isSubmittingRef.current = true;
     try {
+      // Immediately stop audio monitoring and release microphone hardware tracks
+      audioActivityDetector.stop();
+
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
       }
@@ -392,9 +432,50 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
     }
   };
 
-  const startQuiz = () => {
+  const startQuiz = async () => {
+    if (isAudioMonitoringRequired) {
+      setIsStartingWithAudio(true);
+      try {
+        await audioActivityDetector.start({
+          onVoiceActivity: ({ timestamp }) => {
+            logViolation("audio-voice-activity", "Voice/audio activity detected during quiz");
+            setAudioViolationAlert({
+              message: "Voice/audio activity detected. Note: Audio detection is an indicator and may produce false positives.",
+              timestamp
+            });
+            setTimeout(() => {
+              setAudioViolationAlert(null);
+            }, 5000);
+          },
+          onPermissionDenied: (err) => {
+            console.warn("Microphone access denied:", err);
+            logViolation("mic-permission-denied", "Microphone access denied: Candidate denied required microphone access for audio monitoring");
+            setMicPermissionNotice("Microphone permission was denied. A proctoring violation has been logged to your exam record.");
+            setTimeout(() => {
+              setMicPermissionNotice(null);
+            }, 6000);
+          },
+          onStateChange: (newState) => {
+            setAudioState(newState);
+          },
+          onVolumeChange: (vol) => {
+            setLiveVolume(vol);
+          }
+        });
+      } catch (err) {
+        console.error("Audio monitoring setup error:", err);
+      } finally {
+        setIsStartingWithAudio(false);
+      }
+    }
+
     requestFullscreen();
     setIsStarted(true);
+  };
+
+  const handleFinish = () => {
+    audioActivityDetector.stop();
+    onFinish();
   };
 
   const requestFullscreen = () => {
@@ -440,7 +521,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
             {error || "The requested assessment protocol cannot be retrieved. It may have been de-authorised or the session window has closed."}
           </p>
           <button 
-            onClick={onFinish}
+            onClick={handleFinish}
             className="w-full bg-neutral-900 text-white font-bold py-5 rounded-2xl hover:bg-neutral-800 transition-all border border-neutral-700 uppercase tracking-[0.2em] text-[11px] cursor-pointer"
           >
             Abort and Return
@@ -498,7 +579,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
           )}
 
           <button 
-            onClick={onFinish}
+            onClick={handleFinish}
             className="w-full bg-white text-black font-bold py-5 rounded-2xl hover:bg-neutral-200 transition-all shadow-xl border border-white uppercase tracking-[0.2em] text-[11px] cursor-pointer"
           >
             Return to Command Center
@@ -536,12 +617,40 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
             </div>
           </div>
 
+          {isAudioMonitoringRequired && (
+            <div className="mb-6 sm:mb-8 text-left bg-neutral-900 border border-neutral-700 p-5 rounded-2xl relative z-10 space-y-2">
+              <div className="flex items-center gap-2.5 text-white">
+                <Mic className="w-4 h-4 text-white shrink-0" />
+                <h4 className="text-xs font-bold uppercase tracking-wider">Audio Proctoring Enabled</h4>
+              </div>
+              <p className="text-xs text-neutral-200 leading-relaxed font-sans">
+                Audio monitoring is enabled for this quiz. The system may detect voice/audio activity during the assessment. Audio is used for activity detection and is not stored as a recording.
+              </p>
+              <div className="pt-1.5 border-t border-neutral-800 text-[10px] text-neutral-400 italic leading-relaxed flex items-start gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-neutral-400 shrink-0 mt-0.5" />
+                <span>
+                  Audio detection processes acoustic energy locally in your browser to detect voice interaction indicators. False positives may occur from background environment noise. Microphone audio is never recorded, buffered, or sent to any server.
+                </span>
+              </div>
+            </div>
+          )}
+
           <button 
             onClick={startQuiz}
-            className="w-full bg-white text-black font-bold py-4 sm:py-5 rounded-xl hover:bg-neutral-200 transition-all shadow-xl border border-white uppercase tracking-[0.2em] text-xs sm:text-sm relative z-10 cursor-pointer flex items-center justify-center gap-3 active:scale-[0.98]"
+            disabled={isStartingWithAudio}
+            className="w-full bg-white text-black font-bold py-4 sm:py-5 rounded-xl hover:bg-neutral-200 transition-all shadow-xl border border-white uppercase tracking-[0.2em] text-xs sm:text-sm relative z-10 cursor-pointer flex items-center justify-center gap-3 active:scale-[0.98] disabled:opacity-50"
           >
-            <ShieldCheck className="w-5 h-5 text-black" />
-            START QUIZ / INITIATE TERMINAL
+            {isStartingWithAudio ? (
+              <>
+                <Loader2 className="w-5 h-5 text-black animate-spin" />
+                INITIALISING AUDIO MONITOR...
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="w-5 h-5 text-black" />
+                START QUIZ / INITIATE TERMINAL
+              </>
+            )}
           </button>
         </motion.div>
       </div>
@@ -569,16 +678,50 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
             </div>
           </motion.div>
         )}
+
+        {audioViolationAlert && (
+          <motion.div
+            initial={{ opacity: 0, y: -50, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-neutral-900 border border-neutral-700 px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-4 max-w-lg pointer-events-none"
+          >
+            <div className="bg-white/10 p-2.5 rounded-xl border border-white/20 text-white shrink-0">
+              <Volume2 className="w-5 h-5 animate-pulse" />
+            </div>
+            <div>
+              <h4 className="text-[11px] font-bold text-white uppercase tracking-widest font-mono">Audio Activity Anomaly</h4>
+              <p className="text-xs text-neutral-300 font-medium mt-0.5 leading-relaxed">{audioViolationAlert.message}</p>
+            </div>
+          </motion.div>
+        )}
+
+        {micPermissionNotice && (
+          <motion.div
+            initial={{ opacity: 0, y: -50, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-neutral-900 border border-neutral-700 px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-4 max-w-lg pointer-events-none"
+          >
+            <div className="bg-white/10 p-2.5 rounded-xl border border-white/20 text-white shrink-0">
+              <MicOff className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h4 className="text-[11px] font-bold text-white uppercase tracking-widest font-mono">Microphone Permission Denied</h4>
+              <p className="text-xs text-neutral-300 font-medium mt-0.5 leading-relaxed">{micPermissionNotice}</p>
+            </div>
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* Header */}
-      <header className="h-20 bg-black/90 backdrop-blur-xl border-b border-neutral-800 px-10 flex items-center justify-between shrink-0 z-20">
-        <div className="flex items-center gap-6">
-          <div className="w-12 h-12 bg-white text-black rounded-2xl flex items-center justify-center shadow-lg border border-white">
-             <AlertCircle className="w-7 h-7 text-black" />
+      <header className="h-20 bg-black/90 backdrop-blur-xl border-b border-neutral-800 px-6 sm:px-10 flex items-center justify-between shrink-0 z-20">
+        <div className="flex items-center gap-4 sm:gap-6">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white text-black rounded-2xl flex items-center justify-center shadow-lg border border-white shrink-0">
+             <AlertCircle className="w-6 h-6 sm:w-7 sm:h-7 text-black" />
           </div>
           <div>
-            <h1 className="text-xs font-bold tracking-[0.2em] text-white uppercase">{quiz.title}</h1>
+            <h1 className="text-xs font-bold tracking-[0.2em] text-white uppercase truncate max-w-[200px] sm:max-w-xs">{quiz.title}</h1>
             <div className="flex items-center gap-3 mt-1.5">
                <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]"></span>
                <p className="text-[10px] text-white font-bold uppercase tracking-[0.15em]">Lockdown Active</p>
@@ -586,12 +729,46 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
           </div>
         </div>
 
-        <div className="flex items-center gap-10">
+        <div className="flex items-center gap-4 sm:gap-8">
+           {/* Audio Proctoring Status Badge */}
+           {isAudioMonitoringRequired && (
+             <div 
+               className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-neutral-900 border border-neutral-700 text-xs select-none"
+               title="Audio Proctoring Active: Real-time local Web Audio activity detection. No recordings stored. Indicator only (may produce false positives)."
+             >
+               {audioState === "active" ? (
+                 <>
+                   <div className="relative flex items-center justify-center">
+                     <Mic className="w-3.5 h-3.5 text-white" />
+                     <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-white rounded-full animate-ping" />
+                   </div>
+                   <span className="text-[10px] text-white font-bold tracking-wider uppercase hidden sm:inline">Audio Monitored</span>
+                   <div className="w-10 h-1.5 bg-neutral-800 rounded-full overflow-hidden hidden md:block">
+                     <div 
+                       className="h-full bg-white transition-all duration-150"
+                       style={{ width: `${Math.min(100, liveVolume * 2.5)}%` }}
+                     />
+                   </div>
+                 </>
+               ) : audioState === "denied" ? (
+                 <>
+                   <MicOff className="w-3.5 h-3.5 text-neutral-400" />
+                   <span className="text-[10px] text-neutral-400 font-bold tracking-wider uppercase">Mic Denied</span>
+                 </>
+               ) : (
+                 <>
+                   <Mic className="w-3.5 h-3.5 text-neutral-500" />
+                   <span className="text-[10px] text-neutral-400 font-bold tracking-wider uppercase">Audio Standby</span>
+                 </>
+               )}
+             </div>
+           )}
+
            <div className="h-10 w-px bg-neutral-800 hidden sm:block"></div>
            <div className="flex flex-col items-end">
               <span className="text-[9px] text-neutral-500 uppercase tracking-[0.2em] font-bold mb-1.5 italic">Session Expiry Counter</span>
-              <div className="font-mono font-bold text-2xl leading-none flex items-center gap-3 text-white">
-                <Clock className={`w-5 h-5 ${timeRemaining < 300 ? 'animate-pulse' : ''}`} />
+              <div className="font-mono font-bold text-xl sm:text-2xl leading-none flex items-center gap-2 sm:gap-3 text-white">
+                <Clock className={`w-4 h-4 sm:w-5 sm:h-5 ${timeRemaining < 300 ? 'animate-pulse' : ''}`} />
                 {formatTime(timeRemaining)}
               </div>
            </div>
@@ -633,12 +810,32 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
            </div>
            
            {violations.length > 0 && (
-             <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mt-auto p-4 bg-neutral-900 rounded-xl border border-neutral-700 shadow-lg relative overflow-hidden">
-                <div className="flex items-center gap-2 text-white font-bold text-[9px] mb-2 uppercase tracking-widest">
+             <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mt-auto p-4 bg-neutral-900 rounded-xl border border-neutral-700 shadow-lg relative overflow-hidden space-y-2">
+                <div className="flex items-center gap-2 text-white font-bold text-[9px] uppercase tracking-widest">
                   <AlertTriangle className="w-4 h-4 text-white" />
-                  Security Breach
+                  Security Breach ({violations.length})
                 </div>
-                <p className="text-[10px] text-neutral-300 leading-relaxed font-bold tracking-tight">Violation event {violations.length}/3 recorded. Signal stability compromised.</p>
+                <div className="max-h-24 overflow-y-auto space-y-1 font-mono text-[9px] text-neutral-300">
+                  {violations.slice(-3).map((v, i) => (
+                    <div key={i} className="truncate">
+                      ↳ {
+                        v.type === "audio-voice-activity" || v.type === "audio-activity" ? "Audio/voice activity" :
+                        v.type === "mic-permission-denied" ? "Mic permission denied" :
+                        v.type === "fullscreen-exit" ? "Fullscreen exit" :
+                        v.type === "visibility-hidden" ? "Tab switch" :
+                        v.type === "window-blur" ? "Window focus lost" :
+                        v.type === "key-escape-press" ? "Escape key press" :
+                        v.type === "key-system-press" ? "OS key press" :
+                        v.type
+                      }
+                    </div>
+                  ))}
+                </div>
+                {violations.some(v => v.type === "audio-voice-activity" || v.type === "audio-activity") && (
+                  <p className="text-[8px] text-neutral-500 italic pt-1 border-t border-neutral-800">
+                    * Audio activity detection is an indicator; false positives may occur.
+                  </p>
+                )}
              </motion.div>
            )}
         </aside>

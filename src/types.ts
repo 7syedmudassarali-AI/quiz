@@ -49,6 +49,7 @@ export interface Quiz {
   createdAt: number;
   deployedAt?: number; // Timestamp of when the quiz was deployed (active)
   sectionAverages?: Record<string, number>; // Section-wise average points
+  enableAudioMonitoring?: boolean; // Anti-cheating: browser-side audio/voice activity detection
 }
 
 export interface Submission {
@@ -116,6 +117,7 @@ export interface Complaint {
 export interface AccessPermissions {
   allowProfessorAnswerKeyDownload: boolean;
   allowProfessorReportPDFDownload: boolean;
+  enableAudioMonitoring?: boolean; // System-wide audio proctoring permission
   updatedAt?: number;
   updatedBy?: string;
 }

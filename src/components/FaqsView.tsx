@@ -55,8 +55,8 @@ export default function FaqsView({ currentUser, onNavigateTab }: Props) {
       category: "lockdown",
       categoryLabel: "Lockdown & Proctoring",
       question: "What triggers a Security Breach or Cheating Infraction during an exam?",
-      answer: "The platform's secure test-taking environment actively monitors your session for academic integrity. The following actions are logged in real time: (1) Exiting Fullscreen mode, (2) Switching browser tabs or minimizing the browser window, (3) Clicking outside the examination window (window blur), (4) Pressing the Escape key, or (5) Using OS shortcut keys (such as Windows key, Alt+Tab, or Command+Tab). Violations are recorded with exact timestamps and flagged on the faculty and administrative audit dashboard.",
-      tags: ["lockdown", "fullscreen", "cheating", "breach", "violations", "rules"],
+      answer: "The platform's secure test-taking environment actively monitors your session for academic integrity. The following actions are logged in real time: (1) Exiting Fullscreen mode, (2) Switching browser tabs or minimizing the browser window, (3) Clicking outside the examination window (window blur), (4) Pressing the Escape key, (5) Using OS shortcut keys (such as Windows key, Alt+Tab, or Command+Tab), or (6) Significant voice/audio activity detected via the microphone (processed locally via Web Audio as an acoustic indicator; raw audio is never recorded, stored, or uploaded). Violations are recorded with exact timestamps and flagged on the faculty and administrative audit dashboard.",
+      tags: ["lockdown", "fullscreen", "cheating", "breach", "violations", "rules", "audio", "microphone"],
       roleBadge: "Students"
     },
     {

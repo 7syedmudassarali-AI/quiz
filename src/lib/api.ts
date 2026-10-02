@@ -119,6 +119,30 @@ function mapSection(row: any): Section {
 }
 
 function mapQuiz(row: any): Quiz {
+  let sectionAveragesObj = undefined;
+  let audioMonitoringEnabled: boolean | undefined = undefined;
+
+  if (row.sectionAverages) {
+    try {
+      const parsed = JSON.parse(row.sectionAverages);
+      if (parsed && typeof parsed === "object") {
+        if (parsed.__enableAudioMonitoring !== undefined) {
+          audioMonitoringEnabled = Boolean(parsed.__enableAudioMonitoring);
+          const { __enableAudioMonitoring, ...cleanAverages } = parsed;
+          sectionAveragesObj = Object.keys(cleanAverages).length > 0 ? cleanAverages : undefined;
+        } else {
+          sectionAveragesObj = parsed;
+        }
+      }
+    } catch (e) {
+      sectionAveragesObj = undefined;
+    }
+  }
+
+  if (row.enableAudioMonitoring !== undefined && row.enableAudioMonitoring !== null) {
+    audioMonitoringEnabled = row.enableAudioMonitoring === 1 || row.enableAudioMonitoring === true || row.enableAudioMonitoring === "1";
+  }
+
   return {
     id: row.id,
     title: row.title,
@@ -134,7 +158,8 @@ function mapQuiz(row: any): Quiz {
     accessCode: row.accessCode || undefined,
     createdAt: row.createdAt,
     deployedAt: row.deployedAt || undefined,
-    sectionAverages: row.sectionAverages ? JSON.parse(row.sectionAverages) : undefined
+    sectionAverages: sectionAveragesObj,
+    enableAudioMonitoring: audioMonitoringEnabled !== undefined ? audioMonitoringEnabled : true
   };
 }
 
@@ -353,6 +378,11 @@ export const api = {
   },
 
   async saveQuiz(quiz: Quiz): Promise<void> {
+    const sectionAveragesWithMeta = {
+      ...(quiz.sectionAverages || {}),
+      __enableAudioMonitoring: quiz.enableAudioMonitoring !== false
+    };
+
     await writeWithSync(
       async () => {},
       async () => {
@@ -373,7 +403,7 @@ export const api = {
             quiz.accessCode || null,
             quiz.createdAt,
             quiz.deployedAt || null,
-            quiz.sectionAverages ? JSON.stringify(quiz.sectionAverages) : null
+            JSON.stringify(sectionAveragesWithMeta)
           ]
         );
       }
@@ -696,11 +726,37 @@ export const api = {
 
               if (hasViolations) {
                 violations.forEach((v: any, vIdx: number) => {
+                  let action = "Security Integrity Violation";
+                  let details = `Candidate ${s.studentEmail} triggered proctor anomaly: ${v.type || "Lockdown Breach Detected"}`;
+
+                  if (v.type === "audio-voice-activity" || v.type === "audio-activity") {
+                    action = "Voice / Audio Activity Detected";
+                    details = `Audio/voice activity detected during quiz for candidate ${s.studentEmail} (acoustic threshold exceeded)`;
+                  } else if (v.type === "mic-permission-denied") {
+                    action = "Microphone Permission Denied";
+                    details = `Candidate ${s.studentEmail} denied required microphone permission for quiz audio proctoring`;
+                  } else if (v.type === "fullscreen-exit" || v.type === "fullscreen_change") {
+                    action = "Fullscreen Lockdown Exited";
+                    details = `Candidate ${s.studentEmail} exited required full-screen assessment view`;
+                  } else if (v.type === "visibility-hidden" || v.type === "tab_switch") {
+                    action = "Tab / Window Switched";
+                    details = `Candidate ${s.studentEmail} navigated away from active quiz tab`;
+                  } else if (v.type === "window-blur") {
+                    action = "Window Focus Lost";
+                    details = `Candidate ${s.studentEmail} lost window focus during quiz`;
+                  } else if (v.type === "key-escape-press") {
+                    action = "Escape Key Intercepted";
+                    details = `Candidate ${s.studentEmail} attempted to press Escape to exit locked terminal`;
+                  } else if (v.type === "key-system-press") {
+                    action = "OS System Key Intercepted";
+                    details = `Candidate ${s.studentEmail} attempted to press Windows/Command key`;
+                  }
+
                   autoLogs.push({
                     id: `v_log_${s.id}_${vIdx}`,
                     type: "violation",
-                    action: "Security Integrity Violation",
-                    details: `Candidate ${s.studentEmail} triggered proctor anomaly: ${v.type || "Tab/Window Switch Detected"}`,
+                    action,
+                    details,
                     userEmail: s.studentEmail,
                     userRole: "student",
                     quizId: s.quizId,
