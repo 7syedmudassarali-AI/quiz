@@ -729,7 +729,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
             <h1 className="text-xs font-bold tracking-[0.2em] text-white uppercase truncate max-w-[200px] sm:max-w-xs">{quiz.title}</h1>
             <div className="flex items-center gap-3 mt-1.5">
                <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]"></span>
-               <p className="text-[10px] text-white font-bold uppercase tracking-[0.15em]">Lockdown Active</p>
+               <p className="text-[10px] text-white font-bold uppercase tracking-[0.15em] hidden sm:block">Lockdown Active</p>
             </div>
           </div>
         </div>
@@ -771,7 +771,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
            <div className="h-10 w-px bg-neutral-800 hidden sm:block"></div>
            <div className="flex flex-col items-end">
-              <span className="text-[9px] text-neutral-500 uppercase tracking-[0.2em] font-bold mb-1.5 italic">Session Expiry Counter</span>
+              <span className="text-[9px] text-neutral-500 uppercase tracking-[0.2em] font-bold mb-1.5 italic hidden sm:block">Session Expiry Counter</span>
               <div className="font-mono font-bold text-xl sm:text-2xl leading-none flex items-center gap-2 sm:gap-3 text-white">
                 <Clock className={`w-4 h-4 sm:w-5 sm:h-5 ${timeRemaining < 300 ? 'animate-pulse' : ''}`} />
                 {formatTime(timeRemaining)}
@@ -949,7 +949,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
           <footer className="h-16 bg-neutral-950 border-t border-neutral-800 px-6 flex items-center justify-between shrink-0 z-10 shadow-[0_-5px_15px_rgba(0,0,0,0.5)]">
              <div className="flex items-center gap-3">
                <div className="w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)] animate-pulse"></div>
-               <span className="text-[9px] text-neutral-500 uppercase tracking-[0.2em] font-bold">Cloud Sync Static • Secure Encrypted Data Tunnel</span>
+               <span className="text-[9px] text-neutral-500 uppercase tracking-[0.2em] font-bold hidden sm:inline">Cloud Sync Static • Secure Encrypted Data Tunnel</span>
              </div>
 
              <div className="flex items-center gap-4">
