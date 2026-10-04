@@ -557,21 +557,21 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                     <p className="text-sm text-neutral-400 line-clamp-2 mb-8 h-10 leading-relaxed text-[13px] relative z-10">{quiz.description}</p>
 
                     <div className="mt-auto space-y-6 relative z-10">
-                      <div className="flex justify-between items-center">
-                        <div className="flex gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-4 shrink-0">
                           <div className="flex items-center gap-2 text-[11px] text-neutral-400 font-mono">
-                            <Clock className="w-3.5 h-3.5 text-neutral-500" />
+                            <Clock className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
                             <span>{quiz.durationMinutes}m</span>
                           </div>
                           <div className="flex items-center gap-2 text-[11px] text-neutral-400 font-mono">
-                            <FileText className="w-3.5 h-3.5 text-neutral-500" />
+                            <FileText className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
                             <span>{quiz.questions.length}Q</span>
                           </div>
                         </div>
 
                         {quiz.deployedAt && !hasSubmitted && (
-                          <span className="text-[11px] font-mono text-white font-bold flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-lg border border-white/20">
-                            <Clock className="w-3.5 h-3.5 text-white animate-pulse" />
+                          <span className="text-[11px] font-mono text-white font-bold flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-lg border border-white/20 whitespace-nowrap shrink-0">
+                            <Clock className="w-3.5 h-3.5 text-white animate-pulse shrink-0" />
                             Closes in: {(() => {
                               const remaining = Math.max(0, 5 * 60 * 1000 - (currentTime - quiz.deployedAt));
                               const mins = Math.floor(remaining / 60000);
