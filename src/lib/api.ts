@@ -32,7 +32,15 @@ let cachedSections: Section[] | null = null;
 let cachedSectionsTime = 0;
 let inFlightSectionsPromise: Promise<Section[]> | null = null;
 
+let cachedActiveQuizzes: Quiz[] | null = null;
+let cachedActiveQuizzesTime = 0;
+let inFlightActiveQuizzesPromise: Promise<Quiz[]> | null = null;
+
+const cachedStudentSubmissions = new Map<string, { data: Submission[]; time: number }>();
+const inFlightStudentSubmissions = new Map<string, Promise<Submission[]>>();
+
 const CACHE_TTL_MS = 30000; // 30-second TTL prevents repeated bursts while keeping data fresh
+const ACTIVE_QUIZZES_CACHE_TTL_MS = 10000; // 10-second TTL for active quiz availability checks (supports 15s polling)
 
 export function invalidateUsersCache() {
   cachedUsers = null;
@@ -47,6 +55,22 @@ export function invalidateSectionsCache() {
   cachedSections = null;
   cachedSectionsTime = 0;
   inFlightSectionsPromise = null;
+}
+
+export function invalidateQuizzesCache() {
+  cachedActiveQuizzes = null;
+  cachedActiveQuizzesTime = 0;
+  inFlightActiveQuizzesPromise = null;
+}
+
+export function invalidateSubmissionsCache(studentId?: string) {
+  if (studentId) {
+    cachedStudentSubmissions.delete(studentId);
+    inFlightStudentSubmissions.delete(studentId);
+  } else {
+    cachedStudentSubmissions.clear();
+    inFlightStudentSubmissions.clear();
+  }
 }
 
 function markD1Healthy(healthy: boolean) {
@@ -366,6 +390,49 @@ export const api = {
     );
   },
 
+  async getAvailableQuizzesForStudent(studentSections?: string[], forceRefresh = false): Promise<Quiz[]> {
+    const filterForStudent = (list: Quiz[]) => {
+      return list.filter(quiz => {
+        if (!quiz.isActive) return false;
+        if (quiz.targetSections && quiz.targetSections.length > 0) {
+          if (quiz.targetSections.includes("All")) return true;
+          return !!(studentSections && studentSections.some(sec => quiz.targetSections?.includes(sec)));
+        }
+        if (!quiz.targetSection || quiz.targetSection === "All") {
+          return true;
+        }
+        return !!(studentSections && studentSections.includes(quiz.targetSection));
+      });
+    };
+
+    const now = Date.now();
+    if (!forceRefresh && cachedActiveQuizzes && (now - cachedActiveQuizzesTime < ACTIVE_QUIZZES_CACHE_TTL_MS)) {
+      return filterForStudent(cachedActiveQuizzes);
+    }
+
+    if (!forceRefresh && inFlightActiveQuizzesPromise) {
+      const activeList = await inFlightActiveQuizzesPromise;
+      return filterForStudent(activeList);
+    }
+
+    inFlightActiveQuizzesPromise = runWithFailover(
+      async () => cachedActiveQuizzes || [],
+      async () => {
+        const rows = await d1Query("SELECT * FROM quizzes WHERE isActive = 1 ORDER BY createdAt DESC");
+        const activeQuizzes = rows.map(mapQuiz);
+        cachedActiveQuizzes = activeQuizzes;
+        cachedActiveQuizzesTime = Date.now();
+        return activeQuizzes;
+      },
+      cachedActiveQuizzes || []
+    ).finally(() => {
+      inFlightActiveQuizzesPromise = null;
+    });
+
+    const activeList = await inFlightActiveQuizzesPromise;
+    return filterForStudent(activeList);
+  },
+
   async getQuiz(id: string): Promise<Quiz | null> {
     return runWithFailover(
       async () => null,
@@ -379,6 +446,7 @@ export const api = {
   },
 
   async saveQuiz(quiz: Quiz): Promise<void> {
+    invalidateQuizzesCache();
     const sectionAveragesWithMeta = {
       ...(quiz.sectionAverages || {}),
       __enableAudioMonitoring: quiz.enableAudioMonitoring !== false
@@ -412,6 +480,8 @@ export const api = {
   },
 
   async deleteQuiz(id: string): Promise<void> {
+    invalidateQuizzesCache();
+    invalidateSubmissionsCache();
     await writeWithSync(
       async () => {},
       async () => {
@@ -423,34 +493,68 @@ export const api = {
   },
 
   // Submissions
-  async getSubmissions(filters: { quizId?: string; studentId?: string; professorId?: string } = {}): Promise<Submission[]> {
-    const remoteSubs = await runWithFailover(
-      async () => [],
-      async () => {
-        let querySql = "SELECT * FROM submissions";
-        const params: any[] = [];
-        const conditions: string[] = [];
-        if (filters.quizId) {
-          conditions.push("quizId = ?");
-          params.push(filters.quizId);
-        }
-        if (filters.studentId) {
-          conditions.push("studentId = ?");
-          params.push(filters.studentId);
-        }
-        if (filters.professorId) {
-          conditions.push("professorId = ?");
-          params.push(filters.professorId);
-        }
-        if (conditions.length > 0) {
-          querySql += " WHERE " + conditions.join(" AND ");
-        }
-        querySql += " ORDER BY submittedAt DESC";
-        const rows = await d1Query(querySql, params);
-        return rows.map(mapSubmission);
-      },
-      []
-    );
+  async getSubmissions(filters: { quizId?: string; studentId?: string; professorId?: string } = {}, forceRefresh = false): Promise<Submission[]> {
+    const isStudentOnlyQuery = Boolean(filters.studentId && !filters.quizId && !filters.professorId);
+    const studentCacheKey = filters.studentId || "";
+
+    let remoteSubs: Submission[] = [];
+
+    if (isStudentOnlyQuery && studentCacheKey) {
+      const now = Date.now();
+      const cached = cachedStudentSubmissions.get(studentCacheKey);
+      if (!forceRefresh && cached && (now - cached.time < CACHE_TTL_MS)) {
+        remoteSubs = cached.data;
+      } else if (!forceRefresh && inFlightStudentSubmissions.has(studentCacheKey)) {
+        remoteSubs = await inFlightStudentSubmissions.get(studentCacheKey)!;
+      } else {
+        const fetchPromise = runWithFailover(
+          async () => cached?.data || [],
+          async () => {
+            const rows = await d1Query(
+              "SELECT * FROM submissions WHERE studentId = ? ORDER BY submittedAt DESC",
+              [studentCacheKey]
+            );
+            const mapped = rows.map(mapSubmission);
+            cachedStudentSubmissions.set(studentCacheKey, { data: mapped, time: Date.now() });
+            return mapped;
+          },
+          cached?.data || []
+        ).finally(() => {
+          inFlightStudentSubmissions.delete(studentCacheKey);
+        });
+
+        inFlightStudentSubmissions.set(studentCacheKey, fetchPromise);
+        remoteSubs = await fetchPromise;
+      }
+    } else {
+      remoteSubs = await runWithFailover(
+        async () => [],
+        async () => {
+          let querySql = "SELECT * FROM submissions";
+          const params: any[] = [];
+          const conditions: string[] = [];
+          if (filters.quizId) {
+            conditions.push("quizId = ?");
+            params.push(filters.quizId);
+          }
+          if (filters.studentId) {
+            conditions.push("studentId = ?");
+            params.push(filters.studentId);
+          }
+          if (filters.professorId) {
+            conditions.push("professorId = ?");
+            params.push(filters.professorId);
+          }
+          if (conditions.length > 0) {
+            querySql += " WHERE " + conditions.join(" AND ");
+          }
+          querySql += " ORDER BY submittedAt DESC";
+          const rows = await d1Query(querySql, params);
+          return rows.map(mapSubmission);
+        },
+        []
+      );
+    }
 
     // Merge with encrypted offlineStorage cache so recent local updates or un-synced offline submissions are included
     const offlineList = offlineStorage.getOfflineSubmissions();
@@ -487,6 +591,7 @@ export const api = {
   },
 
   async saveSubmission(submission: Submission): Promise<void> {
+    invalidateSubmissionsCache(submission.studentId);
     // 1. Save to encrypted offline storage immediately so local UI reads reflect the update
     try {
       offlineStorage.saveOfflineSubmission(submission);
@@ -520,6 +625,7 @@ export const api = {
   },
 
   async deleteSubmission(id: string): Promise<void> {
+    invalidateSubmissionsCache();
     await writeWithSync(
       async () => {},
       async () => {

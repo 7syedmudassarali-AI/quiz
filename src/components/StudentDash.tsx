@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api, getDynamicAccessCode } from "../lib/api";
 import { offlineStorage } from "../lib/offlineStorage";
 import { UserProfile, Quiz, Section, Submission, NavTab } from "../types";
@@ -51,6 +51,31 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
     type: "success" | "error" | "info" | null;
   }>({ syncing: false, message: null, type: null });
   const [currentTime, setCurrentTime] = useState(Date.now());
+  const userRef = useRef(user);
+  userRef.current = user;
+  const isPollingQuizzesRef = useRef(false);
+  const knownQuizDeploymentsRef = useRef<Map<string, number | undefined>>(new Map());
+  const autoStandDownInFlightRef = useRef<Set<string>>(new Set());
+
+  const applyStudentSubmissions = (subData: Submission[]) => {
+    const subMap: Record<string, {
+      submitted: boolean;
+      score?: number;
+      total?: number;
+      gradedScore?: number;
+      gradedFeedback?: string;
+    }> = {};
+    subData.forEach(s => {
+      subMap[s.quizId] = {
+        submitted: true,
+        score: s.score,
+        total: s.totalMCQs,
+        gradedScore: s.gradedScore,
+        gradedFeedback: s.gradedFeedback
+      };
+    });
+    setSubmissions(subMap);
+  };
 
   useEffect(() => {
     const timer = setInterval(async () => {
@@ -60,13 +85,16 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
       for (const quiz of quizzes) {
         if (quiz.isActive && quiz.deployedAt) {
           const elapsed = now - quiz.deployedAt;
-          if (elapsed >= 5 * 60 * 1000) {
+          if (elapsed >= 5 * 60 * 1000 && !autoStandDownInFlightRef.current.has(quiz.id)) {
+            autoStandDownInFlightRef.current.add(quiz.id);
             try {
               const updatedQuiz = { ...quiz, isActive: false };
-              await api.saveQuiz(updatedQuiz);
               setQuizzes(prev => prev.map(q => q.id === quiz.id ? updatedQuiz : q));
+              await api.saveQuiz(updatedQuiz);
             } catch (err) {
               console.error("Auto stand-down failed:", err);
+            } finally {
+              autoStandDownInFlightRef.current.delete(quiz.id);
             }
           }
         }
@@ -98,25 +126,9 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
               message: `Sync complete! Successfully synchronized ${result.successCount} assessment response(s) with the secure cloud network.`,
               type: "success"
             });
-            // Refresh submissions
-            const subData = await api.getSubmissions({ studentId: user.uid });
-            const subMap: Record<string, {
-              submitted: boolean;
-              score?: number;
-              total?: number;
-              gradedScore?: number;
-              gradedFeedback?: string;
-            }> = {};
-            subData.forEach(s => {
-              subMap[s.quizId] = {
-                submitted: true,
-                score: s.score,
-                total: s.totalMCQs,
-                gradedScore: s.gradedScore,
-                gradedFeedback: s.gradedFeedback
-              };
-            });
-            setSubmissions(subMap);
+            // Refresh current student's submissions after offline sync completes
+            const subData = await api.getSubmissions({ studentId: user.uid }, true);
+            applyStudentSubmissions(subData);
           } else {
             setSyncStatus({ syncing: false, message: null, type: null });
           }
@@ -147,97 +159,86 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
   useEffect(() => {
     let isMounted = true;
 
-    const refreshQuizzesAndSubmissions = async () => {
+    // 1. Lightweight Quiz Availability Check (runs every 15 seconds)
+    // Does NOT re-download all submissions on every tick; only checks active quizzes relevant to the student.
+    const checkQuizAvailability = async () => {
+      if (isPollingQuizzesRef.current) return;
+      isPollingQuizzesRef.current = true;
       try {
-        const [qData, subData] = await Promise.all([
-          api.getQuizzes(),
-          api.getSubmissions({ studentId: user.uid })
+        const availableQuizzes = await api.getAvailableQuizzesForStudent(userRef.current.sections);
+        if (!isMounted) return;
+
+        // Detect if a quiz was newly started or re-deployed
+        let hasNewlyDeployedQuiz = false;
+        const nextDeployments = new Map<string, number | undefined>();
+        for (const q of availableQuizzes) {
+          nextDeployments.set(q.id, q.deployedAt);
+          if (
+            !knownQuizDeploymentsRef.current.has(q.id) ||
+            knownQuizDeploymentsRef.current.get(q.id) !== q.deployedAt
+          ) {
+            hasNewlyDeployedQuiz = true;
+          }
+        }
+        knownQuizDeploymentsRef.current = nextDeployments;
+
+        setQuizzes(availableQuizzes);
+
+        // Only refresh student submissions if a quiz was newly deployed/re-deployed
+        if (hasNewlyDeployedQuiz) {
+          const subData = await api.getSubmissions({ studentId: user.uid });
+          if (isMounted) {
+            applyStudentSubmissions(subData);
+          }
+        }
+      } catch (err) {
+        console.error("StudentDash quiz availability polling error:", err);
+      } finally {
+        isPollingQuizzesRef.current = false;
+      }
+    };
+
+    // 2. Initial Data Fetch on Mount (fetches available quizzes, cached sections/professors, and current student's submissions)
+    const fetchInitialData = async () => {
+      try {
+        const [qData, sList, subData] = await Promise.all([
+          api.getAvailableQuizzesForStudent(userRef.current.sections),
+          api.getSections(),
+          api.getSubmissions({ studentId: user.uid }),
         ]);
+
+        if (!isMounted) return;
+
+        const initialDeployments = new Map<string, number | undefined>();
+        qData.forEach(q => initialDeployments.set(q.id, q.deployedAt));
+        knownQuizDeploymentsRef.current = initialDeployments;
+
+        let uList: UserProfile[] = [];
+        try {
+          const retrievedProfs = await api.getProfessors();
+          if (retrievedProfs && isMounted) uList = retrievedProfs;
+        } catch (err) {
+          console.warn("StudentDash: getProfessors list query limited or unauthorized: ", err);
+        }
+
         if (!isMounted) return;
 
         setQuizzes(qData);
-
-        const quizIds = new Set(qData.map(q => q.id));
-        const filteredSubData = subData.filter(sub => quizIds.has(sub.quizId));
-
-        const subMap: Record<string, {
-          submitted: boolean;
-          score?: number;
-          total?: number;
-          gradedScore?: number;
-          gradedFeedback?: string;
-        }> = {};
-        filteredSubData.forEach(s => {
-          subMap[s.quizId] = {
-            submitted: true,
-            score: s.score,
-            total: s.totalMCQs,
-            gradedScore: s.gradedScore,
-            gradedFeedback: s.gradedFeedback
-          };
-        });
-        setSubmissions(subMap);
+        setSections(sList);
+        setAllUsers(uList);
+        setAllSubmissions([]);
+        applyStudentSubmissions(subData);
       } catch (err) {
-        console.error("StudentDash polling error:", err);
+        console.error("StudentDash initial data load error:", err);
       }
     };
 
-    const fetchData = async () => {
-      // 1. Fetch mandatory student-specific records securely
-      const [qData, sList, subData] = await Promise.all([
-        api.getQuizzes(),
-        api.getSections(),
-        api.getSubmissions({ studentId: user.uid }),
-      ]);
+    fetchInitialData();
 
-      if (!isMounted) return;
-
-      // 2. Safely attempt to fetch professor profiles only (publicly readable/listable)
-      let uList: UserProfile[] = [];
-      try {
-        const retrievedProfs = await api.getProfessors();
-        if (retrievedProfs && isMounted) uList = retrievedProfs;
-      } catch (err) {
-        console.warn("StudentDash: getProfessors list query limited or unauthorized: ", err);
-      }
-
-      // 3. Class average statistics calculation is restricted for security. Set empty array.
-      const allSubList: Submission[] = [];
-      
-      const quizIds = new Set(qData.map(q => q.id));
-      const filteredAllSubList = allSubList.filter(sub => quizIds.has(sub.quizId));
-      const filteredSubData = subData.filter(sub => quizIds.has(sub.quizId));
-
-      setQuizzes(qData);
-      setSections(sList);
-      setAllUsers(uList);
-      setAllSubmissions(filteredAllSubList);
-
-      const subMap: Record<string, {
-        submitted: boolean;
-        score?: number;
-        total?: number;
-        gradedScore?: number;
-        gradedFeedback?: string;
-      }> = {};
-      filteredSubData.forEach(s => {
-        subMap[s.quizId] = {
-          submitted: true,
-          score: s.score,
-          total: s.totalMCQs,
-          gradedScore: s.gradedScore,
-          gradedFeedback: s.gradedFeedback
-        };
-      });
-      setSubmissions(subMap);
-    };
-
-    fetchData();
-
-    // Poll for quiz deployments and updates every 2.5 seconds
+    // Poll for quiz availability and status changes every 15 seconds
     const pollInterval = setInterval(() => {
-      refreshQuizzesAndSubmissions();
-    }, 2500);
+      checkQuizAvailability();
+    }, 15000);
 
     return () => {
       isMounted = false;
