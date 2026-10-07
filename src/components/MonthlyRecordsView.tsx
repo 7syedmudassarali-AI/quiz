@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import * as XLSX from "xlsx";
-import { api } from "../lib/api";
+import { api, calculateEarnedQuizScore } from "../lib/api";
 import { Quiz, Submission, UserProfile, Section } from "../types";
 import { 
   CalendarCheck, 
@@ -77,8 +77,26 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
         api.getUsers(forceRefresh),
         api.getSections(forceRefresh)
       ]);
-      const activeQuizIdSet = new Set(qList.map(q => q.id));
-      const validSubmissions = sList.filter(s => activeQuizIdSet.has(s.quizId));
+      const activeQuizMap = new Map(qList.map(q => [q.id, q]));
+      const validSubmissions = sList
+        .filter(s => activeQuizMap.has(s.quizId))
+        .map(s => {
+          const realViolations = (s.violations || []).filter(
+            v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
+          );
+          if (realViolations.length === 0 && (s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+            const quiz = activeQuizMap.get(s.quizId);
+            const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+            if (earnedScore > 0) {
+              return {
+                ...s,
+                score: earnedScore,
+                totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
+              };
+            }
+          }
+          return s;
+        });
       setQuizzes(qList);
       setSubmissions(validSubmissions);
       setUsers(uList);

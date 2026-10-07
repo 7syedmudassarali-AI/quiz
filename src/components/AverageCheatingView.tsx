@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { api } from "../lib/api";
+import { api, calculateEarnedQuizScore } from "../lib/api";
 import { Quiz, Submission, UserProfile, Section } from "../types";
 import { 
   ShieldAlert, 
@@ -67,7 +67,27 @@ export default function AverageCheatingView({ currentUser }: Props) {
       ]);
       // Only retain submissions for quizzes that currently exist in the professor panel (stand-down quizzes are kept; deleted quizzes are excluded)
       const existingQuizMap = new Map(qList.map(q => [q.id, q]));
-      const validSubList = subList.filter(s => existingQuizMap.has(s.quizId));
+      const validSubList = subList
+        .filter(s => existingQuizMap.has(s.quizId))
+        .map(s => {
+          const realViolations = (s.violations || []).filter(
+            v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
+          );
+          if (realViolations.length === 0 && (s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+            const quiz = existingQuizMap.get(s.quizId);
+            const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+            if (earnedScore > 0) {
+              const healed: Submission = {
+                ...s,
+                score: earnedScore,
+                totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
+              };
+              api.saveSubmission(healed).catch(err => console.warn("Failed to persist healed score:", err));
+              return healed;
+            }
+          }
+          return s;
+        });
 
       setQuizzes(qList);
       setSections(sList);
@@ -85,8 +105,25 @@ export default function AverageCheatingView({ currentUser }: Props) {
     try {
       const subList = await api.getSubmissions({ professorId: isAdmin ? undefined : currentUser.uid });
       setAllSubmissions(prev => {
-        const currentQuizIds = new Set(quizzes.map(q => q.id));
-        return currentQuizIds.size > 0 ? subList.filter(s => currentQuizIds.has(s.quizId)) : subList;
+        const quizMap = new Map(quizzes.map(q => [q.id, q]));
+        const filtered = quizMap.size > 0 ? subList.filter(s => quizMap.has(s.quizId)) : subList;
+        return filtered.map(s => {
+          const realViolations = (s.violations || []).filter(
+            v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
+          );
+          if (realViolations.length === 0 && (s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+            const quiz = quizMap.get(s.quizId);
+            const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+            if (earnedScore > 0) {
+              return {
+                ...s,
+                score: earnedScore,
+                totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
+              };
+            }
+          }
+          return s;
+        });
       });
     } catch (err) {
       console.warn("AverageCheatingView periodic poll failed:", err);
@@ -110,14 +147,27 @@ export default function AverageCheatingView({ currentUser }: Props) {
     try {
       const sub = allSubmissions.find(s => s.id === subId);
       if (!sub) return;
+
+      let quiz = quizzes.find(q => q.id === sub.quizId) || null;
+      if (!quiz) {
+        quiz = await api.getQuiz(sub.quizId);
+      }
+
+      const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, sub.answers);
+      const restoredScore = quiz ? earnedScore : (sub.score || 0);
+      const restoredTotal = totalMarks > 0 ? totalMarks : sub.totalMCQs;
+
       const updatedSubmission: Submission = {
         ...sub,
+        score: restoredScore,
+        totalMCQs: restoredTotal,
+        gradedScore: sub.gradedScore !== undefined && sub.gradedScore > 0 ? sub.gradedScore : undefined,
         violations: []
       };
       await api.saveSubmission(updatedSubmission);
       setAllSubmissions(prev => prev.map(s => s.id === subId ? updatedSubmission : s));
       setIsClearingBreachSubmissionId(null);
-      showToast("Candidate's breach violations pardoned successfully");
+      showToast(`Candidate's breach violations pardoned — ${restoredScore}${restoredTotal ? ` / ${restoredTotal}` : ""} marks restored`);
     } catch (err) {
       console.error("Failed to clear breaches:", err);
       showToast("Failed to pardon breaches", "error");

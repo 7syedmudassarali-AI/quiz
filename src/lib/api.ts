@@ -1596,3 +1596,37 @@ export function getDynamicAccessCode(quizId: string, deployedAt?: number, _curre
   const codeVal = (hash % 900) + 100;
   return codeVal.toString();
 }
+
+export function calculateEarnedQuizScore(
+  quiz: Quiz | undefined | null,
+  answers: Record<string, string> | undefined | null
+): { score: number; totalMarks: number } {
+  let score = 0;
+  let totalMarks = 0;
+  if (!quiz || !Array.isArray(quiz.questions)) {
+    return { score: 0, totalMarks: 0 };
+  }
+  const ansMap = answers || {};
+  quiz.questions.forEach(q => {
+    const qMarks = q.type === "mcq" ? 1 : (q.marks ?? 2);
+    totalMarks += qMarks;
+
+    if (q.type === "mcq") {
+      const studentAnswer = ansMap[q.id];
+      const correctOptIndex = q.correctOption;
+      const correctValue =
+        q.options && correctOptIndex !== undefined
+          ? q.options[correctOptIndex]
+          : q.correctAnswer ?? null;
+
+      if (
+        studentAnswer !== undefined &&
+        correctValue !== null &&
+        studentAnswer === correctValue
+      ) {
+        score += qMarks;
+      }
+    }
+  });
+  return { score, totalMarks };
+}

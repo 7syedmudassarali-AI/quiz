@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { api, getDynamicAccessCode } from "../lib/api";
+import { api, getDynamicAccessCode, calculateEarnedQuizScore } from "../lib/api";
 import { UserProfile, Quiz, Question, QuestionType, Submission, Section, AccessPermissions, NavTab } from "../types";
 import { 
   Plus, 
@@ -117,8 +117,28 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
       ]);
       setAccessPermissions(perms);
       
-      const quizIds = new Set(qData.map(q => q.id));
-      const filteredSubList = subList.filter(sub => quizIds.has(sub.quizId));
+      const quizMap = new Map(qData.map(q => [q.id, q]));
+      const filteredSubList = subList
+        .filter(sub => quizMap.has(sub.quizId))
+        .map(s => {
+          const realViolations = (s.violations || []).filter(
+            v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
+          );
+          if (realViolations.length === 0 && (s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+            const quiz = quizMap.get(s.quizId);
+            const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+            if (earnedScore > 0) {
+              const healed: Submission = {
+                ...s,
+                score: earnedScore,
+                totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
+              };
+              api.saveSubmission(healed).catch(err => console.warn("Failed to persist healed score:", err));
+              return healed;
+            }
+          }
+          return s;
+        });
 
       // Calculate and update sectionAverages for each quiz if they changed
       for (const quiz of qData) {
@@ -214,11 +234,26 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
     try {
       const sub = allSubmissions.find(s => s.id === subId);
       if (!sub) return;
+
+      let quiz = quizzes.find(q => q.id === sub.quizId) || null;
+      if (!quiz) {
+        quiz = await api.getQuiz(sub.quizId);
+      }
+
+      const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, sub.answers);
+      const restoredScore = quiz ? earnedScore : (sub.score || 0);
+      const restoredTotal = totalMarks > 0 ? totalMarks : sub.totalMCQs;
+
       const updatedSubmission: Submission = {
         ...sub,
-        violations: [] // Clear infractions/violations completely
+        score: restoredScore,
+        totalMCQs: restoredTotal,
+        gradedScore: sub.gradedScore !== undefined && sub.gradedScore > 0 ? sub.gradedScore : undefined,
+        violations: [] // Clear infractions/violations completely and restore earned marks
       };
       await api.saveSubmission(updatedSubmission);
+      setSubmissions(prev => prev.map(s => s.id === subId ? updatedSubmission : s));
+      setAllSubmissions(prev => prev.map(s => s.id === subId ? updatedSubmission : s));
       await loadData();
       setIsClearingBreachSubmissionId(null);
     } catch (err) {

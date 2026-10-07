@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { UserProfile, Quiz, Section, Submission, NavTab } from "../types";
-import { api } from "../lib/api";
+import { api, calculateEarnedQuizScore } from "../lib/api";
 import { 
   Award, 
   Search, 
@@ -56,32 +56,58 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
 
       const existingQuizIdSet = new Set(quizData.map(q => q.id));
 
+      const quizMap = new Map(quizData.map(q => [q.id, q]));
+      const ensureRestoredScore = (s: Submission): Submission => {
+        const realViolations = (s.violations || []).filter(
+          v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
+        );
+        if (realViolations.length === 0 && (s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+          const quiz = quizMap.get(s.quizId);
+          const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+          if (earnedScore > 0) {
+            return {
+              ...s,
+              score: earnedScore,
+              totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
+            };
+          }
+        }
+        return s;
+      };
+
       if (currentUser.role === "student") {
         const [studentSubs, allSubs] = await Promise.all([
           api.getSubmissions({ studentId: currentUser.uid }),
           api.getSubmissions()
         ]);
-        const validAllSubs = allSubs.filter((s: Submission) => existingQuizIdSet.has(s.quizId));
+        const validAllSubs = allSubs
+          .filter((s: Submission) => existingQuizIdSet.has(s.quizId))
+          .map(ensureRestoredScore);
         setAllSubmissions(validAllSubs);
 
         const subMap: Record<string, any> = {};
-        studentSubs.filter((sub: Submission) => existingQuizIdSet.has(sub.quizId)).forEach((sub: Submission) => {
-          subMap[sub.quizId] = {
-            submitted: true,
-            score: sub.score,
-            total: sub.total,
-            gradedScore: sub.gradedScore,
-            gradedFeedback: sub.gradedFeedback,
-            submittedAt: sub.submittedAt
-          };
-        });
+        studentSubs
+          .filter((sub: Submission) => existingQuizIdSet.has(sub.quizId))
+          .map(ensureRestoredScore)
+          .forEach((sub: Submission) => {
+            subMap[sub.quizId] = {
+              submitted: true,
+              score: sub.score,
+              total: sub.total || sub.totalMCQs,
+              gradedScore: sub.gradedScore,
+              gradedFeedback: sub.gradedFeedback,
+              submittedAt: sub.submittedAt
+            };
+          });
         setSubmissions(subMap);
       } else {
         // Professor or Admin
         const allSubs = await api.getSubmissions(
           currentUser.role === "professor" ? { professorId: currentUser.uid } : undefined
         );
-        const validAllSubs = allSubs.filter((s: Submission) => existingQuizIdSet.has(s.quizId));
+        const validAllSubs = allSubs
+          .filter((s: Submission) => existingQuizIdSet.has(s.quizId))
+          .map(ensureRestoredScore);
         setAllSubmissions(validAllSubs);
       }
     } catch (err) {

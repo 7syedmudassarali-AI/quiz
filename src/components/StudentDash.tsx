@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { api, getDynamicAccessCode } from "../lib/api";
+import { api, getDynamicAccessCode, calculateEarnedQuizScore } from "../lib/api";
 import { offlineStorage } from "../lib/offlineStorage";
 import { UserProfile, Quiz, Section, Submission, NavTab } from "../types";
 import { 
@@ -57,7 +57,8 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
   const knownQuizDeploymentsRef = useRef<Map<string, number | undefined>>(new Map());
   const autoStandDownInFlightRef = useRef<Set<string>>(new Set());
 
-  const applyStudentSubmissions = (subData: Submission[]) => {
+  const applyStudentSubmissions = (subData: Submission[], currentQuizzes: Quiz[] = quizzes) => {
+    const quizMap = new Map(currentQuizzes.map(q => [q.id, q]));
     const subMap: Record<string, {
       submitted: boolean;
       score?: number;
@@ -66,10 +67,25 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
       gradedFeedback?: string;
     }> = {};
     subData.forEach(s => {
+      let resolvedScore = s.score;
+      let resolvedTotal = s.totalMCQs;
+      const realViolations = (s.violations || []).filter(
+        v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
+      );
+      if (realViolations.length === 0 && (resolvedScore === 0 || resolvedScore === undefined) && s.gradedScore === undefined) {
+        const quiz = quizMap.get(s.quizId);
+        if (quiz) {
+          const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+          if (earnedScore > 0) {
+            resolvedScore = earnedScore;
+            resolvedTotal = totalMarks > 0 ? totalMarks : resolvedTotal;
+          }
+        }
+      }
       subMap[s.quizId] = {
         submitted: true,
-        score: s.score,
-        total: s.totalMCQs,
+        score: resolvedScore,
+        total: resolvedTotal,
         gradedScore: s.gradedScore,
         gradedFeedback: s.gradedFeedback
       };
@@ -188,7 +204,7 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
         if (hasNewlyDeployedQuiz) {
           const subData = await api.getSubmissions({ studentId: user.uid });
           if (isMounted) {
-            applyStudentSubmissions(subData);
+            applyStudentSubmissions(subData, availableQuizzes);
           }
         }
       } catch (err) {
@@ -227,7 +243,7 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
         setSections(sList);
         setAllUsers(uList);
         setAllSubmissions([]);
-        applyStudentSubmissions(subData);
+        applyStudentSubmissions(subData, qData);
       } catch (err) {
         console.error("StudentDash initial data load error:", err);
       }
