@@ -305,9 +305,10 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
       let isCodeValid = false;
       if (latestQuiz.isActive && latestQuiz.deployedAt) {
         const now = Date.now();
+        const isWithinFiveMinWindow = (now - latestQuiz.deployedAt) < 5 * 60 * 1000;
         const codeCurrent = getDynamicAccessCode(latestQuiz.id, latestQuiz.deployedAt, now);
         
-        if (entered === codeCurrent) {
+        if (isWithinFiveMinWindow && entered === codeCurrent) {
           isCodeValid = true;
         }
       } else {
@@ -639,14 +640,15 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
               <div className="flex items-center justify-between border border-neutral-800 bg-neutral-900 p-4 rounded-2xl mb-6">
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-white animate-spin-slow" />
-                  <span className="text-[10px] text-neutral-400 uppercase tracking-wider font-bold">Key Rotation Countdown</span>
+                  <span className="text-[10px] text-neutral-400 uppercase tracking-wider font-bold">Key Validity Countdown (5m Auto-Off)</span>
                 </div>
                 <div className="font-mono text-sm font-black">
                   {(() => {
-                    const elapsed = currentTime - (verifyingQuiz.deployedAt || 0);
-                    const secondsRemaining = 60 - Math.floor((elapsed % 60000) / 1000);
+                    const remaining = Math.max(0, 5 * 60 * 1000 - (currentTime - (verifyingQuiz.deployedAt || 0)));
+                    const mins = Math.floor(remaining / 60000);
+                    const secs = Math.floor((remaining % 60000) / 1000);
                     return (
-                      <span className="text-white">00:{secondsRemaining < 10 ? `0${secondsRemaining}` : secondsRemaining}</span>
+                      <span className="text-white">{mins.toString().padStart(2, '0')}:{secs.toString().padStart(2, '0')}</span>
                     );
                   })()}
                 </div>

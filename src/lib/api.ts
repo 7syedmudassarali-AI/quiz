@@ -1578,28 +1578,21 @@ export const api = {
   invalidateSectionsCache
 };
 
-export function getDynamicAccessCode(quizId: string, deployedAt?: number, currentTime?: number): string {
+export function getDynamicAccessCode(quizId: string, deployedAt?: number, _currentTime?: number): string {
   if (!deployedAt) return "";
-  const t = currentTime || Date.now();
-  const elapsedMinutes = Math.floor((t - deployedAt) / 60000);
-  const minuteIndex = Math.max(0, elapsedMinutes);
   
-  // Combined seed string
-  const seedStr = `${quizId}_minute_${minuteIndex}`;
+  // Combined seed string tied to the deployment timestamp (valid for the 5-minute deployment window, changes on re-deploy)
+  const seedStr = `${quizId}_deploy_${deployedAt}`;
   
-  // Polynomial rolling hash to disperse input
-  let hash = 0;
-  const p = 31;
-  const m = 1e9 + 9;
+  // FNV-1a 32-bit hash with avalanche mixing for uniform dispersion
+  let hash = 2166136261;
   for (let i = 0; i < seedStr.length; i++) {
-    hash = (hash * p + seedStr.charCodeAt(i)) % m;
+    hash ^= seedStr.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
   }
-  
-  // Complete dispersion using sine fractional multiplication
-  const x = Math.sin(hash) * 10000;
-  const randFraction = x - Math.floor(x);
+  hash = (hash ^ (hash >>> 16)) >>> 0;
   
   // Generate a random-looking 3-digit number from 100 to 999
-  const codeVal = Math.floor(randFraction * 900) + 100;
+  const codeVal = (hash % 900) + 100;
   return codeVal.toString();
 }

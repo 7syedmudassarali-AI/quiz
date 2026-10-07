@@ -552,10 +552,26 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
   const toggleQuizStatus = async (quiz: Quiz) => {
     try {
       const isNowActive = !quiz.isActive;
+      let nextDeployedAt: number | undefined = undefined;
+      let nextAccessCode = quiz.accessCode;
+
+      if (isNowActive) {
+        const previousKey = quiz.deployedAt
+          ? getDynamicAccessCode(quiz.id, quiz.deployedAt)
+          : (quiz.accessCode || "");
+        nextDeployedAt = Date.now();
+        // Ensure re-deploying always produces a fresh key distinct from the previous deployment
+        while (getDynamicAccessCode(quiz.id, nextDeployedAt) === previousKey) {
+          nextDeployedAt += 1;
+        }
+        nextAccessCode = getDynamicAccessCode(quiz.id, nextDeployedAt);
+      }
+
       const updatedQuiz = { 
         ...quiz, 
         isActive: isNowActive, 
-        deployedAt: isNowActive ? Date.now() : undefined 
+        deployedAt: nextDeployedAt,
+        accessCode: nextAccessCode
       };
       await api.saveQuiz(updatedQuiz);
       await loadData();
@@ -791,11 +807,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 {quiz.isActive && quiz.deployedAt && (
                   <span className="text-[10px] font-mono text-white font-bold flex items-center gap-1 mt-1 bg-white/10 px-2 py-0.5 rounded border border-white/20 w-fit">
                     <Lock className="w-3 h-3 text-white animate-pulse" />
-                    Key: {getDynamicAccessCode(quiz.id, quiz.deployedAt, currentTime)} ({(() => {
-                      const elapsed = currentTime - (quiz.deployedAt || 0);
-                      const secondsRemaining = 60 - Math.floor((elapsed % 60000) / 1000);
-                      return `${secondsRemaining}s`;
-                    })()})
+                    Key: {getDynamicAccessCode(quiz.id, quiz.deployedAt)} (Valid 5m)
                   </span>
                 )}
               </div>

@@ -50,6 +50,7 @@ export interface Quiz {
   deployedAt?: number; // Timestamp of when the quiz was deployed (active)
   sectionAverages?: Record<string, number>; // Section-wise average points
   enableAudioMonitoring?: boolean; // Anti-cheating: browser-side audio/voice activity detection
+  allowVirtualMachine?: boolean; // SEB policy: whether execution inside a Virtual Machine is permitted (default false)
 }
 
 export interface Submission {
