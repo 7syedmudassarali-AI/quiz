@@ -57,6 +57,8 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
   // Batch Email Modal State
   const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const [batchTargetSection, setBatchTargetSection] = useState<string>("all");
+  const [batchRemarks, setBatchRemarks] = useState<string>("");
   const [batchSending, setBatchSending] = useState(false);
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number; sent: number; failed: number }>({ current: 0, total: 0, sent: 0, failed: 0 });
   const [batchLogs, setBatchLogs] = useState<Array<{ student: string; email: string; status: "success" | "error"; msg?: string }>>([]);
@@ -134,7 +136,8 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
     if (isProfessor) {
       return sections.filter(s => profSectionSet.has(s.id.trim().toLowerCase()) || profSectionSet.has(s.name.trim().toLowerCase()));
     }
-    return sections.filter(s => s.adminUid === currentUser.uid);
+    const adminSecs = sections.filter(s => s.adminUid === currentUser.uid);
+    return adminSecs.length > 0 ? adminSecs : sections;
   }, [sections, isSuperAdmin, isProfessor, profSectionSet, currentUser.uid]);
 
   const visibleSectionIds = useMemo(() => new Set(visibleSections.map(s => s.id)), [visibleSections]);
@@ -207,12 +210,46 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
   // Helper map from section ID to section display Name
   const sectionIdToNameMap = useMemo(() => {
     const map = new Map<string, string>();
+    sections.forEach(s => {
+      map.set(s.id, s.name);
+      map.set(s.id.trim().toLowerCase(), s.name);
+      map.set(s.name, s.name);
+      map.set(s.name.trim().toLowerCase(), s.name);
+    });
     visibleSections.forEach(s => {
       map.set(s.id, s.name);
+      map.set(s.id.trim().toLowerCase(), s.name);
       map.set(s.name, s.name);
+      map.set(s.name.trim().toLowerCase(), s.name);
     });
     return map;
-  }, [visibleSections]);
+  }, [sections, visibleSections]);
+
+  // Helper to check if a student's sections match a given section ID or Name filter
+  const studentMatchesSection = (stuSections: string[], filterVal: string) => {
+    if (!filterVal || filterVal === "all") return true;
+    const filterNorm = filterVal.trim().toLowerCase();
+    const matchedSection = sections.find(
+      sec =>
+        sec.id === filterVal ||
+        sec.id.trim().toLowerCase() === filterNorm ||
+        sec.name.trim().toLowerCase() === filterNorm
+    );
+    return (stuSections || []).some(s => {
+      const sNorm = s.trim().toLowerCase();
+      const mappedName = (sectionIdToNameMap.get(s) || sectionIdToNameMap.get(sNorm) || s).trim().toLowerCase();
+      if (s === filterVal || sNorm === filterNorm || mappedName === filterNorm) return true;
+      if (matchedSection) {
+        return (
+          s === matchedSection.id ||
+          sNorm === matchedSection.id.trim().toLowerCase() ||
+          sNorm === matchedSection.name.trim().toLowerCase() ||
+          mappedName === matchedSection.name.trim().toLowerCase()
+        );
+      }
+      return false;
+    });
+  };
 
   // 1. Calculate Section Performance Matrix
   const sectionMetrics = useMemo(() => {
@@ -294,7 +331,13 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
   // Filter section metrics by search / section filter
   const filteredSectionMetrics = sectionMetrics.filter(sec => {
     const matchesSearch = sec.sectionName.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter = selectedSectionFilter === "all" || sec.sectionName === selectedSectionFilter || sec.sectionId === selectedSectionFilter;
+    const filterNorm = selectedSectionFilter.trim().toLowerCase();
+    const matchesFilter =
+      selectedSectionFilter === "all" ||
+      sec.sectionId === selectedSectionFilter ||
+      sec.sectionName === selectedSectionFilter ||
+      sec.sectionId.trim().toLowerCase() === filterNorm ||
+      sec.sectionName.trim().toLowerCase() === filterNorm;
     return matchesSearch && matchesFilter;
   });
 
@@ -339,14 +382,34 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
   });
 
   const filteredStudentSummaries = enrolledStudentSummaries.filter(stu => {
-    const matchesSearch = 
-      stu.displayName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      stu.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      stu.sections.some(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
-    
-    const matchesFilter = selectedSectionFilter === "all" || stu.sections.includes(selectedSectionFilter);
+    const q = searchQuery.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      stu.displayName.toLowerCase().includes(q) ||
+      stu.email.toLowerCase().includes(q) ||
+      stu.sections.some(s => {
+        const displayName = sectionIdToNameMap.get(s) || sectionIdToNameMap.get(s.trim().toLowerCase()) || s;
+        return s.toLowerCase().includes(q) || displayName.toLowerCase().includes(q);
+      });
+
+    const matchesFilter = studentMatchesSection(stu.sections, selectedSectionFilter);
 
     return matchesSearch && matchesFilter;
+  });
+
+  // Students targeted inside the Batch Email Modal (supports All Sections or specific Section)
+  const batchTargetStudents = enrolledStudentSummaries.filter(stu => {
+    const matchesSection = studentMatchesSection(stu.sections, batchTargetSection);
+    const q = searchQuery.toLowerCase().trim();
+    const matchesSearch =
+      !q ||
+      stu.displayName.toLowerCase().includes(q) ||
+      stu.email.toLowerCase().includes(q) ||
+      stu.sections.some(s => {
+        const displayName = sectionIdToNameMap.get(s) || sectionIdToNameMap.get(s.trim().toLowerCase()) || s;
+        return s.toLowerCase().includes(q) || displayName.toLowerCase().includes(q);
+      });
+    return matchesSection && matchesSearch;
   });
 
   // Helper to build email payload for a student
@@ -440,8 +503,16 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
     }
   };
 
+  const handleOpenBatchModal = (targetSectionId?: string) => {
+    setBatchTargetSection(targetSectionId !== undefined ? targetSectionId : selectedSectionFilter);
+    setBatchRemarks("");
+    setBatchProgress({ current: 0, total: 0, sent: 0, failed: 0 });
+    setBatchLogs([]);
+    setBatchModalOpen(true);
+  };
+
   const handleBatchSend = async () => {
-    const eligible = filteredStudentSummaries.filter(s => s.email && s.email.includes("@"));
+    const eligible = batchTargetStudents.filter(s => s.email && s.email.includes("@"));
     if (eligible.length === 0) return;
 
     setBatchSending(true);
@@ -452,7 +523,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
       const stu = eligible[i];
       setBatchProgress(prev => ({ ...prev, current: i + 1 }));
       try {
-        const payload = buildStudentReportPayload(stu);
+        const payload = buildStudentReportPayload(stu, batchRemarks);
         const res = await api.sendStudentMonthlyReport(payload);
         if (res.success) {
           setBatchProgress(prev => ({ ...prev, sent: prev.sent + 1 }));
@@ -688,12 +759,17 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
           <select
             value={selectedSectionFilter}
             onChange={(e) => setSelectedSectionFilter(e.target.value)}
-            className="bg-neutral-900 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-white font-medium"
+            className="bg-neutral-900 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-white font-medium cursor-pointer"
           >
-            <option value="all">All Sections</option>
-            {visibleSections.map((s) => (
-              <option key={s.id} value={s.name}>{s.name}</option>
-            ))}
+            <option value="all">All Sections ({enrolledStudentSummaries.length})</option>
+            {visibleSections.map((s) => {
+              const secStudentCount = enrolledStudentSummaries.filter(stu => studentMatchesSection(stu.sections, s.id)).length;
+              return (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({secStudentCount})
+                </option>
+              );
+            })}
           </select>
         </div>
       </div>
@@ -779,13 +855,24 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                           </td>
 
                           <td className="py-4 px-4 text-right">
-                            <button
-                              onClick={() => setExpandedSectionId(isExpanded ? null : sec.sectionId)}
-                              className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-white font-bold rounded-lg text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer border border-neutral-700"
-                            >
-                              <span>{sec.students.length} Students</span>
-                              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => handleOpenBatchModal(sec.sectionId)}
+                                disabled={sec.students.length === 0}
+                                className="px-3 py-1.5 bg-white hover:bg-neutral-200 disabled:opacity-40 text-black font-bold rounded-lg text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                                title={`Email report to all students in ${sec.sectionName}`}
+                              >
+                                <Mail className="w-3.5 h-3.5 text-black" />
+                                <span>Email Section</span>
+                              </button>
+                              <button
+                                onClick={() => setExpandedSectionId(isExpanded ? null : sec.sectionId)}
+                                className="px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 text-white font-bold rounded-lg text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer border border-neutral-700"
+                              >
+                                <span>{sec.students.length} Students</span>
+                                {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -799,19 +886,28 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
           {/* If a section is expanded, display its enrolled students below */}
           {expandedSectionId && (
             <div className="bg-neutral-900/90 border border-neutral-700 rounded-2xl p-6 space-y-4 shadow-xl">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800 pb-3">
                 <div className="flex items-center gap-2">
                   <GraduationCap className="w-5 h-5 text-white" />
                   <h3 className="font-bold text-white text-sm uppercase">
                     Enrolled Students in {sectionMetrics.find(s => s.sectionId === expandedSectionId)?.sectionName}
                   </h3>
                 </div>
-                <button
-                  onClick={() => setExpandedSectionId(null)}
-                  className="text-neutral-400 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <X className="w-4 h-4" /> Close
-                </button>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    onClick={() => handleOpenBatchModal(expandedSectionId)}
+                    className="px-3 py-1.5 bg-white hover:bg-neutral-200 text-black rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-black" />
+                    <span>Email All in Section</span>
+                  </button>
+                  <button
+                    onClick={() => setExpandedSectionId(null)}
+                    className="text-neutral-400 hover:text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" /> Close
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -821,6 +917,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                   </p>
                 ) : (
                   sectionMetrics.find(s => s.sectionId === expandedSectionId)?.students.map((stu) => {
+                    const summaryObj = enrolledStudentSummaries.find(s => s.uid === stu.uid);
                     return (
                       <div key={stu.uid} className="bg-black/80 border border-neutral-800 rounded-xl p-3.5 space-y-2">
                         <div className="flex items-center justify-between">
@@ -843,6 +940,15 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                               {stu.avgScorePct !== null ? `${stu.avgScorePct}%` : "None"}
                             </strong>
                           </span>
+                          {summaryObj && (
+                            <button
+                              onClick={() => handleOpenEmailModal(summaryObj)}
+                              className="px-2 py-1 bg-white hover:bg-neutral-200 text-black rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Mail className="w-3 h-3 text-black" />
+                              <span>Email</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
@@ -855,6 +961,21 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
       ) : (
         /* 2. Enrolled Students Aggregated Summary Table */
         <div className="bg-neutral-900/60 border border-neutral-800 rounded-2xl overflow-hidden shadow-sm">
+          {/* Batch Email Action Bar */}
+          <div className="p-4 border-b border-neutral-800 bg-neutral-950/60 flex items-center justify-end">
+            <button
+              onClick={() => handleOpenBatchModal(selectedSectionFilter)}
+              disabled={filteredStudentSummaries.length === 0}
+              className="px-4 py-2 bg-white hover:bg-neutral-200 disabled:opacity-50 text-black rounded-xl text-xs font-bold transition-all shadow-md inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Send className="w-3.5 h-3.5 text-black shrink-0" />
+              <span>
+                {selectedSectionFilter === "all"
+                  ? `Email Report to All Students (${filteredStudentSummaries.length})`
+                  : `Email Report to ${sectionIdToNameMap.get(selectedSectionFilter) || "Section"} (${filteredStudentSummaries.length})`}
+              </span>
+            </button>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
@@ -1315,14 +1436,53 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
             {/* Batch Modal Body */}
             <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 max-h-[60vh] overflow-y-auto flex-1">
+              {/* Target Section Selector inside Modal */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider">
+                  Select Target Section Scope
+                </label>
+                <select
+                  value={batchTargetSection}
+                  onChange={(e) => setBatchTargetSection(e.target.value)}
+                  disabled={batchSending}
+                  className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-white font-semibold cursor-pointer"
+                >
+                  <option value="all">All Sections ({enrolledStudentSummaries.length} Students)</option>
+                  {visibleSections.map((s) => {
+                    const secCount = enrolledStudentSummaries.filter(stu => studentMatchesSection(stu.sections, s.id)).length;
+                    return (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({secCount} Students)
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
               <div className="p-3.5 sm:p-4 bg-neutral-900 border border-neutral-800 rounded-xl space-y-1.5">
                 <p className="text-xs font-bold text-white flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-white shrink-0" />
-                  Target Recipients: {filteredStudentSummaries.length} Student Candidates
+                  Target Recipients: {batchTargetStudents.length} Student Candidate{batchTargetStudents.length !== 1 ? "s" : ""}{" "}
+                  ({batchTargetSection === "all" ? "All Sections" : sectionIdToNameMap.get(batchTargetSection) || batchTargetSection})
                 </p>
                 <p className="text-[11px] text-neutral-400 leading-relaxed">
                   Each student will receive their individual assessment performance, class average score, proctoring security breach count, and official final standing for {months[selectedMonth]} {selectedYear}.
                 </p>
+              </div>
+
+              {/* Optional Batch Remarks */}
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider">
+                  Faculty / Administration Remarks for Recipients (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={batchRemarks}
+                  onChange={(e) => setBatchRemarks(e.target.value)}
+                  disabled={batchSending}
+                  placeholder="Optional note to include in all dispatched monthly email reports..."
+                  className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-3 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white"
+                />
               </div>
 
               {batchSending && (
@@ -1379,7 +1539,7 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
 
               <button
                 onClick={handleBatchSend}
-                disabled={batchSending || filteredStudentSummaries.length === 0}
+                disabled={batchSending || batchTargetStudents.length === 0}
                 className="w-full sm:w-auto px-4 sm:px-5 py-2.5 bg-white hover:bg-neutral-200 disabled:opacity-50 text-black text-xs font-bold rounded-xl shadow-lg inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
                 {batchSending ? (
@@ -1390,7 +1550,9 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
                 ) : (
                   <>
                     <Send className="w-4 h-4 text-black" />
-                    <span>Send {filteredStudentSummaries.length} Student Reports</span>
+                    <span>
+                      Send {batchTargetStudents.length} Student Report{batchTargetStudents.length !== 1 ? "s" : ""}
+                    </span>
                   </>
                 )}
               </button>

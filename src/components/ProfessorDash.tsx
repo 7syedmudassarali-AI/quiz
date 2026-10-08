@@ -27,6 +27,7 @@ import {
   Image as ImageIcon,
   Search,
   FileCheck,
+  FileDown,
   Copy,
   Check,
   GraduationCap,
@@ -35,7 +36,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
-import { downloadQuizAnswerKey, downloadQuizReportPDF } from "../lib/exportUtils";
+import { downloadQuizAnswerKey, downloadQuizReportPDF, downloadQuizWordDocx } from "../lib/exportUtils";
 
 const safeFormatDate = (val: any, formatStr: string = "MMM d, yyyy • h:mm a") => {
   if (!val) return "N/A";
@@ -694,6 +695,10 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
     downloadQuizAnswerKey(quiz);
   };
 
+  const handleDownloadQuizWord = async (quiz: Quiz) => {
+    await downloadQuizWordDocx(quiz);
+  };
+
   const handleDownloadReport = async (quiz: Quiz) => {
     if (!isAdmin && !accessPermissions.allowProfessorReportPDFDownload) {
       setError("Access Restricted: Downloading Student Performance Report PDFs has been locked by the Administrator.");
@@ -737,7 +742,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-10">
+    <div className="max-w-7xl mx-auto space-y-10">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <h2 className="text-3xl font-bold text-slate-100 tracking-tight">Academic Oversight</h2>
@@ -810,12 +815,12 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         </motion.div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {quizzes.map(quiz => (
           <motion.div
             layoutId={quiz.id}
             key={quiz.id}
-            className="bg-slate-900 rounded-2xl border border-slate-800 p-6 hover:border-slate-700 transition-all flex flex-col group relative overflow-hidden"
+            className="bg-slate-900 rounded-2xl border border-slate-800 p-7 hover:border-slate-700 transition-all flex flex-col group relative overflow-hidden"
           >
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 blur-3xl -mr-16 -mt-16 rounded-full group-hover:bg-white/10 transition-colors"></div>
             
@@ -921,10 +926,10 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 </div>
               </div>
               
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
                 <button
                   onClick={() => toggleQuizStatus(quiz)}
-                  className={`flex-grow py-2.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all border cursor-pointer ${
+                  className={`flex-1 min-w-[120px] h-10 px-5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all border flex items-center justify-center whitespace-nowrap cursor-pointer ${
                     quiz.isActive 
                       ? 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700' 
                       : 'bg-white text-black border-white hover:bg-neutral-200 shadow-lg'
@@ -932,17 +937,17 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 >
                   {quiz.isActive ? 'STAND DOWN' : 'DEPLOY'}
                 </button>
-                <div className="flex gap-1">
+                <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
                   <button
                     onClick={() => handleEditClick(quiz)}
-                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all cursor-pointer"
+                    className="h-10 w-10 flex items-center justify-center shrink-0 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all cursor-pointer"
                     title="Edit Protocol"
                   >
                     <FileText className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => viewSubmissions(quiz)}
-                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all cursor-pointer"
+                    className="h-10 w-10 flex items-center justify-center shrink-0 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all cursor-pointer"
                     title="View Submissions"
                   >
                     <Eye className="w-4 h-4" />
@@ -952,14 +957,21 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                       setSelectedAnalyticsQuizId(quiz.id);
                       setIsSideMenuOpen(true);
                     }}
-                    className="p-2.5 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-white hover:border-neutral-500 transition-all cursor-pointer"
+                    className="h-10 w-10 flex items-center justify-center shrink-0 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-white hover:border-neutral-500 transition-all cursor-pointer"
                     title="Integrity & Section Stats"
                   >
                     <ShieldAlert className="w-4 h-4 text-white" />
                   </button>
                   <button
+                    onClick={() => handleDownloadQuizWord(quiz)}
+                    className="h-10 w-10 flex items-center justify-center shrink-0 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-white hover:border-neutral-500 transition-all cursor-pointer"
+                    title="Download Unsolved Quiz (Word .docx)"
+                  >
+                    <FileDown className="w-4 h-4 text-white" />
+                  </button>
+                  <button
                     onClick={() => handleDownloadAnswerKey(quiz)}
-                    className={`p-2.5 rounded-lg border transition-all cursor-pointer ${
+                    className={`h-10 w-10 flex items-center justify-center shrink-0 rounded-lg border transition-all cursor-pointer ${
                       !isAdmin && !accessPermissions.allowProfessorAnswerKeyDownload
                         ? "bg-slate-900 border-neutral-700 text-neutral-500 hover:border-neutral-500"
                         : "bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700 hover:text-white hover:border-neutral-500"
@@ -978,7 +990,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                   </button>
                   <button
                     onClick={() => handleDownloadReport(quiz)}
-                    className={`p-2.5 rounded-lg border transition-all ${
+                    className={`h-10 w-10 flex items-center justify-center shrink-0 rounded-lg border transition-all cursor-pointer ${
                       !isAdmin && !accessPermissions.allowProfessorReportPDFDownload
                         ? "bg-slate-900 border-rose-500/30 text-rose-400/80 hover:border-rose-500/60"
                         : "bg-slate-800 text-slate-400 border-slate-700 hover:bg-slate-700 hover:text-slate-100"

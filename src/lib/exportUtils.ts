@@ -1,4 +1,13 @@
 import jsPDF from "jspdf";
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  convertInchesToTwip,
+} from "docx";
 import { format } from "date-fns";
 import { Quiz, Submission, UserProfile } from "../types";
 
@@ -511,5 +520,219 @@ export const downloadQuizAnswerKey = (quiz: Quiz) => {
   } catch (err) {
     console.error("Failed to download PDF answer key:", err);
     alert("Failed to generate PDF answer key document.");
+  }
+};
+
+export const downloadQuizWordDocx = async (quiz: Quiz) => {
+  try {
+    const sanitizedTitle = (quiz.title || "Quiz").replace(/[^a-zA-Z0-9_\-]/g, "_");
+    const totalMarks = quiz.questions.reduce(
+      (acc, q) => acc + (q.type === "mcq" ? 1 : q.marks ?? 2),
+      0
+    );
+
+    const headerBottomBorder = {
+      style: BorderStyle.SINGLE,
+      size: 12,
+      color: "1E293B",
+    };
+
+    const bodyChildren: Paragraph[] = [
+      // Centered "Quiz Team" header
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 80 },
+        children: [
+          new TextRun({
+            text: "Quiz Team",
+            bold: true,
+            size: 36, // 18pt
+            color: "0F172A",
+            font: "Calibri",
+          }),
+        ],
+      }),
+      // Centered Quiz Title directly below "Quiz Team"
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 80 },
+        children: [
+          new TextRun({
+            text: quiz.title || "Untitled Quiz",
+            bold: true,
+            size: 28, // 14pt
+            color: "1E293B",
+            font: "Calibri",
+          }),
+        ],
+      }),
+      // Subtitle with quiz metadata & bottom divider border
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 200 },
+        border: {
+          bottom: headerBottomBorder,
+        },
+        children: [
+          new TextRun({
+            text: `Duration: ${quiz.durationMinutes} Minutes   •   Total Marks: ${totalMarks}   •   Questions: ${quiz.questions.length}`,
+            size: 19, // 9.5pt
+            color: "475569",
+            font: "Calibri",
+          }),
+        ],
+      }),
+      // Candidate particulars bar
+      new Paragraph({
+        spacing: { before: 200, after: 200 },
+        children: [
+          new TextRun({
+            text: "Student Name: ___________________________     Registration No: _____________________     Section: __________",
+            bold: true,
+            size: 20, // 10pt
+            color: "1E293B",
+            font: "Calibri",
+          }),
+        ],
+      }),
+    ];
+
+    if (quiz.description && quiz.description.trim()) {
+      bodyChildren.push(
+        new Paragraph({
+          spacing: { before: 60, after: 200 },
+          children: [
+            new TextRun({
+              text: "Instructions: ",
+              bold: true,
+              italics: true,
+              size: 20,
+              color: "334155",
+              font: "Calibri",
+            }),
+            new TextRun({
+              text: quiz.description.trim(),
+              italics: true,
+              size: 20,
+              color: "334155",
+              font: "Calibri",
+            }),
+          ],
+        })
+      );
+    }
+
+    // Unsolved Questions & MCQs with options
+    quiz.questions.forEach((q, idx) => {
+      const marks = q.type === "mcq" ? 1 : q.marks ?? 2;
+      const marksLabel = `(${marks} ${marks === 1 ? "Mark" : "Marks"})`;
+
+      // Question text paragraph
+      bodyChildren.push(
+        new Paragraph({
+          spacing: { before: 220, after: 100 },
+          children: [
+            new TextRun({
+              text: `Q${idx + 1}. `,
+              bold: true,
+              size: 23, // 11.5pt
+              color: "0F172A",
+              font: "Calibri",
+            }),
+            new TextRun({
+              text: `${q.text} `,
+              bold: true,
+              size: 22, // 11pt
+              color: "0F172A",
+              font: "Calibri",
+            }),
+            new TextRun({
+              text: marksLabel,
+              bold: true,
+              size: 19,
+              color: "475569",
+              font: "Calibri",
+            }),
+          ],
+        })
+      );
+
+      // Unsolved MCQ Options
+      if (q.type === "mcq" && q.options && q.options.length > 0) {
+        q.options.forEach((opt, optIdx) => {
+          const optionLetter = String.fromCharCode(65 + optIdx);
+          bodyChildren.push(
+            new Paragraph({
+              indent: { left: convertInchesToTwip(0.35) },
+              spacing: { before: 50, after: 50 },
+              children: [
+                new TextRun({
+                  text: `◯   ${optionLetter})  `,
+                  bold: true,
+                  size: 21, // 10.5pt
+                  color: "1E293B",
+                  font: "Calibri",
+                }),
+                new TextRun({
+                  text: opt,
+                  size: 21, // 10.5pt
+                  color: "1E293B",
+                  font: "Calibri",
+                }),
+              ],
+            })
+          );
+        });
+      } else {
+        // Unsolved space for descriptive / code questions
+        for (let lineIdx = 0; lineIdx < 3; lineIdx++) {
+          bodyChildren.push(
+            new Paragraph({
+              indent: { left: convertInchesToTwip(0.35) },
+              spacing: { before: 80, after: 80 },
+              children: [
+                new TextRun({
+                  text: "__________________________________________________________________________________________",
+                  color: "94A3B8",
+                  size: 20,
+                  font: "Calibri",
+                }),
+              ],
+            })
+          );
+        }
+      }
+    });
+
+    const doc = new Document({
+      sections: [
+        {
+          properties: {
+            page: {
+              margin: {
+                top: convertInchesToTwip(0.6),
+                right: convertInchesToTwip(0.65),
+                bottom: convertInchesToTwip(0.6),
+                left: convertInchesToTwip(0.65),
+              },
+            },
+          },
+          children: bodyChildren,
+        },
+      ],
+    });
+
+    const blob = await Packer.toBlob(doc);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Quiz_${sanitizedTitle}.docx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    console.error("Failed to download Word (.docx) quiz:", err);
+    alert("Failed to generate Word (.docx) quiz document.");
   }
 };
