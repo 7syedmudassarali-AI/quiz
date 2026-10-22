@@ -1,10 +1,20 @@
 import { initializeApp, getApp, deleteApp } from "firebase/app";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail } from "firebase/auth";
+import { 
+  getAuth, 
+  createUserWithEmailAndPassword, 
+  signInWithEmailAndPassword, 
+  sendPasswordResetEmail,
+  GoogleAuthProvider,
+  signInWithPopup
+} from "firebase/auth";
 import { initializeFirestore } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
 export const db = initializeFirestore(app, {
     ignoreUndefinedProperties: true
 }, firebaseConfig.firestoreDatabaseId || undefined);
@@ -22,4 +32,10 @@ export const getSecondaryAuth = () => {
     return getAuth(secondaryApp);
 };
 
-export { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail };
+export { 
+  createUserWithEmailAndPassword, 
+  signInWithEmailAndPassword, 
+  sendPasswordResetEmail,
+  GoogleAuthProvider,
+  signInWithPopup
+};

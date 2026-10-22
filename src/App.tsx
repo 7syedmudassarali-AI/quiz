@@ -27,10 +27,18 @@ import { Loader2 } from "lucide-react";
 
 import AdminDash from "./components/AdminDash";
 import BroadcastPopupModal from "./components/BroadcastPopupModal";
+import DeveloperFooter from "./components/DeveloperFooter";
+import RoleSelection from "./components/RoleSelection";
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pendingRoleUser, setPendingRoleUser] = useState<{
+    uid: string;
+    email: string;
+    displayName: string;
+    photoURL?: string;
+  } | null>(null);
   const [view, setView] = useState<"dash" | "quiz">("dash");
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
 
@@ -78,7 +86,7 @@ export default function App() {
 
             if (!profile) {
               const emailLower = (firebaseUser.email || "").trim().toLowerCase();
-              const isAdminEmail = emailLower === "7syedmudassarali@gmail.com";
+              const isAdminEmail = emailLower === "7syedmudassarali@gmail.com" || emailLower === "syed.mudassaralishah13@gmail.com";
               
               if (isAdminEmail) {
                 // Auto-register admin if missing
@@ -93,9 +101,13 @@ export default function App() {
                 };
                 await api.saveUser(profile);
               } else {
-                console.warn("Access Denied: Record for user " + emailLower + " not found or has been deleted.");
-                await auth.signOut();
-                setUser(null);
+                // New user without role record: Let them choose their role (Professor or Student)
+                setPendingRoleUser({
+                  uid: firebaseUser.uid,
+                  email: emailLower,
+                  displayName: firebaseUser.displayName || emailLower.split("@")[0] || "User",
+                  photoURL: firebaseUser.photoURL || ""
+                });
                 setLoading(false);
                 return;
               }
@@ -109,6 +121,7 @@ export default function App() {
         setLoading(false);
       } else {
         setUser(null);
+        setPendingRoleUser(null);
         setLoading(false);
       }
     });
@@ -154,6 +167,34 @@ export default function App() {
       <div className="h-screen w-screen flex items-center justify-center bg-black">
         <Loader2 className="w-8 h-8 animate-spin text-white" />
       </div>
+    );
+  }
+
+  if (pendingRoleUser) {
+    return (
+      <RoleSelection
+        pendingUser={pendingRoleUser}
+        onComplete={async (role) => {
+          const newProfile: UserProfile = {
+            uid: pendingRoleUser.uid,
+            email: pendingRoleUser.email,
+            displayName: pendingRoleUser.displayName || pendingRoleUser.email.split("@")[0],
+            photoURL: pendingRoleUser.photoURL || "",
+            role: role,
+            sections: [],
+            assignedSections: [],
+            createdAt: Date.now()
+          };
+          await api.saveUser(newProfile);
+          setUser(newProfile);
+          setPendingRoleUser(null);
+        }}
+        onCancel={async () => {
+          await auth.signOut();
+          setPendingRoleUser(null);
+          setUser(null);
+        }}
+      />
     );
   }
 
@@ -263,6 +304,10 @@ export default function App() {
             )}
           </AnimatePresence>
         </main>
+
+        {view === "dash" && (
+          <DeveloperFooter userEmail={user.email} variant="dashboard" />
+        )}
       </div>
     </div>
   );

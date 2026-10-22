@@ -27,7 +27,53 @@ function getLocalDb() {
 // Cloudflare D1 query runner with local SQLite fallback
 const PRIMARY_CLOUDFLARE_TOKEN = "cfat_GLjJ7dPypjLR7xy1rn1Rx8g1hOi3aa9ucMKviTMO5cfcc366";
 
+// System health and overload metrics ring buffer (no extra database queries)
+interface QueryMetric {
+  durationMs: number;
+  success: boolean;
+  timestamp: number;
+}
+const queryMetrics: QueryMetric[] = [];
+const MAX_METRICS = 30;
+
+export function recordQueryMetric(durationMs: number, success: boolean) {
+  queryMetrics.push({ durationMs, success, timestamp: Date.now() });
+  if (queryMetrics.length > MAX_METRICS) {
+    queryMetrics.shift();
+  }
+}
+
+export function getSystemHealthMetrics() {
+  const now = Date.now();
+  // Filter metrics from last 60 seconds
+  const recent = queryMetrics.filter(m => now - m.timestamp < 60000);
+  if (recent.length === 0) {
+    return {
+      status: "healthy",
+      avgLatencyMs: 0,
+      errorRate: 0,
+      totalQueries: 0,
+      overloaded: false
+    };
+  }
+  const totalDuration = recent.reduce((sum, m) => sum + m.durationMs, 0);
+  const avgLatencyMs = Math.round(totalDuration / recent.length);
+  const errors = recent.filter(m => !m.success).length;
+  const errorRate = Number((errors / recent.length).toFixed(2));
+  
+  // Overload hysteresis: average latency > 2500ms or error rate > 30% with at least 5 queries
+  const isOverloaded = recent.length >= 5 && (avgLatencyMs > 2500 || errorRate >= 0.3);
+  return {
+    status: isOverloaded ? "overloaded" : (avgLatencyMs > 1500 ? "degraded" : "healthy"),
+    avgLatencyMs,
+    errorRate,
+    totalQueries: recent.length,
+    overloaded: isOverloaded
+  };
+}
+
 export async function queryD1(sql: string, params: any[] = []) {
+  const startTime = Date.now();
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || "ffda8dfe1c5a23fb676bb2c53b390e27";
   const databaseId = process.env.CLOUDFLARE_DATABASE_ID?.trim() || "cd19418c-14b9-4e39-8c40-dd57a154d79c";
   const envToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
@@ -56,10 +102,12 @@ export async function queryD1(sql: string, params: any[] = []) {
 
         const data = await response.json() as any;
         if (data.success) {
+          recordQueryMetric(Date.now() - startTime, true);
           return data.result?.[0] || { results: [], success: true };
         }
         const errMsg = data.errors?.[0]?.message || "";
         if (errMsg.includes("duplicate column name")) {
+          recordQueryMetric(Date.now() - startTime, true);
           return { results: [], success: true };
         }
         if (errMsg.includes("Authentication error") || data.errors?.[0]?.code === 10000) {
@@ -81,12 +129,15 @@ export async function queryD1(sql: string, params: any[] = []) {
     const stmt = db.prepare(sql);
     if (isSelect) {
       const results = stmt.all(...params);
+      recordQueryMetric(Date.now() - startTime, true);
       return { results, success: true };
     } else {
       stmt.run(...params);
+      recordQueryMetric(Date.now() - startTime, true);
       return { results: [], success: true };
     }
   } catch (localErr: any) {
+    recordQueryMetric(Date.now() - startTime, false);
     if (localErr.message?.includes("duplicate column name")) {
       return { results: [], success: true };
     }
@@ -238,6 +289,9 @@ export async function initD1Tables() {
       { table: "quizzes", column: "startTime", type: "INTEGER" },
       { table: "quizzes", column: "durationMinutes", type: "INTEGER" },
       { table: "quizzes", column: "isActive", type: "INTEGER" },
+      { table: "quizzes", column: "status", type: "TEXT" },
+      { table: "quizzes", column: "statusReason", type: "TEXT" },
+      { table: "quizzes", column: "statusUpdatedAt", type: "INTEGER" },
       { table: "quizzes", column: "targetSection", type: "TEXT" },
       { table: "quizzes", column: "targetSections", type: "TEXT" },
       { table: "quizzes", column: "accessCode", type: "TEXT" },
@@ -313,8 +367,133 @@ app.get(["/api/health", "/health"], async (req, res) => {
       firestore: "online",
       cloudflare_d1: d1Status
     },
+    system: getSystemHealthMetrics(),
     timestamp: new Date().toISOString()
   });
+});
+
+// --- System Health and Overload Protection Diagnostic Endpoint ---
+app.get("/api/system/health", (req, res) => {
+  const health = getSystemHealthMetrics();
+  res.json({
+    status: health.status,
+    overloaded: health.overloaded,
+    avgLatencyMs: health.avgLatencyMs,
+    errorRate: health.errorRate,
+    totalRecentQueries: health.totalQueries,
+    policy: {
+      allowActiveSave: true,
+      pauseNewStarts: health.overloaded,
+      stabilityCheckDurationSeconds: 15,
+      autoRecoveryWaitMs: 30000
+    },
+    timestamp: Date.now()
+  });
+});
+
+// --- Server-Side Quiz Start Authorization & Overload Gate ---
+app.post("/api/quiz/validate-start", async (req, res) => {
+  try {
+    const { quizId, studentId, studentSections } = req.body;
+    if (!quizId || !studentId) {
+      return res.status(400).json({ allowed: false, reason: "Missing quizId or studentId" });
+    }
+    const health = getSystemHealthMetrics();
+    const d1Res = await queryD1(
+      "SELECT id, title, isActive, status, statusReason, targetSection, targetSections, accessCode, deployedAt FROM quizzes WHERE id = ?",
+      [quizId]
+    );
+    const rows = Array.isArray(d1Res) ? d1Res : (d1Res?.results || []);
+    if (!rows || rows.length === 0 || !rows[0]) {
+      return res.status(404).json({ allowed: false, reason: "Assessment not found on the secure network." });
+    }
+    const quiz = rows[0];
+
+    // Status checks
+    const isActiveQuiz = 
+      quiz.isActive === 1 || 
+      quiz.isActive === true || 
+      quiz.isActive === "1" || 
+      quiz.isActive === "true" ||
+      quiz.status === "active" || 
+      quiz.status === "deploying";
+
+    if (!isActiveQuiz && quiz.status !== "active" && quiz.status !== "deploying") {
+      return res.status(403).json({ allowed: false, reason: "Assessment protocol is currently inactive or stood down." });
+    }
+
+    if (quiz.status === "on_hold") {
+      return res.status(503).json({
+        allowed: false,
+        status: "on_hold",
+        reason: quiz.statusReason || "Assessment is temporarily paused under automatic overload protection to safeguard server stability. Please wait a moment while the system recovers."
+      });
+    }
+
+    // Section authorization check
+    let quizSections: string[] = ["All"];
+    if (quiz.targetSections) {
+      try {
+        quizSections = typeof quiz.targetSections === "string" ? JSON.parse(quiz.targetSections) : quiz.targetSections;
+      } catch (e) {
+        quizSections = [quiz.targetSection || "All"];
+      }
+    } else if (quiz.targetSection) {
+      quizSections = [quiz.targetSection];
+    }
+    if (!Array.isArray(quizSections) || quizSections.length === 0) {
+      quizSections = ["All"];
+    }
+
+    let resolvedSections: string[] = Array.isArray(studentSections) ? studentSections : (studentSections ? [studentSections] : []);
+    if (resolvedSections.length === 0 && studentId) {
+      try {
+        const uD1Res = await queryD1("SELECT sections, role FROM users WHERE uid = ?", [studentId]);
+        const userRows = Array.isArray(uD1Res) ? uD1Res : (uD1Res?.results || []);
+        if (userRows && userRows.length > 0 && userRows[0]) {
+          if (userRows[0].role === "admin" || userRows[0].role === "professor") {
+            return res.json({ allowed: true, status: quiz.status || "active" });
+          }
+          if (userRows[0].sections) {
+            resolvedSections = typeof userRows[0].sections === "string" ? JSON.parse(userRows[0].sections) : userRows[0].sections;
+          }
+        }
+      } catch (e) {
+        // Safe fallback
+      }
+    }
+
+    if (!quizSections.includes("All")) {
+      const hasAccess = resolvedSections.some((s: string) => quizSections.includes(s));
+      if (!hasAccess && resolvedSections.length > 0) {
+        return res.status(403).json({ allowed: false, reason: "You are not enrolled in the academic section assigned to this assessment." });
+      }
+    }
+
+    return res.json({ allowed: true, status: quiz.status || "active" });
+  } catch (err: any) {
+    console.error("validate-start error:", err);
+    res.status(500).json({ allowed: false, reason: err.message || "Failed to validate quiz start" });
+  }
+});
+
+// --- Server-Side Quiz Status Management (Deploy, Hold, Resume) ---
+app.post("/api/quiz/set-status", async (req, res) => {
+  try {
+    const { quizId, status, statusReason } = req.body;
+    if (!quizId || !status) {
+      return res.status(400).json({ success: false, error: "quizId and status required" });
+    }
+    const now = Date.now();
+    const isActive = (status === "active" || status === "deploying" || status === "on_hold" || status === "recovering") ? 1 : 0;
+    await queryD1(
+      "UPDATE quizzes SET status = ?, statusReason = ?, statusUpdatedAt = ?, isActive = ? WHERE id = ?",
+      [status, statusReason || null, now, isActive, quizId]
+    );
+    res.json({ success: true, status, statusReason, updatedAt: now });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
 });
 
 // --- Cloudflare D1 Query Proxy ---

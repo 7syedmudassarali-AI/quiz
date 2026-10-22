@@ -33,6 +33,8 @@ export interface Question {
   marks?: number; // Maximum marks/points for this question
 }
 
+export type QuizStatus = "draft" | "scheduled" | "deploying" | "active" | "on_hold" | "recovering" | "completed" | "cancelled";
+
 export interface Quiz {
   id: string;
   title: string;
@@ -43,6 +45,9 @@ export interface Quiz {
   startTime: number; // Date.now()
   durationMinutes: number;
   isActive: boolean;
+  status?: QuizStatus;
+  statusReason?: string;
+  statusUpdatedAt?: number;
   targetSection?: string; // The section this quiz is assigned to ("All" if empty)
   targetSections?: string[]; // Multiple sections assigned to this quiz
   accessCode?: string; // Access key to start the quiz
@@ -138,5 +143,4 @@ export interface BroadcastNotification {
   createdBy?: string;
   expiresAt?: number;
 }
-
 export type NavTab = "overview" | "gradebook" | "accounts" | "access" | "logs" | "monthly-records" | "complaints" | "average-cheating" | "faqs";

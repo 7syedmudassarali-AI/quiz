@@ -1,37 +1,37 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { api, getDynamicAccessCode, calculateEarnedQuizScore } from "../lib/api";
-import { UserProfile, Quiz, Question, QuestionType, Submission, Section, AccessPermissions, NavTab } from "../types";
+import { UserProfile, Quiz, Question, QuestionType, Submission, Section, AccessPermissions, NavTab, QuizStatus } from "../types";
 import { 
   Plus, 
   Trash2, 
   CheckCircle, 
   Users, 
   Clock, 
-  ChevronRight,
-  FileText,
-  X,
-  AlertTriangle,
-  Eye,
-  Loader2,
-  Download,
-  Lock,
-  Edit3,
-  BookOpen,
-  ShieldAlert,
-  BarChart3,
-  Shield,
-  Activity,
-  RefreshCw,
-  Upload,
-  Image as ImageIcon,
-  Search,
-  FileCheck,
-  FileDown,
-  Copy,
-  Check,
-  GraduationCap,
-  Layers,
+  ChevronRight, 
+  FileText, 
+  X, 
+  AlertTriangle, 
+  Eye, 
+  Loader2, 
+  Download, 
+  Lock, 
+  Edit3, 
+  BookOpen, 
+  ShieldAlert, 
+  BarChart3, 
+  Shield, 
+  Activity, 
+  RefreshCw, 
+  Upload, 
+  Image as ImageIcon, 
+  Search, 
+  FileCheck, 
+  FileDown, 
+  Copy, 
+  Check, 
+  GraduationCap, 
+  Layers, 
   Mic
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
@@ -69,6 +69,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
   const [isCreating, setIsCreating] = useState(false);
   const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
   const [isRestrictedEdit, setIsRestrictedEdit] = useState(false);
+  const [submissionCountForEditing, setSubmissionCountForEditing] = useState<number>(0);
   const [isCommitting, setIsCommitting] = useState(false);
   const [selectedQuiz, setSelectedQuiz] = useState<Quiz | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -77,10 +78,12 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [editingSubmissionId, setEditingSubmissionId] = useState<string | null>(null);
+  const [viewingSubmissionId, setViewingSubmissionId] = useState<string | null>(null);
   const [editGradedScore, setEditGradedScore] = useState<string>("");
   const [editGradedFeedback, setEditGradedFeedback] = useState<string>("");
   const [isSavingGrade, setIsSavingGrade] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [accessPermissions, setAccessPermissions] = useState<AccessPermissions>({
     allowProfessorAnswerKeyDownload: true,
@@ -95,6 +98,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
   const [isDeletingUserUid, setIsDeletingUserUid] = useState<string | null>(null);
   const [isDeletingSubmissionId, setIsDeletingSubmissionId] = useState<string | null>(null);
   const [isClearingBreachSubmissionId, setIsClearingBreachSubmissionId] = useState<string | null>(null);
+  const [isRefreshingData, setIsRefreshingData] = useState(false);
   const [newQuiz, setNewQuiz] = useState<Partial<Quiz>>({
     title: "",
     description: "",
@@ -125,23 +129,25 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
           const realViolations = (s.violations || []).filter(
             v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
           );
-          if (realViolations.length === 0 && (s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+          if (realViolations.length === 0 && s.gradedScore === undefined) {
             const quiz = quizMap.get(s.quizId);
-            const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
-            if (earnedScore > 0) {
-              const healed: Submission = {
-                ...s,
-                score: earnedScore,
-                totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
-              };
-              api.saveSubmission(healed).catch(err => console.warn("Failed to persist healed score:", err));
-              return healed;
+            if (quiz) {
+              const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+              if (s.score !== earnedScore || s.totalMCQs !== totalMarks) {
+                const healed: Submission = {
+                  ...s,
+                  score: earnedScore,
+                  totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
+                };
+                api.saveSubmission(healed).catch(err => console.warn("Failed to persist healed score:", err));
+                return healed;
+              }
             }
           }
           return s;
         });
 
-      // Calculate and update sectionAverages for each quiz if they changed
+      // Calculate in-memory sectionAverages for each quiz without triggering cascading writes
       for (const quiz of qData) {
         const quizSubs = filteredSubList.filter(s => s.quizId === quiz.id);
         const sectionAverages: Record<string, number> = {};
@@ -179,13 +185,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
           }
         });
 
-        // If computed averages are different from current ones, update the database
-        const currentAvgStr = JSON.stringify(quiz.sectionAverages || {});
-        const newAvgStr = JSON.stringify(sectionAverages);
-        if (currentAvgStr !== newAvgStr) {
-          quiz.sectionAverages = sectionAverages;
-          api.saveQuiz(quiz).catch(e => console.error("Error saving updated section averages:", e));
-        }
+        quiz.sectionAverages = sectionAverages;
       }
       
       setQuizzes(qData);
@@ -426,41 +426,30 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
       const filteredSubList = subList.filter(sub => quizIds.has(sub.quizId));
       setAllSubmissions(filteredSubList);
     } catch (err) {
-      console.warn("Live assessment poll error:", err);
+      console.warn("Live assessment load error:", err);
     }
   }, [isAdmin, user.uid]);
 
+  const handleManualRefresh = async () => {
+    setIsRefreshingData(true);
+    try {
+      await loadData(true);
+    } finally {
+      setIsRefreshingData(false);
+    }
+  };
+
   useEffect(() => {
     loadData();
-    const interval = setInterval(() => {
-      refreshLiveAssessments();
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [loadData, refreshLiveAssessments]);
+  }, [loadData]);
 
+  // Local clock state only (zero database reads/writes)
   useEffect(() => {
-    const timer = setInterval(async () => {
-      const now = Date.now();
-      setCurrentTime(now);
-
-      for (const quiz of quizzes) {
-        if (quiz.isActive && quiz.deployedAt) {
-          const elapsed = now - quiz.deployedAt;
-          if (elapsed >= 5 * 60 * 1000) {
-            try {
-              const updatedQuiz = { ...quiz, isActive: false };
-              await api.saveQuiz(updatedQuiz);
-              await loadData();
-            } catch (err) {
-              console.error("Auto stand-down failed:", err);
-            }
-          }
-        }
-      }
+    const timer = setInterval(() => {
+      setCurrentTime(Date.now());
     }, 1000);
-
     return () => clearInterval(timer);
-  }, [quizzes, loadData]);
+  }, []);
 
   const handleSaveQuiz = async () => {
     setError(null);
@@ -493,60 +482,70 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         return cleanQ;
       });
 
-      let quizData: Quiz;
+      const existingQuiz = editingQuizId ? quizzes.find(q => q.id === editingQuizId) : null;
+      const quizId = editingQuizId || Math.random().toString(36).substr(2, 9);
 
-      if (editingQuizId && isRestrictedEdit) {
-        // Restricted edit mode: find existing quiz and ONLY update access key
-        const existingQuiz = quizzes.find(q => q.id === editingQuizId);
-        if (!existingQuiz) {
-          setError("Original quiz not found.");
-          return;
-        }
-        quizData = {
-          ...existingQuiz,
-          accessCode: newQuiz.accessCode || ""
-        };
-      } else {
-        const quizId = editingQuizId || Math.random().toString(36).substr(2, 9);
-        
-        if (editingQuizId) {
-          // Double check submissions before updating structurally
-          const subs = await api.getSubmissions({ 
-            quizId: editingQuizId, 
-            professorId: isAdmin ? undefined : user.uid 
-          });
-          if (subs.length > 0) {
-            setError("Unauthorized Modification: Results have already been recorded for this protocol. Structural changes are now prohibited.");
-            return;
-          }
-        }
-
-        quizData = {
-          id: quizId,
-          title: newQuiz.title.trim(),
-          description: newQuiz.description || "",
-          imageUrl: newQuiz.imageUrl || "",
-          questions: cleanedQuestions,
-          professorId: user.uid,
-          durationMinutes: newQuiz.durationMinutes !== undefined ? newQuiz.durationMinutes : 10,
-          isActive: newQuiz.isActive || false,
-          targetSection: newQuiz.targetSection || "All",
-          targetSections: newQuiz.targetSections || (newQuiz.targetSection && newQuiz.targetSection !== "All" ? [newQuiz.targetSection] : ["All"]),
-          accessCode: newQuiz.accessCode || "",
-          enableAudioMonitoring: newQuiz.enableAudioMonitoring !== false,
-          createdAt: Date.now(),
-          startTime: Date.now(),
-          ...(editingQuizId ? { id: editingQuizId } : {})
-        };
-      }
+      const quizData: Quiz = {
+        id: quizId,
+        title: newQuiz.title.trim(),
+        description: newQuiz.description || "",
+        imageUrl: newQuiz.imageUrl || "",
+        questions: cleanedQuestions,
+        professorId: existingQuiz ? existingQuiz.professorId : user.uid,
+        durationMinutes: newQuiz.durationMinutes !== undefined ? newQuiz.durationMinutes : 10,
+        isActive: newQuiz.isActive || false,
+        targetSection: newQuiz.targetSection || "All",
+        targetSections: newQuiz.targetSections || (newQuiz.targetSection && newQuiz.targetSection !== "All" ? [newQuiz.targetSection] : ["All"]),
+        accessCode: newQuiz.accessCode || "",
+        enableAudioMonitoring: newQuiz.enableAudioMonitoring !== false,
+        createdAt: existingQuiz ? existingQuiz.createdAt : Date.now(),
+        startTime: existingQuiz ? (existingQuiz.startTime || Date.now()) : Date.now(),
+        deployedAt: existingQuiz ? existingQuiz.deployedAt : undefined,
+        sectionAverages: existingQuiz ? existingQuiz.sectionAverages : undefined,
+        ...(editingQuizId ? { id: editingQuizId } : {})
+      };
 
       await api.saveQuiz(quizData);
-      await loadData();
+
+      // If updating a quiz with existing submissions, recalculate and sync student evaluations
+      let updatedSubsCount = 0;
+      if (editingQuizId) {
+        try {
+          const subs = await api.getSubmissions({ quizId: editingQuizId }, true);
+          if (subs && subs.length > 0) {
+            for (const sub of subs) {
+              const realViolations = (sub.violations || []).filter(
+                v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
+              );
+              const { score: newEarned, totalMarks: newTotal } = calculateEarnedQuizScore(quizData, sub.answers, existingQuiz);
+              const updatedSub: Submission = {
+                ...sub,
+                totalMCQs: newTotal > 0 ? newTotal : sub.totalMCQs,
+                score: realViolations.length === 0 ? newEarned : (sub.score || 0)
+              };
+              await api.saveSubmission(updatedSub);
+              updatedSubsCount++;
+            }
+          }
+          api.invalidateSubmissionsCache();
+        } catch (syncErr) {
+          console.warn("Could not sync existing submissions after quiz edit:", syncErr);
+        }
+      }
+
+      await loadData(true);
 
       setIsCreating(false);
       setEditingQuizId(null);
       setIsRestrictedEdit(false);
+      setSubmissionCountForEditing(0);
       setError(null);
+      if (editingQuizId && updatedSubsCount > 0) {
+        setSuccessMessage(`Assessment saved! Re-graded and updated marks for ${updatedSubsCount} candidate submission(s) across the portal.`);
+      } else {
+        setSuccessMessage(`Assessment protocol successfully saved.`);
+      }
+      setTimeout(() => setSuccessMessage(null), 7000);
       setNewQuiz({ title: "", description: "", imageUrl: "", durationMinutes: 10, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "", enableAudioMonitoring: true });
     } catch (err: any) {
       console.error("Save quiz error:", err);
@@ -562,8 +561,9 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         quizId: quiz.id, 
         professorId: isAdmin ? undefined : user.uid 
       });
-      const restrictionRequired = quiz.isActive || subs.length > 0;
-      setIsRestrictedEdit(restrictionRequired);
+      // Store submission count for informative messaging; allow full editing regardless of submissions
+      setSubmissionCountForEditing(subs.length);
+      setIsRestrictedEdit(false);
 
       setNewQuiz({
         title: quiz.title,
@@ -585,34 +585,73 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
     }
   };
 
+  const handleResumeQuiz = async (quiz: Quiz) => {
+    try {
+      await api.setQuizStatus(quiz.id, "active", undefined);
+      setSuccessMessage(`Assessment '${quiz.title}' resumed successfully.`);
+      setTimeout(() => setSuccessMessage(null), 5000);
+      await loadData();
+    } catch (err: any) {
+      setError(err?.message || "Failed to resume quiz protocol.");
+    }
+  };
+
   const toggleQuizStatus = async (quiz: Quiz) => {
     try {
       const isNowActive = !quiz.isActive;
       let nextDeployedAt: number | undefined = undefined;
       let nextAccessCode = quiz.accessCode;
+      let nextStatus: QuizStatus = isNowActive ? "deploying" : "completed";
 
       if (isNowActive) {
         const previousKey = quiz.deployedAt
           ? getDynamicAccessCode(quiz.id, quiz.deployedAt)
           : (quiz.accessCode || "");
         nextDeployedAt = Date.now();
-        // Ensure re-deploying always produces a fresh key distinct from the previous deployment
         while (getDynamicAccessCode(quiz.id, nextDeployedAt) === previousKey) {
           nextDeployedAt += 1;
         }
         nextAccessCode = getDynamicAccessCode(quiz.id, nextDeployedAt);
       }
 
-      const updatedQuiz = { 
+      const updatedQuiz: Quiz = { 
         ...quiz, 
         isActive: isNowActive, 
+        status: nextStatus,
+        statusReason: undefined,
+        statusUpdatedAt: Date.now(),
         deployedAt: nextDeployedAt,
         accessCode: nextAccessCode
       };
       await api.saveQuiz(updatedQuiz);
       await loadData();
-    } catch (err) {
+
+      // Run initial stability check for approximately 10-15 seconds after deployment
+      if (isNowActive) {
+        setSuccessMessage(`Protocol deployed. Performing 12s initial system stability check...`);
+        setTimeout(() => setSuccessMessage(null), 6000);
+        setTimeout(async () => {
+          try {
+            const health = await api.getSystemHealth();
+            if (health.overloaded) {
+              const reason = `Auto overload protection: database latency (${health.avgLatencyMs}ms) exceeded safe threshold.`;
+              await api.setQuizStatus(quiz.id, "on_hold", reason);
+              setError(`Protocol put on hold: ${reason}`);
+            } else {
+              await api.setQuizStatus(quiz.id, "active");
+            }
+            await loadData();
+          } catch (e) {
+            console.warn("Stability check error:", e);
+          }
+        }, 12000);
+      } else {
+        setSuccessMessage(`Protocol '${quiz.title}' stood down successfully.`);
+        setTimeout(() => setSuccessMessage(null), 4000);
+      }
+    } catch (err: any) {
       console.error(err);
+      setError(err?.message || "Failed to toggle quiz status");
     }
   };
 
@@ -640,13 +679,29 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
   const viewSubmissions = async (quiz: Quiz) => {
     setSelectedQuiz(quiz);
     setSearchStudentQuery("");
+    setViewingSubmissionId(null);
+    setEditingSubmissionId(null);
     setLoadingSubmissions(true);
     try {
       const subs = await api.getSubmissions({ 
         quizId: quiz.id, 
         professorId: isAdmin ? undefined : user.uid 
+      }, true);
+      const syncedSubs = subs.map(s => {
+        const realViolations = (s.violations || []).filter(
+          v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
+        );
+        if (realViolations.length === 0 && s.gradedScore === undefined) {
+          const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+          return {
+            ...s,
+            score: earnedScore,
+            totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
+          };
+        }
+        return s;
       });
-      setSubmissions(subs);
+      setSubmissions(syncedSubs);
     } catch (err) {
       console.error(err);
     } finally {
@@ -754,6 +809,15 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         </div>
         <div className="flex flex-wrap gap-4">
           <button
+            onClick={handleManualRefresh}
+            disabled={isRefreshingData}
+            className="bg-neutral-900 border border-neutral-800 text-neutral-200 hover:text-white px-5 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-neutral-800 transition-all shadow-lg hover:border-neutral-700 cursor-pointer disabled:opacity-50"
+            title="Refresh assessments and student statistics"
+          >
+            <RefreshCw className={`w-4 h-4 ${isRefreshingData ? "animate-spin text-white" : "text-neutral-400"}`} />
+            <span>Refresh</span>
+          </button>
+          <button
             onClick={() => {
               if (onNavigateTab) {
                 onNavigateTab("average-cheating");
@@ -815,6 +879,22 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         </motion.div>
       )}
 
+      {successMessage && (
+        <motion.div 
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-300 text-sm flex items-center justify-between shadow-lg shadow-emerald-950/20"
+        >
+          <div className="flex items-center gap-3">
+            <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+            <span className="font-medium">{successMessage}</span>
+          </div>
+          <button onClick={() => setSuccessMessage(null)} className="p-1 hover:bg-emerald-500/10 text-emerald-400 rounded">
+            <X className="w-4 h-4" />
+          </button>
+        </motion.div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {quizzes.map(quiz => (
           <motion.div
@@ -826,28 +906,46 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
             
             <div className="flex justify-between items-start mb-6 relative z-10">
               <div className="flex flex-col items-start gap-1">
-                <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest border transition-colors ${
-                  quiz.isActive 
-                    ? 'bg-white/10 text-white border-white/20' 
-                    : 'bg-slate-800 text-slate-500 border-slate-700'
-                }`}>
-                  {quiz.isActive ? 'LIVE DEPLOYMENT' : 'DRAFT PROTOCOL'}
+                <div className="flex items-center gap-2 flex-wrap">
+                  {quiz.status === 'on_hold' ? (
+                    <div className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest border bg-amber-500/20 text-amber-300 border-amber-500/40 flex items-center gap-1">
+                      <ShieldAlert className="w-3 h-3 text-amber-400 animate-pulse" />
+                      ON HOLD (OVERLOAD)
+                    </div>
+                  ) : quiz.status === 'deploying' ? (
+                    <div className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest border bg-sky-500/20 text-sky-300 border-sky-500/40 flex items-center gap-1">
+                      <Loader2 className="w-3 h-3 animate-spin text-sky-400" />
+                      STABILITY CHECK
+                    </div>
+                  ) : (
+                    <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest border transition-colors ${
+                      quiz.isActive 
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' 
+                        : 'bg-slate-800 text-slate-500 border-slate-700'
+                    }`}>
+                      {quiz.isActive ? 'LIVE DEPLOYMENT' : 'DRAFT PROTOCOL'}
+                    </div>
+                  )}
+                  {(() => {
+                    const subCount = allSubmissions.filter(s => s.quizId === quiz.id).length;
+                    if (subCount > 0) {
+                      return (
+                        <span 
+                          className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest border bg-emerald-500/10 text-emerald-400 border-emerald-500/30 flex items-center gap-1"
+                          title={`${subCount} submission${subCount === 1 ? '' : 's'} recorded. Quiz can still be edited anytime.`}
+                        >
+                          <Users className="w-3 h-3 text-emerald-400" />
+                          {subCount} {subCount === 1 ? "Submission" : "Submissions"}
+                        </span>
+                      );
+                    }
+                    return null;
+                  })()}
                 </div>
                 {quiz.isActive && quiz.deployedAt && (
-                  <span className="text-[10px] font-mono text-white font-bold flex items-center gap-1 mt-1">
-                    <Clock className="w-3 h-3 text-white animate-pulse" />
-                    Auto-off: {(() => {
-                      const remaining = Math.max(0, 5 * 60 * 1000 - (currentTime - quiz.deployedAt));
-                      const mins = Math.floor(remaining / 60000);
-                      const secs = Math.floor((remaining % 60000) / 1000);
-                      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-                    })()}
-                  </span>
-                )}
-                {quiz.isActive && quiz.deployedAt && (
                   <span className="text-[10px] font-mono text-white font-bold flex items-center gap-1 mt-1 bg-white/10 px-2 py-0.5 rounded border border-white/20 w-fit">
-                    <Lock className="w-3 h-3 text-white animate-pulse" />
-                    Key: {getDynamicAccessCode(quiz.id, quiz.deployedAt)} (Valid 5m)
+                    <Lock className="w-3 h-3 text-white" />
+                    Key: {getDynamicAccessCode(quiz.id, quiz.deployedAt)}
                   </span>
                 )}
               </div>
@@ -926,24 +1024,62 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 </div>
               </div>
               
+              {quiz.status === 'on_hold' && (
+                <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] flex flex-col gap-1">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
+                    Overload Protection Engaged
+                  </div>
+                  <div className="text-[10px] text-amber-200/80">
+                    {quiz.statusReason || "Elevated database latency or failure rate detected."}
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
-                <button
-                  onClick={() => toggleQuizStatus(quiz)}
-                  className={`flex-1 min-w-[120px] h-10 px-5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all border flex items-center justify-center whitespace-nowrap cursor-pointer ${
-                    quiz.isActive 
-                      ? 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700' 
-                      : 'bg-white text-black border-white hover:bg-neutral-200 shadow-lg'
-                  }`}
-                >
-                  {quiz.isActive ? 'STAND DOWN' : 'DEPLOY'}
-                </button>
+                {quiz.status === 'on_hold' ? (
+                  <div className="flex-1 flex gap-2">
+                    <button
+                      onClick={() => handleResumeQuiz(quiz)}
+                      className="flex-1 min-w-[120px] h-10 px-3 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all bg-amber-500 text-black hover:bg-amber-400 font-mono shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      RESUME
+                    </button>
+                    <button
+                      onClick={() => toggleQuizStatus(quiz)}
+                      className="h-10 px-3 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all border bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700 cursor-pointer"
+                    >
+                      STAND DOWN
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => toggleQuizStatus(quiz)}
+                    disabled={quiz.status === 'deploying'}
+                    className={`flex-1 min-w-[120px] h-10 px-5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all border flex items-center justify-center whitespace-nowrap cursor-pointer ${
+                      quiz.status === 'deploying'
+                        ? 'bg-sky-500/20 text-sky-300 border-sky-500/40 cursor-wait'
+                        : quiz.isActive 
+                        ? 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700' 
+                        : 'bg-white text-black border-white hover:bg-neutral-200 shadow-lg'
+                    }`}
+                  >
+                    {quiz.status === 'deploying' ? (
+                      <span className="flex items-center gap-1.5">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        CHECKING...
+                      </span>
+                    ) : quiz.isActive ? 'STAND DOWN' : 'DEPLOY'}
+                  </button>
+                )}
                 <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
                   <button
                     onClick={() => handleEditClick(quiz)}
-                    className="h-10 w-10 flex items-center justify-center shrink-0 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-slate-100 transition-all cursor-pointer"
-                    title="Edit Protocol"
+                    className="h-10 w-10 flex items-center justify-center shrink-0 bg-slate-800 text-slate-300 border border-slate-700 rounded-lg hover:bg-slate-700 hover:text-white hover:border-slate-500 transition-all cursor-pointer"
+                    title="Edit Quiz (Fully editable anytime, including after submissions)"
                   >
-                    <FileText className="w-4 h-4" />
+                    <Edit3 className="w-4 h-4 text-white" />
                   </button>
                   <button
                     onClick={() => viewSubmissions(quiz)}
@@ -1024,14 +1160,19 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
             <div className="flex justify-between items-center mb-10">
               <div>
                 <h2 className="text-3xl font-bold text-slate-100 tracking-tight">{editingQuizId ? 'Edit Assessment Protocol' : 'New Assessment Protocol'}</h2>
-                <p className="text-slate-500 text-xs uppercase tracking-widest mt-1">{editingQuizId ? 'Updating secure environment' : 'Initialising secure environment'}</p>
+                <p className="text-slate-500 text-xs uppercase tracking-widest mt-1">
+                  {editingQuizId 
+                    ? (submissionCountForEditing > 0 ? `${submissionCountForEditing} student submission(s) recorded • Full post-submission editing enabled` : 'Updating secure environment') 
+                    : 'Initialising secure environment'}
+                </p>
               </div>
               <button 
                 onClick={() => {
                   setIsCreating(false);
                   setEditingQuizId(null);
+                  setSubmissionCountForEditing(0);
                 }}
-                className="p-3 text-slate-500 hover:bg-slate-800 rounded-full transition-colors"
+                className="p-3 text-slate-500 hover:bg-slate-800 rounded-full transition-colors cursor-pointer"
               >
                 <X className="w-6 h-6" />
               </button>
@@ -1045,10 +1186,20 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 </div>
               )}
 
-              {isRestrictedEdit && (
-                <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 text-amber-400 text-xs flex items-center gap-3">
-                  <AlertTriangle className="w-5 h-5 flex-shrink-0 text-amber-500 animate-pulse" />
-                  <span><strong>Active Quiz / Submissions Recorded:</strong> Only the Access Key (Assign Key) can be modified. Other structural parameters are locked.</span>
+              {submissionCountForEditing > 0 && (
+                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 text-emerald-300 text-xs flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <CheckCircle className="w-5 h-5 flex-shrink-0 text-emerald-400" />
+                    <div>
+                      <span className="font-bold text-emerald-200">Post-Submission Editing Active:</span>
+                      <span className="text-emerald-300/90 ml-1.5">
+                        This quiz has {submissionCountForEditing} student submission{submissionCountForEditing === 1 ? "" : "s"}. You can freely edit questions, options, correct answers, marks, and settings. Saved changes to the answer key will automatically sync with student evaluations.
+                      </span>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 bg-emerald-500/20 border border-emerald-500/40 rounded-lg text-[10px] font-bold text-emerald-300 whitespace-nowrap uppercase tracking-wider">
+                    Editable
+                  </span>
                 </div>
               )}
 
@@ -1300,73 +1451,93 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                       />
 
                       {q.type === "mcq" && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
-                          {q.options?.map((opt, oIndex) => (
-                            <div key={oIndex} className="flex gap-3 items-center group/opt">
-                              <button
-                                disabled={isRestrictedEdit}
-                                onClick={() => {
-                                  const qs = [...(newQuiz.questions || [])];
-                                  qs[qIndex].correctOption = oIndex;
-                                  setNewQuiz(p => ({ ...p, questions: qs }));
-                                }}
-                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                                  q.correctOption === oIndex 
-                                    ? 'bg-white border-white text-black' 
-                                    : 'border-white/10 hover:border-white/50'
-                                } ${isRestrictedEdit ? 'cursor-not-allowed' : ''}`}
-                              >
-                                {q.correctOption === oIndex && <CheckCircle className="w-3 h-3" />}
-                              </button>
-                              <div className="flex-grow relative flex items-center">
-                                <input
-                                  type="text"
-                                  value={opt}
+                        <div className="mt-6 space-y-3">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest flex items-center gap-1.5">
+                              Options & Answer Key
+                            </span>
+                            <span className="text-[10px] text-emerald-400 font-mono flex items-center gap-1 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 w-fit">
+                              <CheckCircle className="w-3 h-3 text-emerald-400" />
+                              Changing correct option updates all students' marks automatically
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {q.options?.map((opt, oIndex) => (
+                              <div key={oIndex} className="flex gap-3 items-center group/opt">
+                                <button
+                                  type="button"
                                   disabled={isRestrictedEdit}
-                                  onChange={e => {
+                                  onClick={() => {
                                     const qs = [...(newQuiz.questions || [])];
-                                    qs[qIndex].options![oIndex] = e.target.value;
+                                    qs[qIndex].correctOption = oIndex;
                                     setNewQuiz(p => ({ ...p, questions: qs }));
                                   }}
-                                  className={`w-full bg-black/50 px-4 py-3 rounded-xl border text-sm transition-all outline-none ${
+                                  className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all cursor-pointer shrink-0 ${
                                     q.correctOption === oIndex 
-                                      ? 'border-white/50 text-white' 
-                                      : 'border-white/10 text-zinc-300 focus:border-white'
-                                  } ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed border-dashed' : ''}`}
-                                  placeholder={`Candidate Option ${oIndex + 1}`}
-                                />
-                                {!isRestrictedEdit && q.options && q.options.length > 2 && (
-                                  <button
-                                    onClick={() => {
+                                      ? 'bg-emerald-500 border-emerald-400 text-black shadow-[0_0_10px_rgba(16,185,129,0.5)]' 
+                                      : 'border-zinc-700 hover:border-zinc-400 bg-zinc-900/60'
+                                  }`}
+                                  title={q.correctOption === oIndex ? "Current Correct Option (Answer Key)" : "Click to set as correct answer key"}
+                                >
+                                  {q.correctOption === oIndex && <CheckCircle className="w-3.5 h-3.5 text-black stroke-[3]" />}
+                                </button>
+                                <div className="flex-grow relative flex items-center">
+                                  <input
+                                    type="text"
+                                    value={opt}
+                                    disabled={isRestrictedEdit}
+                                    onChange={e => {
                                       const qs = [...(newQuiz.questions || [])];
-                                      qs[qIndex].options = qs[qIndex].options?.filter((_, i) => i !== oIndex);
-                                      if (qs[qIndex].correctOption === oIndex) {
-                                        qs[qIndex].correctOption = undefined;
-                                      } else if (qs[qIndex].correctOption !== undefined && qs[qIndex].correctOption > oIndex) {
-                                        qs[qIndex].correctOption! -= 1;
-                                      }
+                                      qs[qIndex].options![oIndex] = e.target.value;
                                       setNewQuiz(p => ({ ...p, questions: qs }));
                                     }}
-                                    className="absolute right-2 p-2 text-zinc-700 hover:text-white opacity-0 group-hover/opt:opacity-100 transition-all"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
+                                    className={`w-full bg-black/50 px-4 py-3 rounded-xl border text-sm transition-all outline-none ${
+                                      q.correctOption === oIndex 
+                                        ? 'border-emerald-500/60 text-white bg-emerald-950/20 shadow-inner' 
+                                        : 'border-white/10 text-zinc-300 focus:border-white'
+                                    } ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed border-dashed' : ''}`}
+                                    placeholder={`Candidate Option ${oIndex + 1}`}
+                                  />
+                                  {q.correctOption === oIndex && (
+                                    <span className="absolute right-9 text-[9px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-500/30 pointer-events-none hidden sm:inline-block">
+                                      Key
+                                    </span>
+                                  )}
+                                  {!isRestrictedEdit && q.options && q.options.length > 2 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const qs = [...(newQuiz.questions || [])];
+                                        qs[qIndex].options = qs[qIndex].options?.filter((_, i) => i !== oIndex);
+                                        if (qs[qIndex].correctOption === oIndex) {
+                                          qs[qIndex].correctOption = undefined;
+                                        } else if (qs[qIndex].correctOption !== undefined && qs[qIndex].correctOption > oIndex) {
+                                          qs[qIndex].correctOption! -= 1;
+                                        }
+                                        setNewQuiz(p => ({ ...p, questions: qs }));
+                                      }}
+                                      className="absolute right-2 p-2 text-zinc-700 hover:text-white opacity-0 group-hover/opt:opacity-100 transition-all cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
-                          {!isRestrictedEdit && (
-                            <button
-                              onClick={() => {
-                                const qs = [...(newQuiz.questions || [])];
-                                qs[qIndex].options = [...(qs[qIndex].options || []), ""];
-                                setNewQuiz(p => ({ ...p, questions: qs }));
-                              }}
-                              className="text-[10px] uppercase font-bold text-white hover:text-zinc-300 transition-colors text-left pl-5"
-                            >
-                              + Expand Logic Gate
-                            </button>
-                          )}
+                            ))}
+                            {!isRestrictedEdit && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const qs = [...(newQuiz.questions || [])];
+                                  qs[qIndex].options = [...(qs[qIndex].options || []), ""];
+                                  setNewQuiz(p => ({ ...p, questions: qs }));
+                                }}
+                                className="text-[10px] uppercase font-bold text-white hover:text-zinc-300 transition-colors text-left pl-5 cursor-pointer py-2"
+                              >
+                                + Expand Logic Gate
+                              </button>
+                            )}
+                          </div>
                         </div>
                       )}
 
@@ -1528,8 +1699,13 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 return studentEmail.includes(q) || studentName.includes(q) || studentUid.includes(q);
               });
 
+              const totalQuizMarks = selectedQuiz.questions.reduce(
+                (acc, q) => acc + (q.type === "mcq" ? 1 : (q.marks ?? 2)),
+                0
+              );
+
               return (
-                <div className="space-y-6">
+                <div className="space-y-3">
                   {/* Search Bar for Roll No / Email / Name */}
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-slate-950/60 p-4 border border-slate-800/80 rounded-2xl">
                     <div className="relative flex-1">
@@ -1571,148 +1747,170 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                   ) : (
                     filteredSubmissions.map(sub => {
                       const studentProf = allUsers.find(u => u.uid === sub.studentId || u.email.trim().toLowerCase() === (sub.studentEmail || "").trim().toLowerCase());
-                      const studentName = studentProf?.displayName || "Student";
+                      const studentName = studentProf?.displayName || "";
+                      const registrationNo = sub.studentEmail
+                        ? sub.studentEmail.split("@")[0].toUpperCase()
+                        : (sub.studentId || "N/A");
+                      const awardedMarks = sub.gradedScore !== undefined ? sub.gradedScore : (sub.score !== undefined ? sub.score : 0);
+                      const maxMarks = sub.total || sub.totalMCQs || totalQuizMarks;
+                      const isViewing = viewingSubmissionId === sub.id;
+                      const isEditing = editingSubmissionId === sub.id;
+
                       return (
-                        <div key={sub.id} className="p-8 bg-slate-950/50 border border-slate-800 rounded-2xl hover:border-slate-700 transition-all">
-                      <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
-                        <div className="flex items-center gap-4">
-                          <div className="w-12 h-12 bg-white text-black rounded-xl flex items-center justify-center font-bold text-lg shadow-lg">
-                            {(studentName || sub.studentEmail || "S")[0]?.toUpperCase()}
-                          </div>
-                          <div>
-                            <p className="text-[10px] text-slate-400 font-mono tracking-widest uppercase mb-0.5 font-bold">{sub.studentEmail || "student@domain.com"}</p>
-                            <p className="font-bold text-lg text-slate-100">{studentName}</p>
-                          </div>
-                        </div>
-
-                      <div className="flex items-center gap-3">
-                        {sub.gradedScore !== undefined ? (
-                          <div className="flex flex-col items-center px-5 py-2 bg-white/10 border border-white/20 rounded-xl">
-                            <span className="text-[9px] text-white uppercase font-black tracking-widest mb-1 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                              Final Grade
-                            </span>
-                            <div className="flex items-baseline gap-1">
-                              <span className="text-xl font-bold text-white">{sub.gradedScore}</span>
-                              <span className="text-slate-400 text-xs">marks</span>
-                            </div>
-                          </div>
-                        ) : sub.score !== undefined ? (
-                          <div className="flex flex-col items-center px-5 py-2 bg-white/10 border border-white/20 rounded-xl">
-                            <span className="text-[9px] text-white uppercase font-black tracking-widest mb-1">MCQ Score</span>
-                            <div className="flex items-baseline gap-1">
-                              <span className="text-xl font-bold text-white">{sub.score}</span>
-                              <span className="text-slate-400 text-xs">/ {sub.totalMCQs || '?'}</span>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex flex-col items-center px-5 py-2 bg-slate-900 border border-slate-800 rounded-xl">
-                            <span className="text-[9px] text-slate-500 uppercase font-black tracking-widest mb-1">Grade State</span>
-                            <span className="text-xs font-mono font-bold text-slate-400">UNGRADED</span>
-                          </div>
-                        )}
-
-                        {sub.violations?.length > 0 && (
-                          <div className="flex items-center gap-2 bg-white/10 text-white px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-widest border border-white/20 shadow-lg">
-                            <AlertTriangle className="w-4 h-4 text-white" />
-                            {sub.violations.length} Potential Breach{sub.violations.length > 1 ? 'es' : ''} Identified
-                          </div>
-                        )}
-
-                        {editingSubmissionId !== sub.id ? (
-                          <button
-                            onClick={() => startEditingGrade(sub)}
-                            className="flex items-center gap-1.5 px-4 py-2.5 bg-white hover:bg-neutral-200 text-black border border-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-lg cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5 text-black" />
-                            Edit Marks
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    {editingSubmissionId === sub.id && (
-                      <div className="mb-6 p-6 bg-slate-900 border border-neutral-700 rounded-2xl space-y-4 shadow-xl">
-                        <div className="flex items-center gap-2 text-white font-bold text-sm uppercase tracking-wider">
-                          <BookOpen className="w-4 h-4" />
-                          <span>Student Grade and Performance Editor</span>
-                        </div>
-                        
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                          <div className="md:col-span-1">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Awarded Score / Marks</label>
-                            <input
-                              type="number"
-                              value={editGradedScore}
-                              onChange={(e) => setEditGradedScore(e.target.value)}
-                              placeholder={sub.score !== undefined ? String(sub.score) : "e.g. 100"}
-                              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-white transition-all font-mono"
-                            />
-                          </div>
-                          
-                          <div className="md:col-span-3">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Feedback & Academic Notes</label>
-                            <input
-                              type="text"
-                              value={editGradedFeedback}
-                              onChange={(e) => setEditGradedFeedback(e.target.value)}
-                              placeholder="Provide custom constructive comments or code evaluation notes..."
-                              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-white transition-all"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex justify-end gap-3 pt-2">
-                          <button
-                            type="button"
-                            onClick={() => setEditingSubmissionId(null)}
-                            className="px-4 py-2 bg-slate-800 hover:bg-slate-700/80 border border-slate-700 text-slate-400 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSaveGrade(sub)}
-                            className="px-5 py-2 bg-white hover:bg-neutral-200 text-black border border-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg transition-all flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <CheckCircle className="w-3.5 h-3.5 text-black" />
-                            Save Grade
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {sub.gradedFeedback && (
-                      <div className="mt-4 mb-6 p-5 bg-white/5 border border-white/10 rounded-xl">
-                        <span className="text-[10px] font-bold text-white uppercase tracking-widest block mb-1">Academic Feedback</span>
-                        <p className="text-slate-300 text-xs italic leading-relaxed">"{sub.gradedFeedback}"</p>
-                      </div>
-                    )}
-
-                    <div className="bg-slate-900 rounded-xl p-6 space-y-8">
-                       {selectedQuiz.questions.map((q, idx) => (
-                         <div key={q.id} className="border-b last:border-0 border-slate-800 pb-8 last:pb-0">
-                            <div className="flex items-center gap-3 mb-3">
-                               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-2 py-0.5 bg-slate-800 rounded border border-slate-700">Prompt {idx + 1} • {q.type}</span>
-                                <span className="text-[10px] font-bold text-amber-400 uppercase tracking-widest px-2.5 py-1 bg-amber-500/10 rounded-lg border border-amber-500/20 font-mono ml-auto">
-                                  {q.type === 'mcq' ? 1 : (q.marks ?? 2)} {q.type === 'mcq' || (q.marks === 1) ? 'Mark' : 'Marks'}
+                        <div key={sub.id} className="px-5 py-3.5 bg-slate-950/60 border border-slate-800 rounded-xl hover:border-slate-700 transition-all">
+                          {/* Single-Line Row: Registration Number, Marks, Edit Marks, View */}
+                          <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="font-mono font-bold text-sm text-white tracking-wider uppercase whitespace-nowrap">
+                                {registrationNo}
+                              </span>
+                              {studentName && studentName.toLowerCase() !== registrationNo.toLowerCase() && (
+                                <span className="text-xs text-slate-400 truncate hidden md:inline">
+                                  ({studentName})
                                 </span>
+                              )}
                             </div>
-                            <p className="text-slate-200 font-medium mb-4 text-sm leading-relaxed">{q.text}</p>
-                            <div className="bg-slate-950 p-5 rounded-xl border border-slate-800 text-sm font-mono text-slate-300">
-                               {q.type === 'code' ? (
-                                 <pre className="whitespace-pre-wrap leading-relaxed">{(sub.answers || {})[q.id] as string || "NO RESPONSE RECORDED"}</pre>
-                               ) : (
-                                 <p className="leading-relaxed">{(sub.answers || {})[q.id] as string || 'NO RESPONSE RECORDED'}</p>
-                                )}
+
+                            <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+                              {/* Marks */}
+                              <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 border border-white/20 rounded-lg font-mono text-xs whitespace-nowrap">
+                                <span className="text-[10px] text-slate-400 uppercase font-bold">Marks:</span>
+                                <span className="font-bold text-white">{awardedMarks}</span>
+                                <span className="text-slate-400">/ {maxMarks}</span>
+                              </div>
+
+                              {/* Edit Marks Button */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (isEditing) {
+                                    setEditingSubmissionId(null);
+                                  } else {
+                                    startEditingGrade(sub);
+                                  }
+                                }}
+                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap border ${
+                                  isEditing
+                                    ? "bg-slate-800 text-white border-slate-600"
+                                    : "bg-white hover:bg-neutral-200 text-black border-white"
+                                }`}
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                <span>Edit Marks</span>
+                              </button>
+
+                              {/* View Attempted Quiz Button */}
+                              <button
+                                type="button"
+                                onClick={() => setViewingSubmissionId(prev => prev === sub.id ? null : sub.id)}
+                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap border ${
+                                  isViewing
+                                    ? "bg-white text-black border-white"
+                                    : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
+                                }`}
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>{isViewing ? "Hide" : "View"}</span>
+                              </button>
                             </div>
-                         </div>
-                       ))}
-                    </div>
-                  </div>
-                  );
-                }))}
-              </div>
+                          </div>
+
+                          {/* Inline Edit Marks Panel */}
+                          {isEditing && (
+                            <div className="mt-4 p-4 bg-slate-900 border border-neutral-700 rounded-xl space-y-3 shadow-xl">
+                              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                                <div className="md:col-span-1">
+                                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Awarded Score / Marks</label>
+                                  <input
+                                    type="number"
+                                    value={editGradedScore}
+                                    onChange={(e) => setEditGradedScore(e.target.value)}
+                                    placeholder={sub.score !== undefined ? String(sub.score) : "e.g. 10"}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-white transition-all font-mono"
+                                  />
+                                </div>
+                                
+                                <div className="md:col-span-3">
+                                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Feedback & Academic Notes</label>
+                                  <input
+                                    type="text"
+                                    value={editGradedFeedback}
+                                    onChange={(e) => setEditGradedFeedback(e.target.value)}
+                                    placeholder="Provide custom constructive comments or code evaluation notes..."
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-100 placeholder-slate-600 focus:outline-none focus:border-white transition-all"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="flex justify-end gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingSubmissionId(null)}
+                                  className="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveGrade(sub)}
+                                  className="px-4 py-1.5 bg-white hover:bg-neutral-200 text-black border border-white rounded-lg text-xs font-bold uppercase tracking-wider shadow-lg transition-all flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <CheckCircle className="w-3.5 h-3.5 text-black" />
+                                  Save Grade
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Attempted Quiz Details (Shown when View is clicked) */}
+                          {isViewing && (
+                            <div className="mt-4 pt-4 border-t border-slate-800 space-y-4">
+                              <div className="flex items-center justify-between text-xs text-slate-400 font-mono flex-wrap gap-2">
+                                <span>Student Email: <strong className="text-slate-200">{sub.studentEmail || "N/A"}</strong></span>
+                                <span className="flex items-center gap-1.5">
+                                  <span>Submitted through app: <strong className="text-slate-200">{safeFormatDate(sub.submittedAt)}</strong></span>
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-white/10 text-white border border-white/20">
+                                    [App]
+                                  </span>
+                                </span>
+                              </div>
+
+                              {sub.gradedFeedback && (
+                                <div className="p-3.5 bg-white/5 border border-white/10 rounded-xl">
+                                  <span className="text-[10px] font-bold text-white uppercase tracking-widest block mb-1">Academic Feedback</span>
+                                  <p className="text-slate-300 text-xs italic leading-relaxed">"{sub.gradedFeedback}"</p>
+                                </div>
+                              )}
+
+                              <div className="bg-slate-900 rounded-xl p-5 space-y-6">
+                                {selectedQuiz.questions.map((q, idx) => (
+                                  <div key={q.id} className="border-b last:border-0 border-slate-800 pb-6 last:pb-0">
+                                    <div className="flex items-center gap-3 mb-2.5">
+                                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-2 py-0.5 bg-slate-800 rounded border border-slate-700">
+                                        Prompt {idx + 1} • {q.type}
+                                      </span>
+                                      <span className="text-[10px] font-bold text-amber-400 uppercase tracking-widest px-2.5 py-0.5 bg-amber-500/10 rounded-lg border border-amber-500/20 font-mono ml-auto">
+                                        {q.type === 'mcq' ? 1 : (q.marks ?? 2)} {q.type === 'mcq' || (q.marks === 1) ? 'Mark' : 'Marks'}
+                                      </span>
+                                    </div>
+                                    <p className="text-slate-200 font-medium mb-3 text-sm leading-relaxed">{q.text}</p>
+                                    <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 text-sm font-mono text-slate-300">
+                                      {q.type === 'code' ? (
+                                        <pre className="whitespace-pre-wrap leading-relaxed">{(sub.answers || {})[q.id] as string || "NO RESPONSE RECORDED"}</pre>
+                                      ) : (
+                                        <p className="leading-relaxed">{(sub.answers || {})[q.id] as string || 'NO RESPONSE RECORDED'}</p>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               );
             })()}
           </motion.div>

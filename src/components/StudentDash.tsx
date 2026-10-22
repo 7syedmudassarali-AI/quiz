@@ -44,18 +44,16 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
   const [accessErrorMessage, setAccessErrorMessage] = useState("");
   const [timeLeft, setTimeLeft] = useState<number>(60);
   const [verifyingQuizLoading, setVerifyingQuizLoading] = useState(false);
-  const [onlineError, setOnlineError] = useState<string | null>(null);
+  const [sessionAlert, setSessionAlert] = useState<{ title: string; message: string; isOffline?: boolean } | null>(null);
   const [syncStatus, setSyncStatus] = useState<{
     syncing: boolean;
     message: string | null;
     type: "success" | "error" | "info" | null;
   }>({ syncing: false, message: null, type: null });
-  const [currentTime, setCurrentTime] = useState(Date.now());
+  const [currentTime] = useState(Date.now());
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const userRef = useRef(user);
   userRef.current = user;
-  const isPollingQuizzesRef = useRef(false);
-  const knownQuizDeploymentsRef = useRef<Map<string, number | undefined>>(new Map());
-  const autoStandDownInFlightRef = useRef<Set<string>>(new Set());
 
   const applyStudentSubmissions = (subData: Submission[], currentQuizzes: Quiz[] = quizzes) => {
     const quizMap = new Map(currentQuizzes.map(q => [q.id, q]));
@@ -72,13 +70,14 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
       const realViolations = (s.violations || []).filter(
         v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
       );
-      if (realViolations.length === 0 && (resolvedScore === 0 || resolvedScore === undefined) && s.gradedScore === undefined) {
+      if (realViolations.length === 0 && s.gradedScore === undefined) {
         const quiz = quizMap.get(s.quizId);
         if (quiz) {
           const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
-          if (earnedScore > 0) {
-            resolvedScore = earnedScore;
-            resolvedTotal = totalMarks > 0 ? totalMarks : resolvedTotal;
+          resolvedScore = earnedScore;
+          resolvedTotal = totalMarks > 0 ? totalMarks : resolvedTotal;
+          if (s.score !== earnedScore || s.totalMCQs !== totalMarks) {
+            api.saveSubmission({ ...s, score: earnedScore, totalMCQs: resolvedTotal }).catch(() => {});
           }
         }
       }
@@ -92,33 +91,6 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
     });
     setSubmissions(subMap);
   };
-
-  useEffect(() => {
-    const timer = setInterval(async () => {
-      const now = Date.now();
-      setCurrentTime(now);
-
-      for (const quiz of quizzes) {
-        if (quiz.isActive && quiz.deployedAt) {
-          const elapsed = now - quiz.deployedAt;
-          if (elapsed >= 5 * 60 * 1000 && !autoStandDownInFlightRef.current.has(quiz.id)) {
-            autoStandDownInFlightRef.current.add(quiz.id);
-            try {
-              const updatedQuiz = { ...quiz, isActive: false };
-              setQuizzes(prev => prev.map(q => q.id === quiz.id ? updatedQuiz : q));
-              await api.saveQuiz(updatedQuiz);
-            } catch (err) {
-              console.error("Auto stand-down failed:", err);
-            } finally {
-              autoStandDownInFlightRef.current.delete(quiz.id);
-            }
-          }
-        }
-      }
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [quizzes]);
 
   useEffect(() => {
     const triggerSync = async () => {
@@ -162,7 +134,7 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
     triggerSync();
 
     const handleOnline = () => {
-      setOnlineError(null);
+      setSessionAlert(null);
       triggerSync();
     };
 
@@ -172,94 +144,36 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
     };
   }, [user.uid]);
 
+  const loadStudentData = async (forceRefresh = false) => {
+    setIsRefreshing(true);
+    try {
+      const [qData, sList, subData] = await Promise.all([
+        api.getAvailableQuizzesForStudent(userRef.current.sections, forceRefresh),
+        api.getSections(forceRefresh),
+        api.getSubmissions({ studentId: user.uid }, forceRefresh),
+      ]);
+
+      let uList: UserProfile[] = [];
+      try {
+        const retrievedProfs = await api.getProfessors();
+        if (retrievedProfs) uList = retrievedProfs;
+      } catch (err) {
+        console.warn("StudentDash: getProfessors list query limited or unauthorized: ", err);
+      }
+
+      setQuizzes(qData);
+      setSections(sList);
+      setAllUsers(uList);
+      applyStudentSubmissions(subData, qData);
+    } catch (err) {
+      console.error("StudentDash data load error:", err);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
   useEffect(() => {
-    let isMounted = true;
-
-    // 1. Lightweight Quiz Availability Check (runs every 15 seconds)
-    // Does NOT re-download all submissions on every tick; only checks active quizzes relevant to the student.
-    const checkQuizAvailability = async () => {
-      if (isPollingQuizzesRef.current) return;
-      isPollingQuizzesRef.current = true;
-      try {
-        const availableQuizzes = await api.getAvailableQuizzesForStudent(userRef.current.sections);
-        if (!isMounted) return;
-
-        // Detect if a quiz was newly started or re-deployed
-        let hasNewlyDeployedQuiz = false;
-        const nextDeployments = new Map<string, number | undefined>();
-        for (const q of availableQuizzes) {
-          nextDeployments.set(q.id, q.deployedAt);
-          if (
-            !knownQuizDeploymentsRef.current.has(q.id) ||
-            knownQuizDeploymentsRef.current.get(q.id) !== q.deployedAt
-          ) {
-            hasNewlyDeployedQuiz = true;
-          }
-        }
-        knownQuizDeploymentsRef.current = nextDeployments;
-
-        setQuizzes(availableQuizzes);
-
-        // Only refresh student submissions if a quiz was newly deployed/re-deployed
-        if (hasNewlyDeployedQuiz) {
-          const subData = await api.getSubmissions({ studentId: user.uid });
-          if (isMounted) {
-            applyStudentSubmissions(subData, availableQuizzes);
-          }
-        }
-      } catch (err) {
-        console.error("StudentDash quiz availability polling error:", err);
-      } finally {
-        isPollingQuizzesRef.current = false;
-      }
-    };
-
-    // 2. Initial Data Fetch on Mount (fetches available quizzes, cached sections/professors, and current student's submissions)
-    const fetchInitialData = async () => {
-      try {
-        const [qData, sList, subData] = await Promise.all([
-          api.getAvailableQuizzesForStudent(userRef.current.sections),
-          api.getSections(),
-          api.getSubmissions({ studentId: user.uid }),
-        ]);
-
-        if (!isMounted) return;
-
-        const initialDeployments = new Map<string, number | undefined>();
-        qData.forEach(q => initialDeployments.set(q.id, q.deployedAt));
-        knownQuizDeploymentsRef.current = initialDeployments;
-
-        let uList: UserProfile[] = [];
-        try {
-          const retrievedProfs = await api.getProfessors();
-          if (retrievedProfs && isMounted) uList = retrievedProfs;
-        } catch (err) {
-          console.warn("StudentDash: getProfessors list query limited or unauthorized: ", err);
-        }
-
-        if (!isMounted) return;
-
-        setQuizzes(qData);
-        setSections(sList);
-        setAllUsers(uList);
-        setAllSubmissions([]);
-        applyStudentSubmissions(subData, qData);
-      } catch (err) {
-        console.error("StudentDash initial data load error:", err);
-      }
-    };
-
-    fetchInitialData();
-
-    // Poll for quiz availability and status changes every 15 seconds
-    const pollInterval = setInterval(() => {
-      checkQuizAvailability();
-    }, 15000);
-
-    return () => {
-      isMounted = false;
-      clearInterval(pollInterval);
-    };
+    loadStudentData();
   }, [user.uid]);
 
   useEffect(() => {
@@ -282,10 +196,37 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
     return () => clearInterval(interval);
   }, [verifyingQuiz]);
 
-  const handleStart = (quiz: Quiz) => {
+  const handleStart = async (quiz: Quiz) => {
     if (!navigator.onLine) {
-      setOnlineError("An active internet connection is mandatory to retrieve and initialize assessment credentials.");
+      setSessionAlert({
+        title: "Offline Access Restricted",
+        message: "An active internet connection is mandatory to retrieve and initialize assessment credentials.",
+        isOffline: true
+      });
       return;
+    }
+
+    if (quiz.status === 'on_hold') {
+      setSessionAlert({
+        title: "Assessment On Hold",
+        message: "This assessment protocol is currently on hold under system overload protection. New attempts cannot start right now. Please wait for the professor to resume.",
+        isOffline: false
+      });
+      return;
+    }
+
+    try {
+      const validation = await api.validateQuizStart(quiz.id, user.uid, user.sections);
+      if (!validation.allowed) {
+        setSessionAlert({
+          title: "Assessment Access Notice",
+          message: validation.reason || "Unable to start quiz at this time.",
+          isOffline: false
+        });
+        return;
+      }
+    } catch (err) {
+      console.warn("Quiz start validation warning:", err);
     }
 
     if (quiz.isActive && quiz.deployedAt) {
@@ -309,6 +250,13 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
 
     setVerifyingQuizLoading(true);
     try {
+      const validation = await api.validateQuizStart(verifyingQuiz.id, user.uid, user.sections);
+      if (!validation.allowed) {
+        setAccessError(true);
+        setAccessErrorMessage(validation.reason || "Assessment is on hold under system overload protection.");
+        return;
+      }
+
       const latestQuiz = await api.getQuiz(verifyingQuiz.id);
       if (!latestQuiz) {
         setAccessError(true);
@@ -316,22 +264,19 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
         return;
       }
 
-      const entered = accessCodeInput.trim();
-      
+      if (latestQuiz.status === 'on_hold') {
+        setAccessError(true);
+        setAccessErrorMessage("This assessment was placed on hold under system overload protection. Please wait for your professor.");
+        return;
+      }
+
+      const entered = accessCodeInput.trim().toUpperCase();
       let isCodeValid = false;
-      if (latestQuiz.isActive && latestQuiz.deployedAt) {
-        const now = Date.now();
-        const isWithinFiveMinWindow = (now - latestQuiz.deployedAt) < 5 * 60 * 1000;
-        const codeCurrent = getDynamicAccessCode(latestQuiz.id, latestQuiz.deployedAt, now);
-        
-        if (isWithinFiveMinWindow && entered === codeCurrent) {
-          isCodeValid = true;
-        }
-      } else {
-        const originalCode = (latestQuiz.accessCode || "").trim().toUpperCase();
-        if (entered.toUpperCase() === originalCode) {
-          isCodeValid = true;
-        }
+      const dynamicCode = latestQuiz.deployedAt ? getDynamicAccessCode(latestQuiz.id, latestQuiz.deployedAt).toUpperCase() : "";
+      const originalCode = (latestQuiz.accessCode || "").trim().toUpperCase();
+
+      if (entered === dynamicCode || (originalCode && entered === originalCode)) {
+        isCodeValid = true;
       }
 
       if (isCodeValid) {
@@ -339,7 +284,7 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
         setVerifyingQuiz(null);
       } else {
         setAccessError(true);
-        setAccessErrorMessage("Invalid Security Key. Please enter the current active 3-digit key shown on your professor's dashboard.");
+        setAccessErrorMessage("Invalid Security Key. Please enter the current key shown on your professor's dashboard.");
       }
     } catch (e) {
       console.error(e);
@@ -425,19 +370,23 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
 
   return (
     <div className="max-w-7xl mx-auto space-y-12 px-2 sm:px-4">
-      {onlineError && (
+      {sessionAlert && (
         <motion.div 
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           className="bg-neutral-900 border border-neutral-700 p-5 rounded-2xl flex items-start gap-4 text-white"
         >
-          <WifiOff className="w-6 h-6 shrink-0 mt-0.5 text-white" />
+          {sessionAlert.isOffline ? (
+            <WifiOff className="w-6 h-6 shrink-0 mt-0.5 text-white" />
+          ) : (
+            <AlertCircle className="w-6 h-6 shrink-0 mt-0.5 text-amber-400" />
+          )}
           <div className="flex-1">
-            <h4 className="font-bold text-sm tracking-tight text-white">Offline Access Restricted</h4>
-            <p className="text-xs text-neutral-300 mt-1 leading-relaxed">{onlineError}</p>
+            <h4 className="font-bold text-sm tracking-tight text-white">{sessionAlert.title}</h4>
+            <p className="text-xs text-neutral-300 mt-1 leading-relaxed">{sessionAlert.message}</p>
           </div>
           <button 
-            onClick={() => setOnlineError(null)}
+            onClick={() => setSessionAlert(null)}
             className="text-[10px] uppercase font-bold tracking-widest text-neutral-300 hover:text-white px-3 py-1 rounded-lg border border-neutral-700 hover:border-white font-mono cursor-pointer"
           >
             Dismiss
@@ -478,6 +427,15 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
           <h2 className="text-4xl font-bold text-white tracking-tight mb-2">Available Sessions</h2>
           <p className="text-neutral-500 font-mono text-[10px] uppercase tracking-[0.2em] font-bold">Select an assessment protocol to begin</p>
         </div>
+        <button
+          onClick={() => loadStudentData(true)}
+          disabled={isRefreshing}
+          className="flex items-center gap-2 px-4 py-2.5 bg-neutral-900 border border-neutral-800 hover:border-neutral-600 rounded-xl text-neutral-300 hover:text-white text-xs font-mono transition-all cursor-pointer self-start md:self-auto disabled:opacity-50"
+          title="Fetch latest assessments without waiting"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-white" : "text-neutral-400"}`} />
+          <span>{isRefreshing ? "Refreshing..." : "Refresh Sessions"}</span>
+        </button>
       </div>
 
       <div className="space-y-6">
@@ -488,16 +446,16 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
           </span>
         </div>
 
-        {quizzes.filter(q => q.isActive && isQuizAccessible(q)).length === 0 ? (
+        {quizzes.filter(q => (q.isActive || q.status === 'on_hold') && isQuizAccessible(q)).length === 0 ? (
           <div className="bg-neutral-900/50 border-2 border-dashed border-neutral-800 rounded-3xl p-16 text-center">
             <AlertCircle className="w-12 h-12 text-neutral-700 mx-auto mb-4" />
             <h3 className="text-xl font-bold text-neutral-400 tracking-tight">No Active Protocols</h3>
-            <p className="text-neutral-500 text-sm mt-1">Contact your professor to release assessment signals.</p>
+            <p className="text-neutral-500 text-sm mt-1">Contact your professor to release assessment signals or click Refresh Sessions.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {quizzes
-              .filter(q => q.isActive && isQuizAccessible(q))
+              .filter(q => (q.isActive || q.status === 'on_hold') && isQuizAccessible(q))
               .map((quiz) => {
                 const subData = submissions[quiz.id];
                 const hasSubmitted = subData?.submitted;
@@ -538,14 +496,19 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                         ) : null}
                       </div>
                       <div className="flex flex-col items-end gap-2">
-                        {quiz.isActive && quiz.deployedAt && !hasSubmitted && (
+                        {quiz.status === 'on_hold' ? (
+                          <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-500/10 text-amber-300 text-[10px] font-mono font-bold uppercase tracking-wider rounded-lg border border-amber-500/30">
+                            <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+                            On Hold
+                          </div>
+                        ) : quiz.isActive && quiz.deployedAt && !hasSubmitted ? (
                           <div className="flex flex-col items-end gap-1">
                             <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-neutral-900 text-white text-[10px] font-mono font-bold uppercase tracking-wider rounded-lg border border-neutral-700 shadow-md">
                               <Lock className="w-3.5 h-3.5 text-white" />
                               Requires Key
                             </div>
                           </div>
-                        )}
+                        ) : null}
                         {hasSubmitted && (
                           <>
                             <div className="flex items-center gap-2 px-3 py-1 bg-white/10 text-white text-[10px] font-bold uppercase tracking-widest border border-white/20 rounded-full">
@@ -572,9 +535,19 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                     </div>
 
                     <h3 className="text-xl font-semibold text-white mb-2 line-clamp-1 group-hover:text-neutral-300 transition-colors relative z-10">{quiz.title}</h3>
-                    <p className="text-sm text-neutral-400 line-clamp-2 mb-8 h-10 leading-relaxed text-[13px] relative z-10">{quiz.description}</p>
+                    <p className="text-sm text-neutral-400 line-clamp-2 mb-6 h-10 leading-relaxed text-[13px] relative z-10">{quiz.description}</p>
 
-                    <div className="mt-auto space-y-6 relative z-10">
+                    {quiz.status === 'on_hold' && (
+                      <div className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px] leading-relaxed relative z-10">
+                        <div className="font-bold flex items-center gap-1.5 text-amber-300 mb-1">
+                          <AlertCircle className="w-3.5 h-3.5" />
+                          System Protection Engaged
+                        </div>
+                        Assessment is temporarily on hold. Submitted answers are safely preserved. New attempts will resume when load normalizes.
+                      </div>
+                    )}
+
+                    <div className="mt-auto space-y-4 relative z-10">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-4 shrink-0">
                           <div className="flex items-center gap-2 text-[11px] text-neutral-400 font-mono">
@@ -586,30 +559,20 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                             <span>{quiz.questions.length}Q</span>
                           </div>
                         </div>
-
-                        {quiz.deployedAt && !hasSubmitted && (
-                          <span className="text-[11px] font-mono text-white font-bold flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-lg border border-white/20 whitespace-nowrap shrink-0">
-                            <Clock className="w-3.5 h-3.5 text-white animate-pulse shrink-0" />
-                            Closes in: {(() => {
-                              const remaining = Math.max(0, 5 * 60 * 1000 - (currentTime - quiz.deployedAt));
-                              const mins = Math.floor(remaining / 60000);
-                              const secs = Math.floor((remaining % 60000) / 1000);
-                              return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-                            })()}
-                          </span>
-                        )}
                       </div>
 
                       <button
-                        disabled={hasSubmitted}
+                        disabled={hasSubmitted || quiz.status === 'on_hold'}
                         onClick={() => handleStart(quiz)}
                         className={`w-full py-4 rounded-xl font-bold text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-3 transition-all border ${
                           hasSubmitted 
                             ? "bg-neutral-900 text-neutral-500 border-neutral-800 cursor-not-allowed" 
+                            : quiz.status === 'on_hold'
+                            ? "bg-amber-500/10 text-amber-400 border-amber-500/30 cursor-not-allowed opacity-75"
                             : "bg-white text-black hover:bg-neutral-200 border-white shadow-xl cursor-pointer active:scale-[0.98]"
                         }`}
                       >
-                        {hasSubmitted ? "EXAM COMPLETED" : (
+                        {hasSubmitted ? "EXAM COMPLETED" : quiz.status === 'on_hold' ? "TEMPORARILY ON HOLD" : (
                           <>
                             <PlayCircle className="w-5 h-5 text-black" />
                             Start Protocol
@@ -650,26 +613,6 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                 </div>
               </div>
             </div>
-
-            {/* Countdown timer feedback */}
-            {verifyingQuiz.deployedAt && (
-              <div className="flex items-center justify-between border border-neutral-800 bg-neutral-900 p-4 rounded-2xl mb-6">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-white animate-spin-slow" />
-                  <span className="text-[10px] text-neutral-400 uppercase tracking-wider font-bold">Key Validity Countdown (5m Auto-Off)</span>
-                </div>
-                <div className="font-mono text-sm font-black">
-                  {(() => {
-                    const remaining = Math.max(0, 5 * 60 * 1000 - (currentTime - (verifyingQuiz.deployedAt || 0)));
-                    const mins = Math.floor(remaining / 60000);
-                    const secs = Math.floor((remaining % 60000) / 1000);
-                    return (
-                      <span className="text-white">{mins.toString().padStart(2, '0')}:{secs.toString().padStart(2, '0')}</span>
-                    );
-                  })()}
-                </div>
-              </div>
-            )}
 
             <p className="text-neutral-300 text-sm mb-6 leading-relaxed">
               This session is restricted. Please enter the <span className="text-white font-bold">Assign Key</span> provided by your professor to initiate the assessment.

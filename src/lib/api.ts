@@ -11,7 +11,8 @@ import {
   AccessPermissions, 
   BroadcastNotification, 
   NotificationAudience, 
-  NotificationSeverity 
+  NotificationSeverity,
+  QuizStatus
 } from "../types";
 import { offlineStorage } from "./offlineStorage";
 
@@ -174,12 +175,15 @@ function mapQuiz(row: any): Quiz {
     description: row.description,
     professorId: row.professorId,
     imageUrl: row.imageUrl || undefined,
-    questions: row.questions ? JSON.parse(row.questions) : [],
+    questions: row.questions ? (typeof row.questions === "string" ? JSON.parse(row.questions) : row.questions) : [],
     startTime: row.startTime,
     durationMinutes: row.durationMinutes,
     isActive: row.isActive === 1,
+    status: (row.status as QuizStatus) || (row.isActive === 1 ? "active" : "draft"),
+    statusReason: row.statusReason || undefined,
+    statusUpdatedAt: row.statusUpdatedAt ? Number(row.statusUpdatedAt) : undefined,
     targetSection: row.targetSection || undefined,
-    targetSections: row.targetSections ? JSON.parse(row.targetSections) : undefined,
+    targetSections: row.targetSections ? (typeof row.targetSections === "string" ? JSON.parse(row.targetSections) : row.targetSections) : undefined,
     accessCode: row.accessCode || undefined,
     createdAt: row.createdAt,
     deployedAt: row.deployedAt || undefined,
@@ -393,7 +397,7 @@ export const api = {
   async getAvailableQuizzesForStudent(studentSections?: string[], forceRefresh = false): Promise<Quiz[]> {
     const filterForStudent = (list: Quiz[]) => {
       return list.filter(quiz => {
-        if (!quiz.isActive) return false;
+        if (!quiz.isActive && quiz.status !== "active" && quiz.status !== "deploying" && quiz.status !== "on_hold") return false;
         if (quiz.targetSections && quiz.targetSections.length > 0) {
           if (quiz.targetSections.includes("All")) return true;
           return !!(studentSections && studentSections.some(sec => quiz.targetSections?.includes(sec)));
@@ -418,8 +422,26 @@ export const api = {
     inFlightActiveQuizzesPromise = runWithFailover(
       async () => cachedActiveQuizzes || [],
       async () => {
-        const rows = await d1Query("SELECT * FROM quizzes WHERE isActive = 1 ORDER BY createdAt DESC");
-        const activeQuizzes = rows.map(mapQuiz);
+        // Select explicit columns and sanitize questions for security & bandwidth (prevents leaking options/answers in student dashboard)
+        const rows = await d1Query("SELECT id, title, description, professorId, imageUrl, startTime, durationMinutes, isActive, status, statusReason, statusUpdatedAt, targetSection, targetSections, accessCode, createdAt, deployedAt, sectionAverages, questions FROM quizzes WHERE isActive = 1 OR status IN ('active', 'deploying', 'on_hold') ORDER BY createdAt DESC");
+        const activeQuizzes = rows.map((row: any) => {
+          let parsedQuestions: any[] = [];
+          if (typeof row.questions === "string") {
+            try { parsedQuestions = JSON.parse(row.questions); } catch (e) { parsedQuestions = []; }
+          } else if (Array.isArray(row.questions)) {
+            parsedQuestions = row.questions;
+          }
+          // Obfuscate questions for student list: only retain length stub, hide text/options/answers
+          const sanitizedQuestions = Array.from({ length: parsedQuestions.length }, (_, i) => ({
+            id: parsedQuestions[i]?.id || `q_${i}`,
+            text: "",
+            type: parsedQuestions[i]?.type || "mcq"
+          }));
+          return {
+            ...mapQuiz(row),
+            questions: sanitizedQuestions as any
+          };
+        });
         cachedActiveQuizzes = activeQuizzes;
         cachedActiveQuizzesTime = Date.now();
         return activeQuizzes;
@@ -456,7 +478,7 @@ export const api = {
       async () => {},
       async () => {
         await d1Query(
-          "INSERT OR REPLACE INTO quizzes (id, title, description, professorId, imageUrl, questions, startTime, durationMinutes, isActive, targetSection, targetSections, accessCode, createdAt, deployedAt, sectionAverages) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT OR REPLACE INTO quizzes (id, title, description, professorId, imageUrl, questions, startTime, durationMinutes, isActive, status, statusReason, statusUpdatedAt, targetSection, targetSections, accessCode, createdAt, deployedAt, sectionAverages) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           [
             quiz.id,
             quiz.title,
@@ -467,6 +489,9 @@ export const api = {
             quiz.startTime,
             quiz.durationMinutes,
             quiz.isActive ? 1 : 0,
+            quiz.status || (quiz.isActive ? "active" : "draft"),
+            quiz.statusReason || null,
+            quiz.statusUpdatedAt || (quiz.deployedAt || Date.now()),
             quiz.targetSection || null,
             quiz.targetSections ? JSON.stringify(quiz.targetSections) : null,
             quiz.accessCode || null,
@@ -477,6 +502,63 @@ export const api = {
         );
       }
     );
+  },
+
+  async validateQuizStart(quizId: string, studentId: string, studentSections?: string[]): Promise<{ allowed: boolean; status?: string; reason?: string }> {
+    try {
+      const res = await fetch("/api/quiz/validate-start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ quizId, studentId, studentSections })
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+      const errData = await res.json().catch(() => ({}));
+      return { allowed: false, status: errData.status, reason: errData.reason || "Validation rejected by server" };
+    } catch (err: any) {
+      console.warn("api: validateQuizStart fallback:", err);
+      const quiz = await this.getQuiz(quizId);
+      if (!quiz) return { allowed: false, reason: "Assessment not found on network" };
+      if (!quiz.isActive && quiz.status !== "active" && quiz.status !== "deploying") {
+        return { allowed: false, reason: "Assessment protocol is currently inactive or stood down." };
+      }
+      if (quiz.status === "on_hold") {
+        return { allowed: false, status: "on_hold", reason: quiz.statusReason || "Assessment is temporarily paused under overload protection." };
+      }
+      return { allowed: true, status: quiz.status || "active" };
+    }
+  },
+
+  async setQuizStatus(quizId: string, status: QuizStatus, statusReason?: string): Promise<void> {
+    invalidateQuizzesCache();
+    try {
+      await fetch("/api/quiz/set-status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ quizId, status, statusReason })
+      });
+    } catch (e) {
+      console.warn("api: setQuizStatus proxy failed:", e);
+    }
+    const isActive = (status === "active" || status === "deploying" || status === "on_hold" || status === "recovering") ? 1 : 0;
+    await d1Query("UPDATE quizzes SET status = ?, statusReason = ?, statusUpdatedAt = ?, isActive = ? WHERE id = ?", [
+      status,
+      statusReason || null,
+      Date.now(),
+      isActive,
+      quizId
+    ]).catch(() => {});
+  },
+
+  async getSystemHealth(): Promise<{ status: string; overloaded: boolean; avgLatencyMs: number; errorRate: number }> {
+    try {
+      const res = await fetch("/api/system/health");
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (e) {}
+    return { status: "healthy", overloaded: false, avgLatencyMs: 0, errorRate: 0 };
   },
 
   async deleteQuiz(id: string): Promise<void> {
@@ -626,12 +708,17 @@ export const api = {
 
   async deleteSubmission(id: string): Promise<void> {
     invalidateSubmissionsCache();
+    offlineStorage.removeOfflineSubmission(id);
     await writeWithSync(
       async () => {},
       async () => {
         await d1Query("DELETE FROM submissions WHERE id = ?", [id]);
       }
     );
+  },
+
+  invalidateSubmissionsCache(studentId?: string): void {
+    invalidateSubmissionsCache(studentId);
   },
 
   // Admin / Sections
@@ -1599,7 +1686,8 @@ export function getDynamicAccessCode(quizId: string, deployedAt?: number, _curre
 
 export function calculateEarnedQuizScore(
   quiz: Quiz | undefined | null,
-  answers: Record<string, string> | undefined | null
+  answers: Record<string, any> | undefined | null,
+  previousQuiz?: Quiz | null
 ): { score: number; totalMarks: number } {
   let score = 0;
   let totalMarks = 0;
@@ -1607,22 +1695,76 @@ export function calculateEarnedQuizScore(
     return { score: 0, totalMarks: 0 };
   }
   const ansMap = answers || {};
-  quiz.questions.forEach(q => {
+  quiz.questions.forEach((q, qIndex) => {
     const qMarks = q.type === "mcq" ? 1 : (q.marks ?? 2);
     totalMarks += qMarks;
 
+    const studentAnswer = ansMap[q.id];
+    if (studentAnswer === undefined || studentAnswer === null || studentAnswer === "") {
+      return;
+    }
+
     if (q.type === "mcq") {
-      const studentAnswer = ansMap[q.id];
       const correctOptIndex = q.correctOption;
       const correctValue =
-        q.options && correctOptIndex !== undefined
+        q.options && correctOptIndex !== undefined && correctOptIndex >= 0 && correctOptIndex < q.options.length
           ? q.options[correctOptIndex]
-          : q.correctAnswer ?? null;
+          : (q.correctAnswer ?? null);
 
+      let isCorrect = false;
+
+      // 1. Direct string match with the correct option value (trimmed, case-insensitive)
       if (
-        studentAnswer !== undefined &&
         correctValue !== null &&
-        studentAnswer === correctValue
+        String(studentAnswer).trim().toLowerCase() === String(correctValue).trim().toLowerCase()
+      ) {
+        isCorrect = true;
+      }
+
+      // 2. Direct index match (in case student answer was recorded as index 0, 1, 2... or "0", "1", "2")
+      if (!isCorrect && correctOptIndex !== undefined) {
+        if (studentAnswer === correctOptIndex || String(studentAnswer).trim() === String(correctOptIndex)) {
+          isCorrect = true;
+        }
+      }
+
+      // 3. Match by option item position in current quiz options
+      if (!isCorrect && q.options && correctOptIndex !== undefined) {
+        const studentIndex = q.options.findIndex(
+          opt => opt && String(opt).trim().toLowerCase() === String(studentAnswer).trim().toLowerCase()
+        );
+        if (studentIndex !== -1 && studentIndex === correctOptIndex) {
+          isCorrect = true;
+        }
+      }
+
+      // 4. Match against previous quiz structure (if option text was edited, but student picked index matching new correctOption)
+      if (!isCorrect && previousQuiz && Array.isArray(previousQuiz.questions)) {
+        const prevQ = previousQuiz.questions.find(pq => pq.id === q.id) || previousQuiz.questions[qIndex];
+        if (prevQ && prevQ.options && correctOptIndex !== undefined) {
+          const prevIndex = prevQ.options.findIndex(
+            opt => opt && String(opt).trim().toLowerCase() === String(studentAnswer).trim().toLowerCase()
+          );
+          if (prevIndex !== -1 && prevIndex === correctOptIndex) {
+            isCorrect = true;
+          }
+        }
+      }
+
+      // 5. Explicit correctAnswer fallback
+      if (!isCorrect && q.correctAnswer) {
+        if (String(studentAnswer).trim().toLowerCase() === String(q.correctAnswer).trim().toLowerCase()) {
+          isCorrect = true;
+        }
+      }
+
+      if (isCorrect) {
+        score += qMarks;
+      }
+    } else if (q.type === "text" || q.type === "code") {
+      if (
+        q.correctAnswer &&
+        String(studentAnswer).trim().toLowerCase() === String(q.correctAnswer).trim().toLowerCase()
       ) {
         score += qMarks;
       }

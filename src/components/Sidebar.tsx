@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { 
   LayoutDashboard, 
   Users, 
@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { UserProfile, NavTab } from "../types";
 import { auth } from "../lib/firebase";
+import { api } from "../lib/api";
 import { DocumentationModal } from "./DocumentationModal";
 import { exportDocumentationPDF, exportDocumentationWord, exportDocumentationLegacyDoc } from "../lib/documentationExport";
 
@@ -254,7 +255,7 @@ export default function Sidebar({
               title={isCollapsed ? `${item.label} - ${item.description}` : undefined}
             >
               <div
-                className={`p-2 rounded-lg transition-colors shrink-0 ${
+                className={`p-2 rounded-lg transition-colors shrink-0 relative ${
                   isActive
                     ? "bg-black text-white"
                     : "bg-neutral-900 text-neutral-400 group-hover:text-white group-hover:bg-neutral-800"
@@ -265,9 +266,11 @@ export default function Sidebar({
 
               {(!isCollapsed || isOpenMobile) && (
                 <div className="flex-1 min-w-0 truncate">
-                  <span className={`text-xs font-bold tracking-tight truncate block ${isActive ? "text-black" : "text-neutral-200"}`}>
-                    {item.label}
-                  </span>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className={`text-xs font-bold tracking-tight truncate block ${isActive ? "text-black" : "text-neutral-200"}`}>
+                      {item.label}
+                    </span>
+                  </div>
                   <p className={`text-[10px] truncate mt-0.5 ${isActive ? "text-neutral-700 font-medium" : "text-neutral-500"}`}>
                     {item.description}
                   </p>
