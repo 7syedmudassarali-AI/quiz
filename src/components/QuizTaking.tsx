@@ -13,13 +13,11 @@ import {
   AlertCircle,
   WifiOff,
   ShieldCheck,
-  ShieldAlert,
   RefreshCw,
   CloudUpload,
   Mic,
   MicOff,
-  Volume2,
-  Lock
+  Volume2
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -205,15 +203,15 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         setLoading(true);
         const data = await api.getQuiz(quizId);
         if (data) {
-          const rawQuestions = Array.isArray(data.questions) ? data.questions : [];
-          const shuffledQuestions = [...rawQuestions];
+          // Shuffle questions
+          const shuffledQuestions = [...data.questions];
           for (let i = shuffledQuestions.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [shuffledQuestions[i], shuffledQuestions[j]] = [shuffledQuestions[j], shuffledQuestions[i]];
           }
 
           shuffledQuestions.forEach(q => {
-            if (q.type === 'mcq' && Array.isArray(q.options) && q.correctOption !== undefined) {
+            if (q.type === 'mcq' && q.options && q.correctOption !== undefined) {
               const correctValue = q.options[q.correctOption];
               const shuffledOptions = [...q.options];
               for (let i = shuffledOptions.length - 1; i > 0; i--) {
@@ -227,7 +225,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
           data.questions = shuffledQuestions;
           setQuiz(data);
-          setTimeRemaining((data.durationMinutes || 10) * 60);
+          setTimeRemaining(data.durationMinutes * 60);
         } else {
           setError("Protocol Not Found.");
         }
@@ -241,53 +239,73 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
     fetchQuiz();
   }, [quizId]);
 
-  const isStartedRef = useRef(isStarted);
-  const hasSubmittedRef = useRef(hasSubmitted);
-
+  // Anti-cheat Listeners
   useEffect(() => {
-    isStartedRef.current = isStarted;
-  }, [isStarted]);
-
-  useEffect(() => {
-    hasSubmittedRef.current = hasSubmitted;
-  }, [hasSubmitted]);
-
-  // Security breach detection:
-  // Breaches are ONLY detected when student exits from full screen or uses Ctrl+Alt+Delete.
-  // Other keys (Windows key, Esc, etc.) do NOT count or trigger breaches.
-  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden" && !isSubmittingRef.current && !hasSubmitted) {
+        logViolation("visibility-hidden");
+      }
+    };
+    const handleBlur = () => {
+      if (!isSubmittingRef.current && !hasSubmitted) {
+        logViolation("window-blur");
+      }
+    };
     const handleFullscreenChange = () => {
-      const inFullscreen = !!document.fullscreenElement;
-      setIsFullscreen(inFullscreen);
-
-      if (!inFullscreen && isStartedRef.current && !hasSubmittedRef.current && !isSubmittingRef.current) {
-        logViolation("Full Screen Exit", "Student exited full screen mode during active assessment session");
-        setKeyBlockedWarning("Security Breach: Full screen exit detected and recorded.");
+      setIsFullscreen(!!document.fullscreenElement);
+      if (!document.fullscreenElement && !hasSubmitted && !isSubmittingRef.current) {
+        logViolation("fullscreen-exit");
       }
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isStartedRef.current || hasSubmittedRef.current || isSubmittingRef.current) return;
+      if (!isStarted || hasSubmitted) return;
 
-      // Breaches are ONLY detected when using Ctrl+Alt+Delete
-      // Do NOT count or log breaches on Windows, Esc, or any other keys
-      const isDelete = e.key === "Delete" || e.code === "Delete";
-      if (e.ctrlKey && e.altKey && isDelete) {
+      // Escape key (Key code 27)
+      if (e.key === "Escape" || e.keyCode === 27) {
         e.preventDefault();
-        logViolation("Ctrl+Alt+Delete Pressed", "Attempted system interrupt shortcut (Ctrl+Alt+Delete) during assessment");
-        setKeyBlockedWarning("Security Breach: Ctrl+Alt+Delete shortcut detected and recorded.");
+        e.stopPropagation();
+        setKeyBlockedWarning("Escape Key Blocked: Exiting lockdown mode is restricted.");
+        logViolation("key-escape-press");
+        return;
+      }
+
+      // Windows / Command / Meta key (Key code 91, 92)
+      if (e.key === "Meta" || e.keyCode === 91 || e.keyCode === 92) {
+        e.preventDefault();
+        e.stopPropagation();
+        setKeyBlockedWarning("Windows/System Key Blocked: Operating system navigation is restricted.");
+        logViolation("key-system-press");
         return;
       }
     };
 
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (!isStarted || hasSubmitted) return;
+
+      // Windows / Command / Meta key (Key code 91, 92)
+      if (e.key === "Meta" || e.keyCode === 91 || e.keyCode === 92) {
+        e.preventDefault();
+        e.stopPropagation();
+        logViolation("key-system-press");
+        return;
+      }
+    };
+
+    window.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("blur", handleBlur);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
-    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("keyup", handleKeyUp, true);
 
     return () => {
+      window.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("blur", handleBlur);
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
-      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("keyup", handleKeyUp, true);
     };
-  }, []);
+  }, [hasSubmitted, isStarted]);
 
   // Timer
   useEffect(() => {
@@ -396,11 +414,11 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         }
       });
 
-      const violations = violationsRef.current;
-      const isBreached = violations.length > 0;
-      const finalScore = isBreached ? 0 : score;
+      if (violationsRef.current.length > 0) {
+        score = 0;
+      }
 
-      setCalculatedScore({ score: finalScore, total: totalMarks });
+      setCalculatedScore({ score, total: totalMarks });
 
       const submissionId = `${quizId}_${user.uid}`;
       const submission: Submission = {
@@ -411,8 +429,8 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         studentEmail: user.email,
         answers: answersRef.current,
         submittedAt: Date.now(),
-        violations: violations,
-        score: finalScore,
+        violations: violationsRef.current,
+        score,
         totalMCQs: totalMarks
       };
 
@@ -579,14 +597,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                 <span className="text-neutral-700 text-3xl font-light">/</span>
                 <span className="text-neutral-400 text-4xl font-bold">{calculatedScore.total}</span>
               </div>
-              {violationsRef.current.length > 0 ? (
-                <div className="mt-4 p-3 bg-red-950/40 border border-red-500/30 rounded-xl flex items-center justify-center gap-2 text-red-300 text-xs font-semibold">
-                  <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />
-                  <span>Proctoring Breaches Logged ({violationsRef.current.length}) — Marks penalized to 0 until instructor review.</span>
-                </div>
-              ) : (
-                <p className="text-[10px] text-neutral-500 mt-5 italic font-medium uppercase tracking-widest">* Algorithmic & Subjective Review Pending</p>
-              )}
+              <p className="text-[10px] text-neutral-500 mt-5 italic font-medium uppercase tracking-widest">* Algorithmic & Subjective Review Pending</p>
             </div>
           )}
 
@@ -670,8 +681,6 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
   }
 
   const currentQuestion = quiz.questions[currentQuestionIndex];
-  const currentAnswer = currentQuestion ? answers[currentQuestion.id] : undefined;
-  const hasAnsweredCurrent = currentAnswer !== undefined && currentAnswer !== null && String(currentAnswer).trim() !== "";
 
   return (
     <div ref={containerRef} className="h-full w-full flex flex-col bg-black overflow-hidden select-none text-neutral-200 font-sans">
@@ -783,62 +792,51 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
       {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left: Sidebar (Linear Progress with no backtracking) */}
+        {/* Left: Sidebar */}
         <aside className="w-64 bg-neutral-950 border-r border-neutral-800 p-5 flex flex-col overflow-hidden hidden md:flex">
            <div className="mb-6">
-             <div className="flex items-center justify-between mb-2 border-b border-neutral-800 pb-2">
-               <h3 className="text-[9px] font-bold text-neutral-400 uppercase tracking-[0.2em]">Linear Progress</h3>
-               <span className="text-[9px] font-mono font-bold text-neutral-400">Step {currentQuestionIndex + 1}/{quiz.questions.length}</span>
-             </div>
-             <p className="text-[10px] text-neutral-400 mb-3.5 leading-relaxed font-sans">
-               Sequential assessment. You must select an option to advance, and previous questions cannot be revisited.
-             </p>
+             <h3 className="text-[9px] font-bold text-neutral-500 uppercase tracking-[0.2em] mb-4 border-b border-neutral-800 pb-2">Terminal Progress</h3>
              <div className="grid grid-cols-4 gap-2">
-                {quiz.questions.map((_, idx) => {
-                  const isCurrent = currentQuestionIndex === idx;
-                  const isCompleted = idx < currentQuestionIndex;
-                  const isUpcoming = idx > currentQuestionIndex;
-
-                  return (
-                    <div
-                      key={idx}
-                      className={`aspect-square rounded-lg border font-mono text-[11px] font-bold transition-all flex flex-col items-center justify-center select-none ${
-                        isCurrent 
-                          ? "bg-white border-white text-black shadow-lg scale-105 z-10" 
-                          : isCompleted
-                            ? "bg-neutral-900 border-neutral-700 text-neutral-300"
-                            : "bg-transparent border-neutral-800/80 text-neutral-600"
-                      }`}
-                      title={
-                        isCurrent
-                          ? `Question ${idx + 1} (Current • Selection required)`
-                          : isCompleted
-                            ? `Question ${idx + 1} completed & locked (Cannot return)`
-                            : `Question ${idx + 1} upcoming (Locked)`
-                      }
-                    >
-                      <span>{idx < 9 ? `0${idx + 1}` : idx + 1}</span>
-                      {isCompleted && (
-                        <span className="text-[8px] text-emerald-400 font-sans leading-none mt-0.5 font-bold">✓</span>
-                      )}
-                      {isUpcoming && (
-                        <Lock className="w-2.5 h-2.5 text-neutral-600 mt-0.5" />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-           </div>
-
-           <div className="mt-auto p-3.5 rounded-xl bg-neutral-900/60 border border-neutral-800 text-[10px] text-neutral-400 leading-relaxed space-y-1">
-             <div className="flex items-center gap-1.5 font-bold text-white uppercase text-[9px] tracking-wider">
-               <Lock className="w-3 h-3 text-amber-400" />
-               No Backtracking
+                {quiz.questions.map((_, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setCurrentQuestionIndex(idx)}
+                    className={`aspect-square rounded-lg border font-mono text-[11px] font-bold transition-all flex items-center justify-center cursor-pointer ${
+                      currentQuestionIndex === idx 
+                        ? "bg-white border-white text-black shadow-lg scale-105 z-10" 
+                        : answers[quiz.questions[idx].id]
+                          ? "bg-neutral-900 border-neutral-700 text-white font-bold"
+                          : "bg-transparent border-neutral-800 text-neutral-500 hover:border-neutral-700 hover:bg-neutral-900"
+                    }`}
+                  >
+                    {idx < 9 ? `0${idx + 1}` : idx + 1}
+                  </button>
+                ))}
              </div>
-             <p>
-               Once you advance to the next step, your answer is sealed and you cannot return to previous questions.
-             </p>
            </div>
+           
+           {violations.length > 0 && (
+             <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="mt-auto p-4 bg-neutral-900 rounded-xl border border-neutral-700 shadow-lg relative overflow-hidden space-y-2">
+                <div className="flex items-center gap-2 text-white font-bold text-[9px] uppercase tracking-widest">
+                  <AlertTriangle className="w-4 h-4 text-white" />
+                  Security Breach ({violations.length})
+                </div>
+                <div className="max-h-24 overflow-y-auto space-y-1 font-mono text-[9px] text-neutral-300">
+                  {violations.slice(-3).map((v, i) => (
+                    <div key={i} className="truncate">
+                      ↳ {
+                        v.type === "fullscreen-exit" ? "Fullscreen exit" :
+                        v.type === "visibility-hidden" ? "Tab switch" :
+                        v.type === "window-blur" ? "Window focus lost" :
+                        v.type === "key-escape-press" ? "Escape key press" :
+                        v.type === "key-system-press" ? "OS key press" :
+                        v.type
+                      }
+                    </div>
+                  ))}
+                </div>
+             </motion.div>
+           )}
         </aside>
 
         {/* Right Content */}
@@ -851,10 +849,6 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                        {currentQuestion.type === 'code' ? 'Algorithmic Sequence' : currentQuestion.type === 'mcq' ? 'Selective Choice' : 'Analytical Text Response'}
                     </span>
                     <span className="text-neutral-500 text-[9px] font-bold uppercase tracking-[0.2em]">Step {currentQuestionIndex + 1} • {quiz.questions.length}</span>
-                    <span className="px-2 py-0.5 bg-neutral-900 text-amber-400 border border-amber-500/30 text-[9px] font-bold rounded uppercase tracking-wider flex items-center gap-1 font-mono">
-                       <Lock className="w-2.5 h-2.5 text-amber-400" />
-                       No Backtracking
-                    </span>
                     <span className="px-2.5 py-1 bg-white/10 text-white text-[9px] font-bold rounded-full border border-white/20 uppercase tracking-widest ml-auto font-mono">
                        {currentQuestion.type === 'mcq' ? '1 Mark' : `${currentQuestion.marks ?? 2} Marks`}
                     </span>
@@ -960,33 +954,27 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
              </div>
 
              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-3">
-                   {!hasAnsweredCurrent && (
-                     <span className="text-[11px] text-amber-400 font-semibold font-sans hidden sm:inline-flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-lg">
-                       <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
-                       Please select an option to continue
-                     </span>
-                   )}
+                <div className="flex gap-3">
+                   <button
+                     disabled={currentQuestionIndex === 0}
+                     onClick={() => setCurrentQuestionIndex(i => i - 1)}
+                     className="px-5 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-widest bg-neutral-900 text-neutral-300 hover:text-white hover:bg-neutral-800 transition-all disabled:opacity-20 border border-neutral-800 cursor-pointer"
+                   >
+                     Previous
+                   </button>
 
                    {currentQuestionIndex === quiz.questions.length - 1 ? (
                      <button
                        onClick={() => setShowSubmitConfirm(true)}
-                       disabled={isSubmitting || !hasAnsweredCurrent}
-                       className="px-6 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-[0.2em] bg-white text-black hover:bg-neutral-200 transition-all shadow-md border border-white flex items-center gap-2 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                       title={!hasAnsweredCurrent ? "Please select an option before submitting" : "Submit assessment"}
+                       disabled={isSubmitting}
+                       className="px-6 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-[0.2em] bg-white text-black hover:bg-neutral-200 transition-all shadow-md border border-white flex items-center gap-2 cursor-pointer"
                      >
                        {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin text-black" /> : "Submit"}
                      </button>
                    ) : (
                      <button
-                       onClick={() => {
-                         if (hasAnsweredCurrent) {
-                           setCurrentQuestionIndex(i => i + 1);
-                         }
-                       }}
-                       disabled={!hasAnsweredCurrent}
-                       className="px-6 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-[0.2em] bg-white text-black hover:bg-neutral-200 transition-all shadow-md border border-white flex items-center gap-2 group cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                       title={!hasAnsweredCurrent ? "Please select an option before proceeding" : "Confirm answer and advance to next question (Cannot return)"}
+                       onClick={() => setCurrentQuestionIndex(i => i + 1)}
+                       className="px-6 py-2.5 rounded-lg font-bold text-[10px] uppercase tracking-[0.2em] bg-white text-black hover:bg-neutral-200 transition-all shadow-md border border-white flex items-center gap-2 group cursor-pointer"
                      >
                        Next <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                      </button>
