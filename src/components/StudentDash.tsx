@@ -64,23 +64,26 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
       gradedScore?: number;
       gradedFeedback?: string;
     }> = {};
+
     subData.forEach(s => {
-      let resolvedScore = s.score;
-      let resolvedTotal = s.totalMCQs;
-      const realViolations = (s.violations || []).filter(
-        v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
-      );
-      if (realViolations.length === 0 && s.gradedScore === undefined) {
-        const quiz = quizMap.get(s.quizId);
-        if (quiz) {
-          const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+      let resolvedScore = s.score !== undefined && s.score !== null ? Number(s.score) : undefined;
+      let resolvedTotal = s.totalMCQs !== undefined && s.totalMCQs !== null ? Number(s.totalMCQs) : (s.total || 0);
+
+      const quiz = quizMap.get(s.quizId);
+      // Only recalculate client-side if the quiz object has actual, un-sanitized questions (with options or answers)
+      const hasRealQuestions = quiz && Array.isArray(quiz.questions) && quiz.questions.some(q => (q.options && q.options.length > 0) || q.correctAnswer);
+
+      if (hasRealQuestions && s.gradedScore === undefined) {
+        const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+        if (totalMarks > 0) {
           resolvedScore = earnedScore;
-          resolvedTotal = totalMarks > 0 ? totalMarks : resolvedTotal;
+          resolvedTotal = totalMarks;
           if (s.score !== earnedScore || s.totalMCQs !== totalMarks) {
             api.saveSubmission({ ...s, score: earnedScore, totalMCQs: resolvedTotal }).catch(() => {});
           }
         }
       }
+
       subMap[s.quizId] = {
         submitted: true,
         score: resolvedScore,
@@ -161,10 +164,28 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
         console.warn("StudentDash: getProfessors list query limited or unauthorized: ", err);
       }
 
+      // Ensure any submissions with 0 marks or uncalculated score get verified against the full quiz to retrieve actual marks
+      const verifiedSubData = await Promise.all(subData.map(async (s) => {
+        if ((s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+          try {
+            const fullQuiz = await api.getQuiz(s.quizId);
+            if (fullQuiz && Array.isArray(fullQuiz.questions) && fullQuiz.questions.length > 0) {
+              const { score: earned, totalMarks } = calculateEarnedQuizScore(fullQuiz, s.answers);
+              if (earned > (s.score || 0)) {
+                const repaired = { ...s, score: earned, totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs };
+                api.saveSubmission(repaired).catch(() => {});
+                return repaired;
+              }
+            }
+          } catch (e) {}
+        }
+        return s;
+      }));
+
       setQuizzes(qData);
       setSections(sList);
       setAllUsers(uList);
-      applyStudentSubmissions(subData, qData);
+      applyStudentSubmissions(verifiedSubData, qData);
     } catch (err) {
       console.error("StudentDash data load error:", err);
     } finally {
@@ -524,9 +545,9 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
                                 <span className="text-xs font-black text-white">{subData.gradedScore} marks</span>
                               </div>
                             ) : subData.score !== undefined ? (
-                              <div className="bg-neutral-900 px-3 py-1 rounded-lg border border-neutral-700 flex items-center gap-2">
+                              <div className="bg-neutral-900 px-3 py-1.5 rounded-lg border border-neutral-700 flex items-center gap-2 shadow-sm">
                                 <span className="text-[9px] font-bold text-neutral-400 uppercase">Score:</span>
-                                <span className="text-xs font-black text-white">{subData.score}/{subData.total}</span>
+                                <span className="text-xs font-black text-white">{subData.score}/{subData.total || quiz.questions.length || 2} marks</span>
                               </div>
                             ) : null}
                           </>

@@ -652,6 +652,10 @@ export const api = {
           subMap.set(decrypted.id, {
             ...decrypted,
             ...existing,
+            score: (existing.score !== undefined && existing.score !== null)
+              ? Math.max(Number(existing.score) || 0, Number(decrypted.score) || 0)
+              : decrypted.score,
+            totalMCQs: existing.totalMCQs || decrypted.totalMCQs,
             gradedScore: existing.gradedScore !== undefined ? existing.gradedScore : decrypted.gradedScore,
             gradedFeedback: existing.gradedFeedback !== undefined ? existing.gradedFeedback : decrypted.gradedFeedback,
           });

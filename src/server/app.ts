@@ -263,6 +263,95 @@ const tables = [
 
 let isInitialized = false;
 
+export async function repairSubmissionScores(targetStudentId?: string) {
+  try {
+    const qRows = await queryD1("SELECT id, questions FROM quizzes");
+    const quizQuestionsMap = new Map<string, any[]>();
+    for (const q of (qRows.results || [])) {
+      try {
+        const parsed = typeof q.questions === "string" ? JSON.parse(q.questions) : q.questions;
+        if (Array.isArray(parsed)) {
+          quizQuestionsMap.set(q.id, parsed);
+        }
+      } catch (e) {}
+    }
+
+    let sql = "SELECT id, quizId, answers, score, totalMCQs, gradedScore, studentId FROM submissions";
+    const params: any[] = [];
+    if (targetStudentId) {
+      sql += " WHERE studentId = ?";
+      params.push(targetStudentId);
+    }
+    const sRows = await queryD1(sql, params);
+
+    for (const s of (sRows.results || [])) {
+      if (s.gradedScore !== null && s.gradedScore !== undefined && s.gradedScore !== "") {
+        continue; // Respect professor manual override
+      }
+      const questions = quizQuestionsMap.get(s.quizId);
+      if (!questions || questions.length === 0) continue;
+
+      let answers: Record<string, any> = {};
+      try {
+        answers = typeof s.answers === "string" ? JSON.parse(s.answers || "{}") : (s.answers || {});
+      } catch (e) {}
+
+      let earnedScore = 0;
+      let totalMarks = 0;
+
+      questions.forEach((q: any) => {
+        const qMarks = q.type === "mcq" ? (q.marks ?? 1) : (q.marks ?? 2);
+        totalMarks += qMarks;
+
+        const studentAns = answers[q.id];
+        if (studentAns === undefined || studentAns === null || studentAns === "") return;
+
+        if (q.type === "mcq") {
+          const correctOptIndex = q.correctOption;
+          const correctValue = (q.options && correctOptIndex !== undefined && correctOptIndex >= 0 && correctOptIndex < q.options.length)
+            ? q.options[correctOptIndex]
+            : (q.correctAnswer ?? null);
+
+          let isCorrect = false;
+          if (correctValue !== null && String(studentAns).trim().toLowerCase() === String(correctValue).trim().toLowerCase()) {
+            isCorrect = true;
+          }
+          if (!isCorrect && correctOptIndex !== undefined) {
+            if (studentAns === correctOptIndex || String(studentAns).trim() === String(correctOptIndex)) {
+              isCorrect = true;
+            }
+          }
+          if (!isCorrect && q.options && correctOptIndex !== undefined) {
+            const studentIdx = q.options.findIndex((opt: any) => opt && String(opt).trim().toLowerCase() === String(studentAns).trim().toLowerCase());
+            if (studentIdx !== -1 && studentIdx === correctOptIndex) {
+              isCorrect = true;
+            }
+          }
+          if (!isCorrect && q.correctAnswer) {
+            if (String(studentAns).trim().toLowerCase() === String(q.correctAnswer).trim().toLowerCase()) {
+              isCorrect = true;
+            }
+          }
+          if (isCorrect) {
+            earnedScore += qMarks;
+          }
+        } else if (q.type === "text" || q.type === "code") {
+          if (q.correctAnswer && String(studentAns).trim().toLowerCase() === String(q.correctAnswer).trim().toLowerCase()) {
+            earnedScore += qMarks;
+          }
+        }
+      });
+
+      if (s.score !== earnedScore || s.totalMCQs !== totalMarks) {
+        console.log(`[Score Repair Engine] Restoring actual marks for ${s.id}: ${s.score} -> ${earnedScore} (out of ${totalMarks})`);
+        await queryD1("UPDATE submissions SET score = ?, totalMCQs = ? WHERE id = ?", [earnedScore, totalMarks, s.id]);
+      }
+    }
+  } catch (err) {
+    console.warn("repairSubmissionScores warning:", err);
+  }
+}
+
 export async function initD1Tables() {
   if (isInitialized) return;
   console.log("Initializing Cloudflare D1 Tables...");
@@ -335,6 +424,9 @@ export async function initD1Tables() {
     } catch (e) {
       // safe
     }
+
+    // Automatically recalculate and sync true actual marks for all submissions
+    await repairSubmissionScores();
 
     isInitialized = true;
     console.log("Cloudflare D1 Tables Initialized successfully!");
@@ -504,6 +596,18 @@ app.post(["/api/d1/query", "/d1/query"], async (req, res) => {
     res.json({ success: true, result });
   } catch (err: any) {
     console.error("D1 Proxy Error:", err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Recalculate and restore actual marks for all or targeted student submissions
+app.post(["/api/submissions/recalculate"], async (req, res) => {
+  try {
+    const { studentId } = req.body || {};
+    await repairSubmissionScores(studentId);
+    res.json({ success: true, message: "Submission scores recalculated and synchronized successfully." });
+  } catch (err: any) {
+    console.error("Recalculate error:", err);
     res.status(500).json({ success: false, error: err.message });
   }
 });

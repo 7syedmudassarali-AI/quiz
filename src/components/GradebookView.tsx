@@ -58,18 +58,19 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
 
       const quizMap = new Map(quizData.map(q => [q.id, q]));
       const ensureRestoredScore = (s: Submission): Submission => {
-        const realViolations = (s.violations || []).filter(
-          v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
-        );
-        if (realViolations.length === 0 && (s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+        if ((s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
           const quiz = quizMap.get(s.quizId);
-          const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
-          if (earnedScore > 0) {
-            return {
-              ...s,
-              score: earnedScore,
-              totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
-            };
+          if (quiz && Array.isArray(quiz.questions) && quiz.questions.length > 0) {
+            const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+            if (earnedScore > 0) {
+              const updated = {
+                ...s,
+                score: earnedScore,
+                totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
+              };
+              api.saveSubmission(updated).catch(() => {});
+              return updated;
+            }
           }
         }
         return s;

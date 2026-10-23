@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { api } from "../lib/api";
+import { api, calculateEarnedQuizScore } from "../lib/api";
 import { offlineStorage } from "../lib/offlineStorage";
 import { UserProfile, Quiz, Submission } from "../types";
 import { audioActivityDetector, AudioMonitoringState } from "../lib/audioMonitoring";
@@ -395,28 +395,9 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         document.exitFullscreen().catch(() => {});
       }
 
-      // Calculate score & total quiz marks
-      let score = 0;
-      let totalMarks = 0;
-      
-      quiz?.questions.forEach(q => {
-        const qMarks = q.type === "mcq" ? 1 : (q.marks ?? 2);
-        totalMarks += qMarks;
-
-        if (q.type === "mcq") {
-          const studentAnswer = answersRef.current[q.id];
-          const correctOptIndex = q.correctOption;
-          const correctValue = q.options && correctOptIndex !== undefined ? q.options[correctOptIndex] : null;
-          
-          if (studentAnswer === correctValue) {
-            score += qMarks;
-          }
-        }
-      });
-
-      if (violationsRef.current.length > 0) {
-        score = 0;
-      }
+      // Calculate actual earned score & total quiz marks using the standard scoring engine
+      const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, answersRef.current);
+      const score = earnedScore;
 
       setCalculatedScore({ score, total: totalMarks });
 
