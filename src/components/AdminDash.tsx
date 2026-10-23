@@ -92,7 +92,7 @@ export default function AdminDash({ user }: Props) {
   const [newUserEmail, setNewUserEmail] = useState("");
   const [newUserPass, setNewUserPass] = useState("");
   const [newName, setNewName] = useState("");
-  const [newUserRole, setNewUserRole] = useState<UserRole>(isOwner ? "admin" : "student");
+  const [newUserRole, setNewUserRole] = useState<UserRole>("student");
   const [formError, setFormError] = useState<string | null>(null);
   const [userDeleteConfirm, setUserDeleteConfirm] = useState<string | null>(null);
 
@@ -273,7 +273,7 @@ export default function AdminDash({ user }: Props) {
         email: emailLower,
         displayName: existingProfile?.displayName || newName.trim(),
         photoURL: existingProfile?.photoURL || "",
-        role: existingProfile?.role || (isOwner ? "admin" : newUserRole),
+        role: existingProfile?.role || newUserRole,
         allowedAdminUids: updatedAllowedAdmins,
         createdAt: existingProfile?.createdAt || Date.now()
       };
@@ -457,7 +457,7 @@ export default function AdminDash({ user }: Props) {
               const uEmailLower = u.email.trim().toLowerCase();
               if (uEmailLower !== emailLower) return false;
               if (isOwner) {
-                return u.role === "admin";
+                return true;
               } else {
                 return u.role === "student" || u.role === "professor";
               }
@@ -589,11 +589,17 @@ export default function AdminDash({ user }: Props) {
   const managedUsers = users.filter(u => {
     if (u.uid === user.uid) return false;
     if (isOwner) {
-      // Super admin can ONLY manage and delete other admin accounts
-      return u.role === "admin";
+      // Super admin manages ALL accounts across the university: students, professors, and administrators
+      return true;
     } else {
-      // Standard admin can manage students and professors they are allowed to manage, but NOT other admin accounts
-      return (u.role === "student" || u.role === "professor") && (u.allowedAdminUids || []).includes(user.uid);
+      // Standard admin manages students and professors (cannot manage other admins)
+      if (u.role === "admin") return false;
+      const isDirect = (u.allowedAdminUids || []).includes(user.uid);
+      const isUnassigned = u.role === "student" && (!u.sections || u.sections.length === 0);
+      const isInAdminSection = (u.sections || u.assignedSections || []).some(s => 
+        sections.some(sec => sec.id === s || sec.name.trim().toLowerCase() === s.trim().toLowerCase())
+      );
+      return isDirect || isUnassigned || isInAdminSection;
     }
   });
 
@@ -1016,18 +1022,24 @@ export default function AdminDash({ user }: Props) {
         if (!u) continue;
         const currentSections = u.sections || [];
         const newSections = Array.from(new Set([...currentSections, selectedSectionToAssign]));
+        const currentAdmins = u.allowedAdminUids || [];
+        const updatedAdmins = isOwner ? currentAdmins : Array.from(new Set([...currentAdmins, user.uid]));
         await api.saveUser({
           ...u,
-          sections: newSections
+          sections: newSections,
+          allowedAdminUids: updatedAdmins
         });
       }
 
       setUsers(prev => prev.map(u => {
         if (!targetUids.includes(u.uid)) return u;
         const currentSections = u.sections || [];
+        const currentAdmins = u.allowedAdminUids || [];
+        const updatedAdmins = isOwner ? currentAdmins : Array.from(new Set([...currentAdmins, user.uid]));
         return {
           ...u,
-          sections: Array.from(new Set([...currentSections, selectedSectionToAssign]))
+          sections: Array.from(new Set([...currentSections, selectedSectionToAssign])),
+          allowedAdminUids: updatedAdmins
         };
       }));
 
@@ -1132,81 +1144,77 @@ export default function AdminDash({ user }: Props) {
       </div>
 
       {/* Section Management */}
-      {!isOwner && (
-        <div className="bg-slate-900 p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-slate-800 shadow-xl overflow-hidden relative">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 blur-2xl -mr-16 -mt-16 rounded-full"></div>
-          <div className="flex items-center justify-between mb-5 sm:mb-8 relative z-10">
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="bg-white/10 p-1.5 sm:p-2 rounded-lg border border-white/20">
-                <Tag className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
-              </div>
-              <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.15em] sm:tracking-[0.2em] text-slate-100">Academic Sections Manager</h2>
+      <div className="bg-slate-900 p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-slate-800 shadow-xl overflow-hidden relative">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 blur-2xl -mr-16 -mt-16 rounded-full"></div>
+        <div className="flex items-center justify-between mb-5 sm:mb-8 relative z-10">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="bg-white/10 p-1.5 sm:p-2 rounded-lg border border-white/20">
+              <Tag className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </div>
+            <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.15em] sm:tracking-[0.2em] text-slate-100">Academic Sections Manager</h2>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-10 relative z-10">
+          <div className="md:col-span-1">
+            <h3 className="text-slate-300 text-xs font-bold uppercase tracking-widest mb-3 sm:mb-4">Create New Section</h3>
+            <form onSubmit={createSection} className="space-y-3.5 sm:space-y-4">
+              <input
+                type="text"
+                placeholder="e.g. CS-2024-A"
+                value={newSectionName}
+                onChange={e => setNewSectionName(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3.5 sm:py-4 px-4 sm:px-5 text-sm text-slate-100 outline-none focus:border-white transition-all font-medium"
+              />
+              <button 
+                type="submit"
+                disabled={isCreatingSection}
+                className="w-full bg-white hover:bg-neutral-200 text-black font-bold py-3.5 sm:py-4 rounded-xl transition-all shadow-lg text-xs uppercase tracking-widest flex items-center justify-center gap-2 border border-white cursor-pointer"
+              >
+                {isCreatingSection ? <Loader2 className="w-4 h-4 animate-spin text-black" /> : "Create Section"}
+              </button>
+              {sectionError && (
+                <p className="text-red-400 text-[10px] uppercase font-bold tracking-widest text-center mt-2">{sectionError}</p>
+              )}
+            </form>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-10 relative z-10">
-            {!isOwner && (
-              <div className="md:col-span-1">
-                <h3 className="text-slate-300 text-xs font-bold uppercase tracking-widest mb-3 sm:mb-4">Create New Section</h3>
-                <form onSubmit={createSection} className="space-y-3.5 sm:space-y-4">
-                  <input
-                    type="text"
-                    placeholder="e.g. CS-2024-A"
-                    value={newSectionName}
-                    onChange={e => setNewSectionName(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl py-3.5 sm:py-4 px-4 sm:px-5 text-sm text-slate-100 outline-none focus:border-white transition-all font-medium"
-                  />
-                  <button 
-                    type="submit"
-                    disabled={isCreatingSection}
-                    className="w-full bg-white hover:bg-neutral-200 text-black font-bold py-3.5 sm:py-4 rounded-xl transition-all shadow-lg text-xs uppercase tracking-widest flex items-center justify-center gap-2 border border-white cursor-pointer"
-                  >
-                    {isCreatingSection ? <Loader2 className="w-4 h-4 animate-spin text-black" /> : "Create Section"}
-                  </button>
-                  {sectionError && (
-                    <p className="text-red-400 text-[10px] uppercase font-bold tracking-widest text-center mt-2">{sectionError}</p>
-                  )}
-                </form>
-              </div>
-            )}
-
-            <div className={isOwner ? "md:col-span-3" : "md:col-span-2"}>
-              <h3 className="text-slate-300 text-xs font-bold uppercase tracking-widest mb-3 sm:mb-4">Established Sections ({sections.length})</h3>
-              <div className="flex flex-wrap gap-2.5 sm:gap-3">
-                {sections.map(sec => (
-                  <div key={sec.id} className="bg-slate-950 border border-slate-800 py-2 sm:py-2.5 pl-4 sm:pl-5 pr-2 rounded-xl flex items-center gap-3 sm:gap-4 group hover:border-slate-700 transition-all shadow-sm">
-                    <span className="text-xs font-mono font-bold text-slate-300 uppercase tracking-tighter">{sec.name}</span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => handleOpenEditSection(sec)}
-                        className="p-1.5 sm:p-2 text-slate-500 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
-                        title="Edit section name"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button 
-                        onClick={() => deleteSectionRecord(sec.id)}
-                        className={`p-1.5 sm:p-2 transition-all rounded-lg flex items-center gap-2 cursor-pointer ${
-                          sectionToDelete === sec.id 
-                            ? 'bg-red-500/10 text-red-400 px-3 border border-red-500/20' 
-                            : 'text-slate-600 hover:text-red-400 hover:bg-red-500/5'
-                        }`}
-                      >
-                        {sectionToDelete === sec.id ? <span className="text-[10px] font-black uppercase">Confirm?</span> : <Trash2 className="w-4 h-4" />}
-                      </button>
-                    </div>
+          <div className="md:col-span-2">
+            <h3 className="text-slate-300 text-xs font-bold uppercase tracking-widest mb-3 sm:mb-4">Established Sections ({sections.length})</h3>
+            <div className="flex flex-wrap gap-2.5 sm:gap-3">
+              {sections.map(sec => (
+                <div key={sec.id} className="bg-slate-950 border border-slate-800 py-2 sm:py-2.5 pl-4 sm:pl-5 pr-2 rounded-xl flex items-center gap-3 sm:gap-4 group hover:border-slate-700 transition-all shadow-sm">
+                  <span className="text-xs font-mono font-bold text-slate-300 uppercase tracking-tighter">{sec.name}</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleOpenEditSection(sec)}
+                      className="p-1.5 sm:p-2 text-slate-500 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                      title="Edit section name"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button 
+                      onClick={() => deleteSectionRecord(sec.id)}
+                      className={`p-1.5 sm:p-2 transition-all rounded-lg flex items-center gap-2 cursor-pointer ${
+                        sectionToDelete === sec.id 
+                          ? 'bg-red-500/10 text-red-400 px-3 border border-red-500/20' 
+                          : 'text-slate-600 hover:text-red-400 hover:bg-red-500/5'
+                      }`}
+                    >
+                      {sectionToDelete === sec.id ? <span className="text-[10px] font-black uppercase">Confirm?</span> : <Trash2 className="w-4 h-4" />}
+                    </button>
                   </div>
-                ))}
-                {sections.length === 0 && (
-                  <div className="w-full py-8 bg-slate-950/50 rounded-xl border border-dashed border-slate-800 text-center">
-                    <p className="text-sm text-slate-600 italic">No academic sections created yet.</p>
-                  </div>
-                )}
-              </div>
+                </div>
+              ))}
+              {sections.length === 0 && (
+                <div className="w-full py-8 bg-slate-950/50 rounded-xl border border-dashed border-slate-800 text-center">
+                  <p className="text-sm text-slate-600 italic">No academic sections created yet.</p>
+                </div>
+              )}
             </div>
           </div>
         </div>
-      )}
+      </div>
 
       {/* User Registration Section */}
       <div className="bg-slate-900 p-5 sm:p-6 md:p-8 rounded-2xl md:rounded-[2rem] border border-slate-800 shadow-xl">
@@ -1257,14 +1265,9 @@ export default function AdminDash({ user }: Props) {
                 onChange={e => setNewUserRole(e.target.value as UserRole)}
                 className="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-3.5 sm:px-4 py-3 sm:py-3.5 text-slate-100 outline-none focus:border-white transition-all font-bold text-[10px] uppercase tracking-widest appearance-none"
               >
-                {isOwner ? (
-                  <option value="admin">Administrator</option>
-                ) : (
-                  <>
-                    <option value="student">Student</option>
-                    <option value="professor">Professor</option>
-                  </>
-                )}
+                <option value="student">Student</option>
+                <option value="professor">Professor</option>
+                {isOwner && <option value="admin">Administrator</option>}
               </select>
               <button
                 type="submit"
@@ -1285,122 +1288,120 @@ export default function AdminDash({ user }: Props) {
         )}
 
         {/* Bulk Operations Section */}
-        {!isOwner && (
-          <div className="mt-6 sm:mt-10 pt-6 sm:pt-8 border-t border-slate-800">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-8">
+        <div className="mt-6 sm:mt-10 pt-6 sm:pt-8 border-t border-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-8">
+            
+            {/* Enrollment Column */}
+            <div className="bg-slate-950/20 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-4 sm:gap-6 hover:border-slate-800/30 transition-all">
+              <div>
+                <h3 className="text-slate-100 font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
+                  Bulk Student Enrollment
+                </h3>
+                <p className="text-slate-500 text-xs leading-relaxed mt-1">Automate massive identity registration using Excel protocol.</p>
+              </div>
               
-              {/* Enrollment Column */}
-              <div className="bg-slate-950/20 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-4 sm:gap-6 hover:border-slate-800/30 transition-all">
-                <div>
-                  <h3 className="text-slate-100 font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
-                    Bulk Student Enrollment
-                  </h3>
-                  <p className="text-slate-500 text-xs leading-relaxed mt-1">Automate massive identity registration using Excel protocol.</p>
-                </div>
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                <button
+                  onClick={downloadTemplate}
+                  type="button"
+                  className="flex-grow border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
+                >
+                  Download Template
+                </button>
                 
-                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                <div className="relative flex-grow">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleBulkUpload}
+                    accept=".xlsx, .xls, .csv"
+                    className="hidden"
+                  />
                   <button
-                    onClick={downloadTemplate}
                     type="button"
-                    className="flex-grow border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isBulkUploadingFile}
+                    className="w-full bg-white hover:bg-neutral-200 text-black border border-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 font-mono shadow-sm cursor-pointer"
                   >
-                    Download Template
+                    {isBulkUploadingFile ? (
+                       <>
+                         <Loader2 className="w-4 h-4 animate-spin text-black" />
+                         Syncing {bulkUploadProgress.current}/{bulkUploadProgress.total}
+                       </>
+                    ) : (
+                      <>
+                        <Plus className="w-4 h-4 text-black" />
+                        Upload Data File
+                      </>
+                    )}
                   </button>
-                  
-                  <div className="relative flex-grow">
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      onChange={handleBulkUpload}
-                      accept=".xlsx, .xls, .csv"
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={isBulkUploadingFile}
-                      className="w-full bg-white hover:bg-neutral-200 text-black border border-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 font-mono shadow-sm cursor-pointer"
-                    >
-                      {isBulkUploadingFile ? (
-                         <>
-                           <Loader2 className="w-4 h-4 animate-spin text-black" />
-                           Syncing {bulkUploadProgress.current}/{bulkUploadProgress.total}
-                         </>
-                      ) : (
-                        <>
-                          <Plus className="w-4 h-4 text-black" />
-                          Upload Data File
-                        </>
-                      )}
-                    </button>
-                  </div>
                 </div>
-
-                {bulkUploadError && (
-                  <div className="p-3 sm:p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center mt-2">
-                    {bulkUploadError}
-                  </div>
-                )}
               </div>
 
-              {/* Deletion / Delete Column */}
-              <div className="bg-slate-950/20 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-4 sm:gap-6 hover:border-slate-800/30 transition-all">
-                <div>
-                  <h3 className="text-white font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-                    Bulk Student Delete
-                  </h3>
-                  <p className="text-slate-500 text-xs leading-relaxed mt-1">Permanently delete multiple student registry profiles using Excel list of emails.</p>
+              {bulkUploadError && (
+                <div className="p-3 sm:p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center mt-2">
+                  {bulkUploadError}
                 </div>
+              )}
+            </div>
 
-                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-                  <button
-                    onClick={downloadDeleteTemplate}
-                    type="button"
-                    className="flex-grow border border-neutral-700 hover:border-neutral-500 text-neutral-300 hover:text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono cursor-pointer"
-                  >
-                    Delete Template
-                  </button>
-                  
-                  <div className="relative flex-grow">
-                    <input
-                      type="file"
-                      ref={bulkDeleteFileInputRef}
-                      onChange={handleBulkDelete}
-                      accept=".xlsx, .xls, .csv"
-                      className="hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => bulkDeleteFileInputRef.current?.click()}
-                      disabled={isBulkDeletingFile}
-                      className="w-full bg-neutral-900 hover:bg-neutral-800 text-white border border-neutral-700 hover:border-neutral-500 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 font-mono shadow-sm cursor-pointer"
-                    >
-                      {isBulkDeletingFile ? (
-                         <>
-                           <Loader2 className="w-4 h-4 animate-spin text-white" />
-                           Deleting {bulkDeleteProgress.current}/{bulkDeleteProgress.total}
-                         </>
-                      ) : (
-                        <>
-                          <Trash2 className="w-4 h-4" />
-                          Upload Deletion File
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {bulkDeleteError && (
-                  <div className="p-3 sm:p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center mt-2">
-                    {bulkDeleteError}
-                  </div>
-                )}
+            {/* Deletion / Delete Column */}
+            <div className="bg-slate-950/20 p-4 sm:p-6 rounded-xl sm:rounded-2xl border border-slate-800/10 flex flex-col justify-between gap-4 sm:gap-6 hover:border-slate-800/30 transition-all">
+              <div>
+                <h3 className="text-white font-bold mb-1 flex items-center gap-2 text-sm uppercase tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+                  Bulk Student Delete
+                </h3>
+                <p className="text-slate-500 text-xs leading-relaxed mt-1">Permanently delete multiple student registry profiles using Excel list of emails.</p>
               </div>
+
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                <button
+                  onClick={downloadDeleteTemplate}
+                  type="button"
+                  className="flex-grow border border-neutral-700 hover:border-neutral-500 text-neutral-300 hover:text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 font-mono cursor-pointer"
+                >
+                  Delete Template
+                </button>
+                
+                <div className="relative flex-grow">
+                  <input
+                    type="file"
+                    ref={bulkDeleteFileInputRef}
+                    onChange={handleBulkDelete}
+                    accept=".xlsx, .xls, .csv"
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => bulkDeleteFileInputRef.current?.click()}
+                    disabled={isBulkDeletingFile}
+                    className="w-full bg-neutral-900 hover:bg-neutral-800 text-white border border-neutral-700 hover:border-neutral-500 px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2 sm:gap-3 disabled:opacity-50 font-mono shadow-sm cursor-pointer"
+                  >
+                    {isBulkDeletingFile ? (
+                       <>
+                         <Loader2 className="w-4 h-4 animate-spin text-white" />
+                         Deleting {bulkDeleteProgress.current}/{bulkDeleteProgress.total}
+                       </>
+                    ) : (
+                      <>
+                        <Trash2 className="w-4 h-4" />
+                        Upload Deletion File
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {bulkDeleteError && (
+                <div className="p-3 sm:p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold uppercase tracking-widest text-center mt-2">
+                  {bulkDeleteError}
+                </div>
+              )}
             </div>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Section Blocks View & Account Management Workspace */}
@@ -2066,7 +2067,7 @@ export default function AdminDash({ user }: Props) {
                     )}
                   </div>
                   <div className="flex overflow-x-auto no-scrollbar gap-1.5 sm:gap-2 bg-slate-900 p-1 rounded-xl sm:rounded-2xl border border-slate-800 shadow-sm w-full md:w-auto">
-                    {(isOwner ? ["all", "admin"] as const : ["all", "student", "professor"] as const).map(role => (
+                    {(isOwner ? ["all", "student", "professor", "admin"] as const : ["all", "student", "professor"] as const).map(role => (
                       <button
                         key={role}
                         onClick={() => setRoleFilter(role)}

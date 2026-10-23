@@ -198,15 +198,16 @@ University of Engineering and Technology, Lahore`;
         );
       })
     : users.filter(u => {
-        // Standard admin only sees students and professors they created or manage in their sections
+        // Standard admin sees students and professors they created, manage in their sections, or unassigned students needing allocation
         if (u.role !== "student" && u.role !== "professor") return false;
         
         const isDirectlyCreated = (u.allowedAdminUids || []).includes(currentUser.uid);
+        const isUnassignedStudent = u.role === "student" && (!u.sections || u.sections.length === 0);
         const isInMySection = u.role === "student"
           ? (u.sections || []).some(sec => visibleSectionIds.has(sec) || visibleSectionNames.has(sec.trim().toLowerCase()))
           : (u.assignedSections || []).some(sec => visibleSectionIds.has(sec) || visibleSectionNames.has(sec.trim().toLowerCase()));
 
-        return isDirectlyCreated || isInMySection;
+        return isDirectlyCreated || isInMySection || isUnassignedStudent;
       });
 
   const totalStudents = relevantUsers.filter(u => u.role === "student").length;
