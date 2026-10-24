@@ -261,7 +261,6 @@ const tables = [
   `CREATE INDEX IF NOT EXISTS idx_academic_sections_createdAt ON academic_sections(createdAt DESC)`
 ];
 
-let isInitialized = false;
 
 export async function repairSubmissionScores(targetStudentId?: string) {
   try {
@@ -276,11 +275,13 @@ export async function repairSubmissionScores(targetStudentId?: string) {
       } catch (e) {}
     }
 
-    let sql = "SELECT id, quizId, answers, score, totalMCQs, gradedScore, studentId FROM submissions";
+    let sql = "SELECT id, quizId, answers, score, totalMCQs, gradedScore, studentId FROM submissions WHERE (score = 0 OR score IS NULL) AND (gradedScore IS NULL OR gradedScore = '')";
     const params: any[] = [];
     if (targetStudentId) {
-      sql += " WHERE studentId = ?";
+      sql += " AND studentId = ?";
       params.push(targetStudentId);
+    } else {
+      sql += " LIMIT 100";
     }
     const sRows = await queryD1(sql, params);
 
@@ -352,96 +353,139 @@ export async function repairSubmissionScores(targetStudentId?: string) {
   }
 }
 
-export async function initD1Tables() {
+let isInitialized = false;
+let initPromise: Promise<void> | null = null;
+
+const COMPOSITE_INDEXES = [
+  // Fast student submissions history seek & scan
+  `CREATE INDEX IF NOT EXISTS idx_sub_student_submitted ON submissions(studentId, submittedAt DESC)`,
+  // Fast professor submissions filter
+  `CREATE INDEX IF NOT EXISTS idx_sub_prof_submitted ON submissions(professorId, submittedAt DESC)`,
+  // Fast quiz submissions seek
+  `CREATE INDEX IF NOT EXISTS idx_sub_quiz_submitted ON submissions(quizId, submittedAt DESC)`,
+  // Fast active quizzes lookup for students
+  `CREATE INDEX IF NOT EXISTS idx_quizzes_active_status_created ON quizzes(isActive, status, createdAt DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_quizzes_active_created ON quizzes(isActive, createdAt DESC)`,
+  // Fast professor quiz list
+  `CREATE INDEX IF NOT EXISTS idx_quizzes_prof_created ON quizzes(professorId, createdAt DESC)`,
+  // Fast user role filter (e.g. professors list)
+  `CREATE INDEX IF NOT EXISTS idx_users_role_created ON users(role, createdAt DESC)`,
+  // Fast user email expression lookup
+  `CREATE INDEX IF NOT EXISTS idx_users_email_lower_expr ON users(LOWER(email))`,
+  `CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users(email)`,
+  // Fast audit log retrieval
+  `CREATE INDEX IF NOT EXISTS idx_logs_timestamp ON activity_logs(timestamp DESC)`,
+  // Fast complaint student lookup
+  `CREATE INDEX IF NOT EXISTS idx_complaints_student_created ON complaints(studentId, createdAt DESC)`
+];
+
+export async function initD1Tables(): Promise<void> {
   if (isInitialized) return;
-  console.log("Initializing Cloudflare D1 Tables...");
-  try {
-    for (const sql of tables) {
-      await queryD1(sql);
-    }
+  if (initPromise) return initPromise;
 
-    const alterations = [
-      { table: "users", column: "email", type: "TEXT" },
-      { table: "users", column: "role", type: "TEXT" },
-      { table: "users", column: "displayName", type: "TEXT" },
-      { table: "users", column: "photoURL", type: "TEXT" },
-      { table: "users", column: "sections", type: "TEXT" },
-      { table: "users", column: "assignedSections", type: "TEXT" },
-      { table: "users", column: "allowedAdminUids", type: "TEXT" },
-      { table: "users", column: "createdAt", type: "INTEGER" },
-
-      { table: "quizzes", column: "title", type: "TEXT" },
-      { table: "quizzes", column: "description", type: "TEXT" },
-      { table: "quizzes", column: "professorId", type: "TEXT" },
-      { table: "quizzes", column: "imageUrl", type: "TEXT" },
-      { table: "quizzes", column: "questions", type: "TEXT" },
-      { table: "quizzes", column: "startTime", type: "INTEGER" },
-      { table: "quizzes", column: "durationMinutes", type: "INTEGER" },
-      { table: "quizzes", column: "isActive", type: "INTEGER" },
-      { table: "quizzes", column: "status", type: "TEXT" },
-      { table: "quizzes", column: "statusReason", type: "TEXT" },
-      { table: "quizzes", column: "statusUpdatedAt", type: "INTEGER" },
-      { table: "quizzes", column: "targetSection", type: "TEXT" },
-      { table: "quizzes", column: "targetSections", type: "TEXT" },
-      { table: "quizzes", column: "accessCode", type: "TEXT" },
-      { table: "quizzes", column: "createdAt", type: "INTEGER" },
-      { table: "quizzes", column: "deployedAt", type: "INTEGER" },
-      { table: "quizzes", column: "sectionAverages", type: "TEXT" },
-
-      { table: "submissions", column: "quizId", type: "TEXT" },
-      { table: "submissions", column: "professorId", type: "TEXT" },
-      { table: "submissions", column: "studentId", type: "TEXT" },
-      { table: "submissions", column: "studentEmail", type: "TEXT" },
-      { table: "submissions", column: "answers", type: "TEXT" },
-      { table: "submissions", column: "submittedAt", type: "INTEGER" },
-      { table: "submissions", column: "score", type: "REAL" },
-      { table: "submissions", column: "totalMCQs", type: "INTEGER" },
-      { table: "submissions", column: "gradedScore", type: "REAL" },
-      { table: "submissions", column: "gradedFeedback", type: "TEXT" },
-      { table: "submissions", column: "violations", type: "TEXT" },
-
-      { table: "complaints", column: "submittedBy", type: "TEXT" },
-      { table: "complaints", column: "submittedByName", type: "TEXT" },
-      { table: "complaints", column: "submittedByEmail", type: "TEXT" },
-      { table: "complaints", column: "submittedByRole", type: "TEXT" }
-    ];
-
-    for (const alt of alterations) {
-      try {
-        await queryD1(`ALTER TABLE ${alt.table} ADD COLUMN ${alt.column} ${alt.type}`);
-      } catch (err: any) {
-        // Safe to ignore duplicate column errors
-      }
-    }
-
-    // Auto-clean complaints resolved or closed more than 7 days ago
+  initPromise = (async () => {
+    console.log("Checking Cloudflare D1 Schema Migrations...");
     try {
-      const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      // 1. Ensure migrations tracking table exists
+      await queryD1(`CREATE TABLE IF NOT EXISTS _schema_migrations (
+        version INTEGER PRIMARY KEY,
+        name TEXT,
+        appliedAt INTEGER
+      )`);
+
+      // 2. Check current schema version
+      const versionRows = await queryD1("SELECT version FROM _schema_migrations ORDER BY version DESC LIMIT 1");
+      const currentVersion = versionRows.results?.[0]?.version || 0;
+
+      if (currentVersion >= 1) {
+        console.log(`Cloudflare D1 Schema is up-to-date (version ${currentVersion}). Skipping table creation and alterations.`);
+        isInitialized = true;
+        return;
+      }
+
+      console.log(`Applying Cloudflare D1 Migration version 1...`);
+      // 3. Create initial base tables
+      for (const sql of tables) {
+        await queryD1(sql);
+      }
+
+      // 4. Run alterations once
+      const alterations = [
+        { table: "users", column: "email", type: "TEXT" },
+        { table: "users", column: "role", type: "TEXT" },
+        { table: "users", column: "displayName", type: "TEXT" },
+        { table: "users", column: "photoURL", type: "TEXT" },
+        { table: "users", column: "sections", type: "TEXT" },
+        { table: "users", column: "assignedSections", type: "TEXT" },
+        { table: "users", column: "allowedAdminUids", type: "TEXT" },
+        { table: "users", column: "createdAt", type: "INTEGER" },
+
+        { table: "quizzes", column: "title", type: "TEXT" },
+        { table: "quizzes", column: "description", type: "TEXT" },
+        { table: "quizzes", column: "professorId", type: "TEXT" },
+        { table: "quizzes", column: "imageUrl", type: "TEXT" },
+        { table: "quizzes", column: "questions", type: "TEXT" },
+        { table: "quizzes", column: "startTime", type: "INTEGER" },
+        { table: "quizzes", column: "durationMinutes", type: "INTEGER" },
+        { table: "quizzes", column: "isActive", type: "INTEGER" },
+        { table: "quizzes", column: "status", type: "TEXT" },
+        { table: "quizzes", column: "statusReason", type: "TEXT" },
+        { table: "quizzes", column: "statusUpdatedAt", type: "INTEGER" },
+        { table: "quizzes", column: "targetSection", type: "TEXT" },
+        { table: "quizzes", column: "targetSections", type: "TEXT" },
+        { table: "quizzes", column: "accessCode", type: "TEXT" },
+        { table: "quizzes", column: "createdAt", type: "INTEGER" },
+        { table: "quizzes", column: "deployedAt", type: "INTEGER" },
+        { table: "quizzes", column: "sectionAverages", type: "TEXT" },
+
+        { table: "submissions", column: "quizId", type: "TEXT" },
+        { table: "submissions", column: "professorId", type: "TEXT" },
+        { table: "submissions", column: "studentId", type: "TEXT" },
+        { table: "submissions", column: "studentEmail", type: "TEXT" },
+        { table: "submissions", column: "answers", type: "TEXT" },
+        { table: "submissions", column: "submittedAt", type: "INTEGER" },
+        { table: "submissions", column: "score", type: "REAL" },
+        { table: "submissions", column: "totalMCQs", type: "INTEGER" },
+        { table: "submissions", column: "gradedScore", type: "REAL" },
+        { table: "submissions", column: "gradedFeedback", type: "TEXT" },
+        { table: "submissions", column: "violations", type: "TEXT" },
+
+        { table: "complaints", column: "submittedBy", type: "TEXT" },
+        { table: "complaints", column: "submittedByName", type: "TEXT" },
+        { table: "complaints", column: "submittedByEmail", type: "TEXT" },
+        { table: "complaints", column: "submittedByRole", type: "TEXT" }
+      ];
+
+      for (const alt of alterations) {
+        try {
+          await queryD1(`ALTER TABLE ${alt.table} ADD COLUMN ${alt.column} ${alt.type}`);
+        } catch (err: any) {
+          // Safe to ignore duplicate column errors
+        }
+      }
+
+      // 5. Create composite indexes
+      for (const idxSql of COMPOSITE_INDEXES) {
+        await queryD1(idxSql).catch(() => {});
+      }
+
+      // 6. Record migration 1 in _schema_migrations
       await queryD1(
-        "DELETE FROM complaints WHERE (status = 'resolved' OR status = 'closed') AND resolvedAt IS NOT NULL AND resolvedAt <= ?",
-        [sevenDaysAgo]
+        "INSERT OR REPLACE INTO _schema_migrations (version, name, appliedAt) VALUES (?, ?, ?)",
+        [1, "v1_baseline_schema_and_composite_indexes", Date.now()]
       );
-    } catch (e) {
-      // safe
+
+      console.log("Cloudflare D1 Migration version 1 applied and recorded successfully!");
+      isInitialized = true;
+    } catch (err) {
+      console.error("Failed to initialize Cloudflare D1 Tables:", err);
     }
+  })().finally(() => {
+    initPromise = null;
+  });
 
-    // Automatically recalculate and sync true actual marks for all submissions
-    await repairSubmissionScores();
-
-    isInitialized = true;
-    console.log("Cloudflare D1 Tables Initialized successfully!");
-  } catch (err) {
-    console.error("Failed to initialize Cloudflare D1 Tables:", err);
-  }
+  return initPromise;
 }
-
-// Ensure database tables exist on requests if not already initialized
-app.use(async (req, res, next) => {
-  if (!isInitialized) {
-    await initD1Tables();
-  }
-  next();
-});
 
 // --- Health Endpoint ---
 app.get(["/api/health", "/health"], async (req, res) => {

@@ -73,9 +73,10 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
   const loadData = async (forceRefresh: boolean = false) => {
     try {
       if (users.length === 0) setLoading(true);
+      const isProfessor = currentUser.role === "professor";
       const [qList, sList, uList, secList] = await Promise.all([
-        api.getQuizzes(),
-        api.getSubmissions(),
+        api.getQuizzes(isProfessor ? currentUser.uid : undefined, forceRefresh),
+        api.getSubmissions(isProfessor ? { professorId: currentUser.uid } : undefined, forceRefresh),
         api.getUsers(forceRefresh),
         api.getSections(forceRefresh)
       ]);
@@ -86,15 +87,17 @@ export default function MonthlyRecordsView({ currentUser }: MonthlyRecordsViewPr
           const realViolations = (s.violations || []).filter(
             v => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY"
           );
-          if (realViolations.length === 0 && (s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+          if (realViolations.length === 0 && (s.score === undefined || s.score === null) && s.gradedScore === undefined) {
             const quiz = activeQuizMap.get(s.quizId);
-            const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
-            if (earnedScore > 0) {
-              return {
-                ...s,
-                score: earnedScore,
-                totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
-              };
+            if (quiz && s.answers && Object.keys(s.answers).length > 0) {
+              const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
+              if (earnedScore !== undefined && earnedScore !== null) {
+                return {
+                  ...s,
+                  score: earnedScore,
+                  totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs
+                };
+              }
             }
           }
           return s;

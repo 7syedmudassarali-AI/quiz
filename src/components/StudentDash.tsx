@@ -164,14 +164,14 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
         console.warn("StudentDash: getProfessors list query limited or unauthorized: ", err);
       }
 
-      // Ensure any submissions with 0 marks or uncalculated score get verified against the full quiz to retrieve actual marks
+      // Ensure only genuinely uncalculated submissions with answers get verified against the full quiz
       const verifiedSubData = await Promise.all(subData.map(async (s) => {
-        if ((s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+        if (s.score === undefined && s.gradedScore === undefined && s.answers && Object.keys(s.answers).length > 0) {
           try {
             const fullQuiz = await api.getQuiz(s.quizId);
             if (fullQuiz && Array.isArray(fullQuiz.questions) && fullQuiz.questions.length > 0) {
               const { score: earned, totalMarks } = calculateEarnedQuizScore(fullQuiz, s.answers);
-              if (earned > (s.score || 0)) {
+              if (earned > 0) {
                 const repaired = { ...s, score: earned, totalMCQs: totalMarks > 0 ? totalMarks : s.totalMCQs };
                 api.saveSubmission(repaired).catch(() => {});
                 return repaired;

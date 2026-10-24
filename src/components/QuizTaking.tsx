@@ -154,16 +154,8 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
     window.addEventListener("online", handleOnlineSync);
 
-    // Fast interval check every 1.5 seconds while on this completion screen
-    const interval = setInterval(() => {
-      if (navigator.onLine && offlineStorage.hasOfflineSubmissions()) {
-        attemptAutoSyncOnScreen();
-      }
-    }, 1500);
-
     return () => {
       window.removeEventListener("online", handleOnlineSync);
-      clearInterval(interval);
     };
   }, [hasSubmitted]);
 

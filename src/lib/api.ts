@@ -37,19 +37,48 @@ let cachedActiveQuizzes: Quiz[] | null = null;
 let cachedActiveQuizzesTime = 0;
 let inFlightActiveQuizzesPromise: Promise<Quiz[]> | null = null;
 
-const cachedStudentSubmissions = new Map<string, { data: Submission[]; time: number }>();
-const inFlightStudentSubmissions = new Map<string, Promise<Submission[]>>();
+// Individual quiz cache & in-flight deduplication
+const cachedQuizzesById = new Map<string, { data: Quiz; time: number }>();
+const inFlightQuizzesById = new Map<string, Promise<Quiz | null>>();
+
+// Quiz list cache (by professorId or __all__) & in-flight deduplication
+const cachedQuizzesList = new Map<string, { data: Quiz[]; time: number }>();
+const inFlightQuizzesList = new Map<string, Promise<Quiz[]>>();
+
+// User by UID & Email cache & in-flight deduplication
+const cachedUsersByUid = new Map<string, { data: UserProfile; time: number }>();
+const inFlightUsersByUid = new Map<string, Promise<UserProfile | null>>();
+const cachedUsersByEmail = new Map<string, { data: UserProfile; time: number }>();
+const inFlightUsersByEmail = new Map<string, Promise<UserProfile | null>>();
+
+// General submissions cache (by full filter signature) & in-flight deduplication
+const cachedSubmissionsMap = new Map<string, { data: Submission[]; time: number }>();
+const inFlightSubmissionsMap = new Map<string, Promise<Submission[]>>();
 
 const CACHE_TTL_MS = 30000; // 30-second TTL prevents repeated bursts while keeping data fresh
-const ACTIVE_QUIZZES_CACHE_TTL_MS = 10000; // 10-second TTL for active quiz availability checks (supports 15s polling)
+const ACTIVE_QUIZZES_CACHE_TTL_MS = 15000; // 15-second TTL for active quiz availability checks
 
-export function invalidateUsersCache() {
+export function invalidateUsersCache(uid?: string, email?: string) {
   cachedUsers = null;
   cachedUsersTime = 0;
   inFlightUsersPromise = null;
   cachedProfessors = null;
   cachedProfessorsTime = 0;
   inFlightProfessorsPromise = null;
+  if (uid) {
+    cachedUsersByUid.delete(uid);
+    inFlightUsersByUid.delete(uid);
+  } else {
+    cachedUsersByUid.clear();
+    inFlightUsersByUid.clear();
+  }
+  if (email) {
+    cachedUsersByEmail.delete(email.trim().toLowerCase());
+    inFlightUsersByEmail.delete(email.trim().toLowerCase());
+  } else {
+    cachedUsersByEmail.clear();
+    inFlightUsersByEmail.clear();
+  }
 }
 
 export function invalidateSectionsCache() {
@@ -58,19 +87,42 @@ export function invalidateSectionsCache() {
   inFlightSectionsPromise = null;
 }
 
-export function invalidateQuizzesCache() {
+export function invalidateQuizzesCache(quizId?: string) {
   cachedActiveQuizzes = null;
   cachedActiveQuizzesTime = 0;
   inFlightActiveQuizzesPromise = null;
+  cachedQuizzesList.clear();
+  inFlightQuizzesList.clear();
+  if (quizId) {
+    cachedQuizzesById.delete(quizId);
+    inFlightQuizzesById.delete(quizId);
+  } else {
+    cachedQuizzesById.clear();
+    inFlightQuizzesById.clear();
+  }
 }
 
-export function invalidateSubmissionsCache(studentId?: string) {
-  if (studentId) {
-    cachedStudentSubmissions.delete(studentId);
-    inFlightStudentSubmissions.delete(studentId);
-  } else {
-    cachedStudentSubmissions.clear();
-    inFlightStudentSubmissions.clear();
+export function invalidateSubmissionsCache(studentId?: string, quizId?: string) {
+  if (!studentId && !quizId) {
+    cachedSubmissionsMap.clear();
+    inFlightSubmissionsMap.clear();
+    return;
+  }
+  for (const key of Array.from(cachedSubmissionsMap.keys())) {
+    try {
+      const parsed = JSON.parse(key);
+      if (
+        (studentId && parsed.studentId === studentId) ||
+        (quizId && parsed.quizId === quizId) ||
+        parsed.studentId === null
+      ) {
+        cachedSubmissionsMap.delete(key);
+        inFlightSubmissionsMap.delete(key);
+      }
+    } catch (e) {
+      cachedSubmissionsMap.delete(key);
+      inFlightSubmissionsMap.delete(key);
+    }
   }
 }
 
@@ -321,34 +373,78 @@ async function writeWithSync(
 
 export const api = {
   // Users
-  async getUser(uid: string): Promise<UserProfile | null> {
-    return runWithFailover(
-      async () => null,
+  async getUser(uid: string, forceRefresh = false): Promise<UserProfile | null> {
+    if (!uid) return null;
+    const now = Date.now();
+    const cached = cachedUsersByUid.get(uid);
+    if (!forceRefresh && cached && (now - cached.time < CACHE_TTL_MS)) {
+      return cached.data;
+    }
+    if (!forceRefresh && inFlightUsersByUid.has(uid)) {
+      return inFlightUsersByUid.get(uid)!;
+    }
+
+    const fetchPromise = runWithFailover(
+      async () => cached?.data || null,
       async () => {
-        const rows = await d1Query("SELECT * FROM users WHERE uid = ?", [uid]);
+        const rows = await d1Query(
+          "SELECT uid, email, role, displayName, photoURL, sections, assignedSections, allowedAdminUids, createdAt FROM users WHERE uid = ?",
+          [uid]
+        );
         if (rows.length === 0) return null;
-        return mapUser(rows[0]);
+        const u = mapUser(rows[0]);
+        cachedUsersByUid.set(uid, { data: u, time: Date.now() });
+        if (u.email) {
+          cachedUsersByEmail.set(u.email.trim().toLowerCase(), { data: u, time: Date.now() });
+        }
+        return u;
       },
-      null
-    );
+      cached?.data || null
+    ).finally(() => {
+      inFlightUsersByUid.delete(uid);
+    });
+
+    inFlightUsersByUid.set(uid, fetchPromise);
+    return fetchPromise;
   },
 
-  async getUserByEmail(email: string): Promise<UserProfile | null> {
-    const emailLower = email.trim().toLowerCase();
-    return runWithFailover(
-      async () => null,
+  async getUserByEmail(email: string, forceRefresh = false): Promise<UserProfile | null> {
+    const emailLower = email ? email.trim().toLowerCase() : "";
+    if (!emailLower) return null;
+    const now = Date.now();
+    const cached = cachedUsersByEmail.get(emailLower);
+    if (!forceRefresh && cached && (now - cached.time < CACHE_TTL_MS)) {
+      return cached.data;
+    }
+    if (!forceRefresh && inFlightUsersByEmail.has(emailLower)) {
+      return inFlightUsersByEmail.get(emailLower)!;
+    }
+
+    const fetchPromise = runWithFailover(
+      async () => cached?.data || null,
       async () => {
-        const rows = await d1Query("SELECT * FROM users WHERE LOWER(email) = ?", [emailLower]);
+        const rows = await d1Query(
+          "SELECT uid, email, role, displayName, photoURL, sections, assignedSections, allowedAdminUids, createdAt FROM users WHERE LOWER(email) = ?",
+          [emailLower]
+        );
         if (rows.length === 0) return null;
-        return mapUser(rows[0]);
+        const u = mapUser(rows[0]);
+        cachedUsersByEmail.set(emailLower, { data: u, time: Date.now() });
+        cachedUsersByUid.set(u.uid, { data: u, time: Date.now() });
+        return u;
       },
-      null
-    );
+      cached?.data || null
+    ).finally(() => {
+      inFlightUsersByEmail.delete(emailLower);
+    });
+
+    inFlightUsersByEmail.set(emailLower, fetchPromise);
+    return fetchPromise;
   },
 
   async saveUser(profile: UserProfile): Promise<void> {
-    invalidateUsersCache();
     const emailLower = profile.email ? profile.email.trim().toLowerCase() : "";
+    invalidateUsersCache(profile.uid, emailLower);
     await writeWithSync(
       async () => {},
       async () => {
@@ -378,20 +474,41 @@ export const api = {
   },
 
   // Quizzes
-  async getQuizzes(professorId?: string): Promise<Quiz[]> {
-    return runWithFailover(
-      async () => [],
+  async getQuizzes(professorId?: string, forceRefresh = false): Promise<Quiz[]> {
+    const cacheKey = professorId ? `prof_${professorId}` : "__all__";
+    const now = Date.now();
+    const cached = cachedQuizzesList.get(cacheKey);
+    if (!forceRefresh && cached && (now - cached.time < CACHE_TTL_MS)) {
+      return cached.data;
+    }
+    if (!forceRefresh && inFlightQuizzesList.has(cacheKey)) {
+      return inFlightQuizzesList.get(cacheKey)!;
+    }
+
+    const fetchPromise = runWithFailover(
+      async () => cached?.data || [],
       async () => {
         let rows;
+        const selectCols = "SELECT id, title, description, professorId, imageUrl, questions, startTime, durationMinutes, isActive, status, statusReason, statusUpdatedAt, targetSection, targetSections, accessCode, createdAt, deployedAt, sectionAverages FROM quizzes";
         if (professorId) {
-          rows = await d1Query("SELECT * FROM quizzes WHERE professorId = ? ORDER BY createdAt DESC", [professorId]);
+          rows = await d1Query(`${selectCols} WHERE professorId = ? ORDER BY createdAt DESC`, [professorId]);
         } else {
-          rows = await d1Query("SELECT * FROM quizzes ORDER BY createdAt DESC");
+          rows = await d1Query(`${selectCols} ORDER BY createdAt DESC`);
         }
-        return rows.map(mapQuiz);
+        const mapped = rows.map(mapQuiz);
+        cachedQuizzesList.set(cacheKey, { data: mapped, time: Date.now() });
+        mapped.forEach(q => {
+          cachedQuizzesById.set(q.id, { data: q, time: Date.now() });
+        });
+        return mapped;
       },
-      []
-    );
+      cached?.data || []
+    ).finally(() => {
+      inFlightQuizzesList.delete(cacheKey);
+    });
+
+    inFlightQuizzesList.set(cacheKey, fetchPromise);
+    return fetchPromise;
   },
 
   async getAvailableQuizzesForStudent(studentSections?: string[], forceRefresh = false): Promise<Quiz[]> {
@@ -455,20 +572,39 @@ export const api = {
     return filterForStudent(activeList);
   },
 
-  async getQuiz(id: string): Promise<Quiz | null> {
-    return runWithFailover(
-      async () => null,
+  async getQuiz(id: string, forceRefresh = false): Promise<Quiz | null> {
+    const now = Date.now();
+    const cached = cachedQuizzesById.get(id);
+    if (!forceRefresh && cached && (now - cached.time < CACHE_TTL_MS)) {
+      return cached.data;
+    }
+    if (!forceRefresh && inFlightQuizzesById.has(id)) {
+      return inFlightQuizzesById.get(id)!;
+    }
+
+    const fetchPromise = runWithFailover(
+      async () => cached?.data || null,
       async () => {
-        const rows = await d1Query("SELECT * FROM quizzes WHERE id = ?", [id]);
+        const rows = await d1Query(
+          "SELECT id, title, description, professorId, imageUrl, questions, startTime, durationMinutes, isActive, status, statusReason, statusUpdatedAt, targetSection, targetSections, accessCode, createdAt, deployedAt, sectionAverages FROM quizzes WHERE id = ?",
+          [id]
+        );
         if (rows.length === 0) return null;
-        return mapQuiz(rows[0]);
+        const q = mapQuiz(rows[0]);
+        cachedQuizzesById.set(id, { data: q, time: Date.now() });
+        return q;
       },
-      null
-    );
+      cached?.data || null
+    ).finally(() => {
+      inFlightQuizzesById.delete(id);
+    });
+
+    inFlightQuizzesById.set(id, fetchPromise);
+    return fetchPromise;
   },
 
   async saveQuiz(quiz: Quiz): Promise<void> {
-    invalidateQuizzesCache();
+    invalidateQuizzesCache(quiz.id);
     const sectionAveragesWithMeta = {
       ...(quiz.sectionAverages || {}),
       __enableAudioMonitoring: quiz.enableAudioMonitoring !== false
@@ -531,7 +667,7 @@ export const api = {
   },
 
   async setQuizStatus(quizId: string, status: QuizStatus, statusReason?: string): Promise<void> {
-    invalidateQuizzesCache();
+    invalidateQuizzesCache(quizId);
     try {
       await fetch("/api/quiz/set-status", {
         method: "POST",
@@ -562,8 +698,8 @@ export const api = {
   },
 
   async deleteQuiz(id: string): Promise<void> {
-    invalidateQuizzesCache();
-    invalidateSubmissionsCache();
+    invalidateQuizzesCache(id);
+    invalidateSubmissionsCache(undefined, id);
     await writeWithSync(
       async () => {},
       async () => {
@@ -576,43 +712,25 @@ export const api = {
 
   // Submissions
   async getSubmissions(filters: { quizId?: string; studentId?: string; professorId?: string } = {}, forceRefresh = false): Promise<Submission[]> {
-    const isStudentOnlyQuery = Boolean(filters.studentId && !filters.quizId && !filters.professorId);
-    const studentCacheKey = filters.studentId || "";
+    const cacheKey = JSON.stringify({
+      quizId: filters.quizId || null,
+      studentId: filters.studentId || null,
+      professorId: filters.professorId || null
+    });
 
+    const now = Date.now();
+    const cached = cachedSubmissionsMap.get(cacheKey);
     let remoteSubs: Submission[] = [];
 
-    if (isStudentOnlyQuery && studentCacheKey) {
-      const now = Date.now();
-      const cached = cachedStudentSubmissions.get(studentCacheKey);
-      if (!forceRefresh && cached && (now - cached.time < CACHE_TTL_MS)) {
-        remoteSubs = cached.data;
-      } else if (!forceRefresh && inFlightStudentSubmissions.has(studentCacheKey)) {
-        remoteSubs = await inFlightStudentSubmissions.get(studentCacheKey)!;
-      } else {
-        const fetchPromise = runWithFailover(
-          async () => cached?.data || [],
-          async () => {
-            const rows = await d1Query(
-              "SELECT * FROM submissions WHERE studentId = ? ORDER BY submittedAt DESC",
-              [studentCacheKey]
-            );
-            const mapped = rows.map(mapSubmission);
-            cachedStudentSubmissions.set(studentCacheKey, { data: mapped, time: Date.now() });
-            return mapped;
-          },
-          cached?.data || []
-        ).finally(() => {
-          inFlightStudentSubmissions.delete(studentCacheKey);
-        });
-
-        inFlightStudentSubmissions.set(studentCacheKey, fetchPromise);
-        remoteSubs = await fetchPromise;
-      }
+    if (!forceRefresh && cached && (now - cached.time < CACHE_TTL_MS)) {
+      remoteSubs = cached.data;
+    } else if (!forceRefresh && inFlightSubmissionsMap.has(cacheKey)) {
+      remoteSubs = await inFlightSubmissionsMap.get(cacheKey)!;
     } else {
-      remoteSubs = await runWithFailover(
-        async () => [],
+      const fetchPromise = runWithFailover(
+        async () => cached?.data || [],
         async () => {
-          let querySql = "SELECT * FROM submissions";
+          let querySql = "SELECT id, quizId, professorId, studentId, studentEmail, answers, submittedAt, score, totalMCQs, gradedScore, gradedFeedback, violations FROM submissions";
           const params: any[] = [];
           const conditions: string[] = [];
           if (filters.quizId) {
@@ -632,10 +750,17 @@ export const api = {
           }
           querySql += " ORDER BY submittedAt DESC";
           const rows = await d1Query(querySql, params);
-          return rows.map(mapSubmission);
+          const mapped = rows.map(mapSubmission);
+          cachedSubmissionsMap.set(cacheKey, { data: mapped, time: Date.now() });
+          return mapped;
         },
-        []
-      );
+        cached?.data || []
+      ).finally(() => {
+        inFlightSubmissionsMap.delete(cacheKey);
+      });
+
+      inFlightSubmissionsMap.set(cacheKey, fetchPromise);
+      remoteSubs = await fetchPromise;
     }
 
     // Merge with encrypted offlineStorage cache so recent local updates or un-synced offline submissions are included
@@ -738,10 +863,14 @@ export const api = {
     inFlightUsersPromise = runWithFailover(
       async () => cachedUsers || [],
       async () => {
-        const rows = await d1Query("SELECT * FROM users ORDER BY createdAt DESC");
+        const rows = await d1Query("SELECT uid, email, role, displayName, photoURL, sections, assignedSections, allowedAdminUids, createdAt FROM users ORDER BY createdAt DESC");
         const users = rows.map(mapUser);
         cachedUsers = users;
         cachedUsersTime = Date.now();
+        users.forEach(u => {
+          if (u.uid) cachedUsersByUid.set(u.uid, { data: u, time: Date.now() });
+          if (u.email) cachedUsersByEmail.set(u.email.trim().toLowerCase(), { data: u, time: Date.now() });
+        });
         return users;
       },
       cachedUsers || []
@@ -764,10 +893,14 @@ export const api = {
     inFlightProfessorsPromise = runWithFailover(
       async () => cachedProfessors || [],
       async () => {
-        const rows = await d1Query("SELECT * FROM users WHERE role = 'professor' ORDER BY createdAt DESC");
+        const rows = await d1Query("SELECT uid, email, role, displayName, photoURL, sections, assignedSections, allowedAdminUids, createdAt FROM users WHERE role = 'professor' ORDER BY createdAt DESC");
         const profs = rows.map(mapUser);
         cachedProfessors = profs;
         cachedProfessorsTime = Date.now();
+        profs.forEach(u => {
+          if (u.uid) cachedUsersByUid.set(u.uid, { data: u, time: Date.now() });
+          if (u.email) cachedUsersByEmail.set(u.email.trim().toLowerCase(), { data: u, time: Date.now() });
+        });
         return profs;
       },
       cachedProfessors || []
@@ -859,146 +992,11 @@ export const api = {
       async () => [],
       async () => {
         try {
-          const rows = await d1Query("SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT ?", [limit]);
-          const d1Logs = rows.map(mapLog);
-
-          // If activity_logs table already contains records, return them directly without heavy multi-table queries
-          if (d1Logs.length >= 10) {
-            return d1Logs.slice(0, limit);
-          }
-
-          // If database logs are empty or sparse (< 10), supplement with auto-derived audit logs from submissions, quizzes, and users
-          const autoLogs: ActivityLog[] = [];
-          
-          try {
-            const [quizzes, submissions, users] = await Promise.all([
-              d1Query("SELECT * FROM quizzes ORDER BY createdAt DESC LIMIT 50"),
-              d1Query("SELECT * FROM submissions ORDER BY submittedAt DESC LIMIT 100"),
-              d1Query("SELECT * FROM users ORDER BY createdAt DESC LIMIT 50")
-            ]);
-
-            quizzes.forEach((q: any) => {
-              if (q.createdAt) {
-                autoLogs.push({
-                  id: `quiz_log_${q.id}`,
-                  type: "quiz",
-                  action: "Quiz Created / Configured",
-                  details: `Assessment '${q.title || q.id}' created with ${q.durationMinutes || 10}m duration for target section '${q.targetSection || "All"}'`,
-                  quizId: q.id,
-                  userRole: "professor",
-                  severity: "info",
-                  timestamp: Number(q.createdAt)
-                });
-              }
-              if (q.isActive) {
-                autoLogs.push({
-                  id: `quiz_deploy_${q.id}`,
-                  type: "quiz",
-                  action: "Quiz Active / Protocol Deployed",
-                  details: `Assessment '${q.title || q.id}' is currently marked ACTIVE for candidate testing`,
-                  quizId: q.id,
-                  userRole: "professor",
-                  severity: "info",
-                  timestamp: Number(q.deployedAt || q.createdAt || Date.now())
-                });
-              }
-            });
-
-            submissions.forEach((s: any) => {
-              let violations: any[] = [];
-              try { violations = typeof s.violations === "string" ? JSON.parse(s.violations) : (s.violations || []); } catch (e) {}
-              
-              // Only genuine lockdown events are classified as cheating breaches
-              const realViolations = violations.filter((v: any) => v.type !== "audio-voice-activity" && v.type !== "audio-activity" && v.type !== "AUDIO_ACTIVITY");
-              const hasViolations = realViolations.length > 0;
-              autoLogs.push({
-                id: `sub_log_${s.id}`,
-                type: hasViolations ? "violation" : "submission",
-                action: hasViolations ? "Submission with Proctoring Alerts" : "Quiz Completed & Submitted",
-                details: `Student ${s.studentEmail || s.studentId} submitted quiz '${s.quizId}' with score ${s.score ?? s.gradedScore ?? "N/A"}${hasViolations ? ` (${realViolations.length} breach events)` : ""}`,
-                userEmail: s.studentEmail,
-                userRole: "student",
-                quizId: s.quizId,
-                severity: hasViolations ? "security" : "info",
-                timestamp: Number(s.submittedAt),
-                metadata: { violationsCount: realViolations.length, score: s.score }
-              });
-
-              if (violations.length > 0) {
-                violations.forEach((v: any, vIdx: number) => {
-                  const isAudioInfo = v.type === "audio-voice-activity" || v.type === "audio-activity" || v.type === "AUDIO_ACTIVITY";
-                  let action = "Security Integrity Violation";
-                  let details = `Candidate ${s.studentEmail} triggered proctor anomaly: ${v.type || "Lockdown Breach Detected"}`;
-                  let severity: LogSeverity = isAudioInfo ? "info" : "warning";
-                  let logType: ActivityLogType = isAudioInfo ? "quiz" : "violation";
-
-                  if (isAudioInfo) {
-                    action = "AUDIO_ACTIVITY";
-                    details = `Audio activity captured during quiz for candidate ${s.studentEmail} (informational indicator only; normal conversation is not classified as cheating)`;
-                  } else if (v.type === "mic-permission-denied") {
-                    action = "Microphone Permission Inactive";
-                    details = `Candidate ${s.studentEmail} declined microphone permission; audio monitoring remained disabled`;
-                    severity = "info";
-                  } else if (v.type === "fullscreen-exit" || v.type === "fullscreen_change") {
-                    action = "Fullscreen Lockdown Exited";
-                    details = `Candidate ${s.studentEmail} exited required full-screen assessment view`;
-                  } else if (v.type === "visibility-hidden" || v.type === "tab_switch") {
-                    action = "Tab / Window Switched";
-                    details = `Candidate ${s.studentEmail} navigated away from active quiz tab`;
-                  } else if (v.type === "window-blur") {
-                    action = "Window Focus Lost";
-                    details = `Candidate ${s.studentEmail} lost window focus during quiz`;
-                  } else if (v.type === "key-escape-press") {
-                    action = "Escape Key Intercepted";
-                    details = `Candidate ${s.studentEmail} attempted to press Escape to exit locked terminal`;
-                  } else if (v.type === "key-system-press") {
-                    action = "OS System Key Intercepted";
-                    details = `Candidate ${s.studentEmail} attempted to press Windows/Command key`;
-                  }
-
-                  autoLogs.push({
-                    id: `v_log_${s.id}_${vIdx}`,
-                    type: logType,
-                    action,
-                    details,
-                    userEmail: s.studentEmail,
-                    userRole: "student",
-                    quizId: s.quizId,
-                    severity,
-                    timestamp: Number(v.timestamp || s.submittedAt)
-                  });
-                });
-              }
-            });
-
-            users.forEach((u: any) => {
-              if (u.createdAt) {
-                autoLogs.push({
-                  id: `user_reg_${u.uid}`,
-                  type: "account",
-                  action: "Account Registered / Verified",
-                  details: `User ${u.displayName || u.email} granted role '${u.role || "student"}' in database`,
-                  userEmail: u.email,
-                  userRole: u.role,
-                  severity: u.role === "admin" ? "security" : "info",
-                  timestamp: Number(u.createdAt)
-                });
-              }
-            });
-          } catch (deriveErr) {
-            console.warn("Could not derive supplemental logs:", deriveErr);
-          }
-
-          // Merge both d1Logs and autoLogs deduplicating by ID and sorting desc by timestamp
-          const allMap = new Map<string, ActivityLog>();
-          d1Logs.forEach(l => allMap.set(l.id, l));
-          autoLogs.forEach(l => {
-            if (!allMap.has(l.id)) allMap.set(l.id, l);
-          });
-
-          return Array.from(allMap.values())
-            .sort((a, b) => b.timestamp - a.timestamp)
-            .slice(0, limit);
+          const rows = await d1Query(
+            "SELECT id, type, action, details, userEmail, userRole, quizId, severity, metadata, timestamp FROM activity_logs ORDER BY timestamp DESC LIMIT ?",
+            [limit]
+          );
+          return rows.map(mapLog);
         } catch (err) {
           console.warn("Failed to fetch activity logs from D1:", err);
           return [];
@@ -1081,13 +1079,10 @@ export const api = {
   },
 
   async getComplaints(filters?: { studentId?: string; studentEmail?: string; status?: string }): Promise<Complaint[]> {
-    // Automatically purge complaints resolved more than 7 days ago
-    await this.purgeExpiredComplaints().catch(() => {});
-
     return runWithFailover(
       async () => [],
       async () => {
-        let sql = "SELECT * FROM complaints";
+        let sql = "SELECT id, studentId, studentName, studentEmail, subject, category, description, quizId, quizTitle, sectionId, status, adminResponse, resolvedBy, resolvedAt, submittedBy, submittedByName, submittedByEmail, submittedByRole, createdAt, updatedAt FROM complaints";
         const params: any[] = [];
         const conditions: string[] = [];
 

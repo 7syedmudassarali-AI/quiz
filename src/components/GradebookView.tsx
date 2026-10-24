@@ -44,10 +44,13 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
   const loadData = async (forceRefresh: boolean = false) => {
     setLoading(true);
     try {
+      const isStudent = currentUser.role === "student";
+      const isProfessor = currentUser.role === "professor";
+
       const [quizData, secData, userData] = await Promise.all([
-        api.getQuizzes(),
+        api.getQuizzes(isProfessor ? currentUser.uid : undefined, forceRefresh),
         api.getSections(forceRefresh),
-        api.getUsers(forceRefresh)
+        isStudent ? api.getProfessors(forceRefresh) : api.getUsers(forceRefresh)
       ]);
 
       setQuizzes(quizData);
@@ -58,11 +61,11 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
 
       const quizMap = new Map(quizData.map(q => [q.id, q]));
       const ensureRestoredScore = (s: Submission): Submission => {
-        if ((s.score === 0 || s.score === undefined) && s.gradedScore === undefined) {
+        if ((s.score === undefined || s.score === null) && s.gradedScore === undefined) {
           const quiz = quizMap.get(s.quizId);
-          if (quiz && Array.isArray(quiz.questions) && quiz.questions.length > 0) {
+          if (quiz && Array.isArray(quiz.questions) && quiz.questions.length > 0 && s.answers && Object.keys(s.answers).length > 0) {
             const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
-            if (earnedScore > 0) {
+            if (earnedScore !== undefined && earnedScore !== null) {
               const updated = {
                 ...s,
                 score: earnedScore,
@@ -76,35 +79,32 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
         return s;
       };
 
-      if (currentUser.role === "student") {
-        const [studentSubs, allSubs] = await Promise.all([
-          api.getSubmissions({ studentId: currentUser.uid }),
-          api.getSubmissions()
-        ]);
-        const validAllSubs = allSubs
-          .filter((s: Submission) => existingQuizIdSet.has(s.quizId))
+      if (isStudent) {
+        // Students ONLY fetch their own submissions - never full table scans of other candidates
+        const studentSubs = await api.getSubmissions({ studentId: currentUser.uid }, forceRefresh);
+        const validStudentSubs = studentSubs
+          .filter((sub: Submission) => existingQuizIdSet.has(sub.quizId))
           .map(ensureRestoredScore);
-        setAllSubmissions(validAllSubs);
+
+        setAllSubmissions(validStudentSubs);
 
         const subMap: Record<string, any> = {};
-        studentSubs
-          .filter((sub: Submission) => existingQuizIdSet.has(sub.quizId))
-          .map(ensureRestoredScore)
-          .forEach((sub: Submission) => {
-            subMap[sub.quizId] = {
-              submitted: true,
-              score: sub.score,
-              total: sub.total || sub.totalMCQs,
-              gradedScore: sub.gradedScore,
-              gradedFeedback: sub.gradedFeedback,
-              submittedAt: sub.submittedAt
-            };
-          });
+        validStudentSubs.forEach((sub: Submission) => {
+          subMap[sub.quizId] = {
+            submitted: true,
+            score: sub.score,
+            total: sub.total || sub.totalMCQs,
+            gradedScore: sub.gradedScore,
+            gradedFeedback: sub.gradedFeedback,
+            submittedAt: sub.submittedAt
+          };
+        });
         setSubmissions(subMap);
       } else {
         // Professor or Admin
         const allSubs = await api.getSubmissions(
-          currentUser.role === "professor" ? { professorId: currentUser.uid } : undefined
+          isProfessor ? { professorId: currentUser.uid } : undefined,
+          forceRefresh
         );
         const validAllSubs = allSubs
           .filter((s: Submission) => existingQuizIdSet.has(s.quizId))
@@ -128,6 +128,20 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
   };
 
   const calculateSectionAverage = (quiz: Quiz) => {
+    // 1. Prefer precalculated section averages stored directly on the quiz object
+    if (quiz.sectionAverages) {
+      const mySections = currentUser.sections || [];
+      for (const sId of mySections) {
+        if (quiz.sectionAverages[sId] !== undefined) {
+          return quiz.sectionAverages[sId];
+        }
+      }
+      if (quiz.sectionAverages["All"] !== undefined) {
+        return quiz.sectionAverages["All"];
+      }
+    }
+
+    // 2. Fallback to in-memory calculation from authorized submissions if present
     const quizSubs = allSubmissions.filter(s => s.quizId === quiz.id);
     if (quizSubs.length === 0) return 0;
 

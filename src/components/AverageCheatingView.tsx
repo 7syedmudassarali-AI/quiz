@@ -199,9 +199,10 @@ export default function AverageCheatingView({ currentUser }: Props) {
       return;
     }
     loadData();
+    // Use calm 60-second background refresh instead of aggressive 6-second polling
     const interval = setInterval(() => {
       refreshSubmissions();
-    }, 6000);
+    }, 60000);
     return () => clearInterval(interval);
   }, [loadData, refreshSubmissions, isFaculty]);
 

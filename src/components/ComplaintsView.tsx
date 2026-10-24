@@ -157,10 +157,10 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
       setLoading(true);
       const [complaintList, quizList, secList, userList, subList] = await Promise.all([
         api.getComplaints(isStudent ? { studentId: currentUser.uid, studentEmail: currentUser.email } : undefined),
-        api.getQuizzes(),
-        api.getSections(forceRefresh),
+        isStudent ? Promise.resolve([]) : api.getQuizzes(isProfessor ? currentUser.uid : undefined, forceRefresh),
+        isStudent ? Promise.resolve([]) : api.getSections(forceRefresh),
         isStudent ? Promise.resolve([]) : api.getUsers(forceRefresh),
-        isProfessor ? api.getSubmissions({ professorId: currentUser.uid }) : Promise.resolve([])
+        isProfessor ? api.getSubmissions({ professorId: currentUser.uid }, forceRefresh) : Promise.resolve([])
       ]);
       setComplaints(complaintList);
       setQuizzes(quizList);
