@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { GraduationCap, Users, ArrowRight, Loader2, LogOut, CheckCircle2 } from "lucide-react";
 import { motion } from "motion/react";
-import DeveloperFooter from "./DeveloperFooter";
 
 interface Props {
   pendingUser: {
@@ -195,8 +194,6 @@ export default function RoleSelection({ pendingUser, onComplete, onCancel }: Pro
             <span>Cancel & Sign Out</span>
           </button>
         </div>
-
-        <DeveloperFooter variant="login" />
       </motion.div>
     </div>
   );

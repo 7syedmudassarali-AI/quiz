@@ -11,7 +11,6 @@ import { api } from "../lib/api";
 import { UserProfile } from "../types";
 import { motion, AnimatePresence } from "motion/react";
 import { Mail, Loader2, Lock, ArrowRight, AlertTriangle } from "lucide-react";
-import DeveloperFooter from "./DeveloperFooter";
 
 const ADMIN_EMAIL = "7syedmudassarali@gmail.com";
 const ADMIN_INITIAL_PASS = "123456"; 
@@ -352,8 +351,6 @@ export default function Login() {
                 <span className="truncate">{error}</span>
               </motion.div>
             )}
-
-            <DeveloperFooter variant="login" />
           </div>
         </div>
       </motion.div>
