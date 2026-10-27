@@ -133,6 +133,9 @@ export default function App() {
     if (user && user.role !== "student" && currentTab === "gradebook") {
       setCurrentTab("overview");
     }
+    if (user && user.role !== "admin" && (currentTab === "accounts" || currentTab === "monthly-records" || currentTab === "access" || currentTab === "logs")) {
+      setCurrentTab("overview");
+    }
   }, [user, currentTab]);
 
   const handleRoleSelection = async (role: UserRole) => {
@@ -256,7 +259,7 @@ export default function App() {
                     <GradebookView currentUser={user} onNavigateTab={setCurrentTab} />
                   )}
 
-                  {currentTab === "accounts" && (
+                  {currentTab === "accounts" && user.role === "admin" && (
                     <AccountsView currentUser={user} />
                   )}
 
@@ -272,7 +275,7 @@ export default function App() {
                     <LogsView currentUser={user} />
                   )}
 
-                  {currentTab === "monthly-records" && (
+                  {currentTab === "monthly-records" && user.role === "admin" && (
                     <MonthlyRecordsView currentUser={user} />
                   )}
 

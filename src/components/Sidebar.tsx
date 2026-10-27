@@ -119,7 +119,7 @@ export default function Sidebar({
       label: "Account Totals",
       description: "Total students, professors & admins count",
       icon: Users,
-      roles: ["admin", "professor"]
+      roles: ["admin"]
     },
     {
       id: "access",
@@ -140,7 +140,7 @@ export default function Sidebar({
       label: "Monthly Quizzes Record",
       description: "Monthly test analytics & records",
       icon: CalendarCheck,
-      roles: ["admin", "professor"]
+      roles: ["admin"]
     },
     {
       id: "complaints",
