@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { api, calculateEarnedQuizScore } from "../lib/api";
+import { downloadFilteredQuizExcelReport } from "../lib/exportUtils";
 import { Quiz, Submission, UserProfile, Section } from "../types";
 import { 
   ShieldAlert, 
@@ -25,7 +26,9 @@ import {
   Eye,
   Maximize2,
   Keyboard,
-  AlertCircle
+  AlertCircle,
+  Download,
+  FileSpreadsheet
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -99,6 +102,10 @@ export default function AverageCheatingView({ currentUser }: Props) {
   const [isClearingBreachesKey, setIsClearingBreachesKey] = useState<string | null>(null);
   const [isConfirmingBulkReset, setIsConfirmingBulkReset] = useState(false);
   const [isResettingBulk, setIsResettingBulk] = useState(false);
+  const [isExcelExportOpen, setIsExcelExportOpen] = useState(false);
+  const [exportQuizFilter, setExportQuizFilter] = useState<string>("all");
+  const [exportSectionFilter, setExportSectionFilter] = useState<string>("all");
+  const [exportIntegrityFilter, setExportIntegrityFilter] = useState<"all" | "clean" | "flagged">("all");
   const [toastMessage, setToastMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
   const showToast = (text: string, type: "success" | "error" = "success") => {
@@ -780,6 +787,78 @@ export default function AverageCheatingView({ currentUser }: Props) {
     ? Math.round(validAvgList.reduce((acc, s) => acc + s.averageScoreNormalised, 0) / validAvgList.length)
     : 0;
 
+  const openExcelExportModal = () => {
+    setExportQuizFilter(selectedQuizFilter || "all");
+    setExportSectionFilter(selectedSectionFilter || "all");
+    setExportIntegrityFilter("all");
+    setIsExcelExportOpen(true);
+  };
+
+  const excelExportMatchedRows = useMemo(() => {
+    return allStudentMarksRows.filter(row => {
+      if (exportQuizFilter !== "all" && row.quizId !== exportQuizFilter) {
+        return false;
+      }
+      if (exportSectionFilter !== "all") {
+        if (exportSectionFilter === "__unassigned__") {
+          if (row.sectionIds.length > 0) return false;
+        } else if (!row.sectionIds.includes(exportSectionFilter)) {
+          return false;
+        }
+      }
+      if (exportIntegrityFilter === "clean" && row.breachCount > 0) {
+        return false;
+      }
+      if (exportIntegrityFilter === "flagged" && row.breachCount === 0) {
+        return false;
+      }
+      return true;
+    });
+  }, [allStudentMarksRows, exportQuizFilter, exportSectionFilter, exportIntegrityFilter]);
+
+  const excelExportPreview = useMemo(() => {
+    const total = excelExportMatchedRows.length;
+    const uniqueStudents = new Set(
+      excelExportMatchedRows.map(r => (r.studentEmail || r.studentId || r.submissionId).trim().toLowerCase())
+    ).size;
+    const avgPct = total > 0
+      ? Number((excelExportMatchedRows.reduce((sum, r) => sum + r.percentage, 0) / total).toFixed(1))
+      : 0;
+    const flagged = excelExportMatchedRows.filter(r => r.breachCount > 0).length;
+    return { total, uniqueStudents, avgPct, flagged };
+  }, [excelExportMatchedRows]);
+
+  const handleDownloadExcelReport = () => {
+    const quizLabel =
+      exportQuizFilter === "all"
+        ? "All_Quizzes"
+        : quizzes.find(q => q.id === exportQuizFilter)?.title || "Selected_Quiz";
+
+    const sectionLabel =
+      exportSectionFilter === "all"
+        ? "All_Sections"
+        : exportSectionFilter === "__unassigned__"
+        ? "Unassigned"
+        : visibleSections.find(s => s.id === exportSectionFilter)?.name || "Selected_Section";
+
+    const integrityLabel =
+      exportIntegrityFilter === "clean"
+        ? "Clean Submissions Only"
+        : exportIntegrityFilter === "flagged"
+        ? "Flagged Submissions Only"
+        : "All Submissions";
+
+    downloadFilteredQuizExcelReport({
+      rows: excelExportMatchedRows,
+      quizLabel,
+      sectionLabel,
+      integrityLabel
+    });
+
+    setIsExcelExportOpen(false);
+    showToast(`Downloaded Excel report (${excelExportMatchedRows.length} submission${excelExportMatchedRows.length === 1 ? "" : "s"}).`);
+  };
+
   return (
     <div id="average-cheating-analytics-container" className="space-y-8 animate-in fade-in duration-300 max-w-7xl mx-auto">
       {/* Toast Notification */}
@@ -892,7 +971,7 @@ export default function AverageCheatingView({ currentUser }: Props) {
 
       {/* Search & Tab Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-neutral-900/60 border border-neutral-800 p-3 rounded-2xl">
-        <div className="flex items-center gap-1.5 p-1 bg-black/60 rounded-xl border border-neutral-800">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-black/60 rounded-xl border border-neutral-800">
           <button
             onClick={() => setActiveViewTab("averages")}
             className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
@@ -934,6 +1013,16 @@ export default function AverageCheatingView({ currentUser }: Props) {
             ) : (
               <span className="text-[10px] font-mono opacity-60">({totalBreachesCount})</span>
             )}
+          </button>
+          <button
+            type="button"
+            id="btn-open-quiz-excel-export"
+            onClick={openExcelExportModal}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer bg-emerald-500 hover:bg-emerald-400 text-black shadow-sm"
+            title="Download filtered quiz report as Excel (.xlsx)"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download Excel</span>
           </button>
         </div>
 
@@ -1849,6 +1938,152 @@ export default function AverageCheatingView({ currentUser }: Props) {
                       <span>Confirm & Restore Marks</span>
                     </>
                   )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* FILTERED EXCEL QUIZ REPORT MODAL */}
+        {isExcelExportOpen && (
+          <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+            <div className="bg-neutral-950 border border-neutral-800 rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+              <div className="p-4 sm:p-5 border-b border-neutral-800 flex items-start justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 shrink-0">
+                    <FileSpreadsheet className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                      Download Excel Quiz Report
+                    </h3>
+                    <p className="text-xs text-neutral-400 mt-0.5">
+                      Choose a specific quiz, section, or export all records as an Excel (.xlsx) workbook.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsExcelExportOpen(false)}
+                  className="p-1.5 sm:p-2 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-900 cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4">
+                {/* Quiz Filter */}
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                    Quiz Filter
+                  </label>
+                  <select
+                    value={exportQuizFilter}
+                    onChange={(e) => setExportQuizFilter(e.target.value)}
+                    className="w-full bg-black border border-neutral-800 focus:border-white rounded-xl px-3.5 py-2.5 text-xs text-white outline-none cursor-pointer"
+                  >
+                    <option value="all">All Quizzes ({quizzes.length})</option>
+                    {quizzes.map((q) => (
+                      <option key={q.id} value={q.id}>
+                        {q.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Section Filter */}
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                    Section Filter
+                  </label>
+                  <select
+                    value={exportSectionFilter}
+                    onChange={(e) => setExportSectionFilter(e.target.value)}
+                    className="w-full bg-black border border-neutral-800 focus:border-white rounded-xl px-3.5 py-2.5 text-xs text-white outline-none cursor-pointer"
+                  >
+                    <option value="all">All Sections ({visibleSections.length})</option>
+                    {visibleSections.map((sec) => (
+                      <option key={sec.id} value={sec.id}>
+                        {sec.name}
+                      </option>
+                    ))}
+                    {allStudentMarksRows.some(r => r.sectionIds.length === 0) && (
+                      <option value="__unassigned__">Unassigned Students</option>
+                    )}
+                  </select>
+                </div>
+
+                {/* Integrity Filter */}
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                    Submission Integrity
+                  </label>
+                  <div className="grid grid-cols-3 gap-2 p-1 bg-neutral-900 rounded-xl border border-neutral-800">
+                    {[
+                      { id: "all", label: "All" },
+                      { id: "clean", label: "Clean Only" },
+                      { id: "flagged", label: "Flagged Only" }
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setExportIntegrityFilter(opt.id as "all" | "clean" | "flagged")}
+                        className={`py-2 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          exportIntegrityFilter === opt.id
+                            ? "bg-white text-black shadow-sm"
+                            : "text-neutral-400 hover:text-white"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Live Preview Card */}
+                <div className="p-3.5 rounded-2xl bg-black/60 border border-neutral-800 space-y-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                    Excel Workbook Preview (3 Sheets)
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="p-2.5 rounded-xl bg-neutral-900/80 border border-neutral-800">
+                      <p className="text-[10px] text-neutral-400 uppercase font-bold">Submissions</p>
+                      <p className="text-lg font-black text-white font-mono mt-0.5">{excelExportPreview.total}</p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-neutral-900/80 border border-neutral-800">
+                      <p className="text-[10px] text-neutral-400 uppercase font-bold">Students</p>
+                      <p className="text-lg font-black text-white font-mono mt-0.5">{excelExportPreview.uniqueStudents}</p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-neutral-900/80 border border-neutral-800">
+                      <p className="text-[10px] text-neutral-400 uppercase font-bold">Avg Score</p>
+                      <p className="text-lg font-black text-emerald-300 font-mono mt-0.5">{excelExportPreview.avgPct}%</p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-neutral-900/80 border border-neutral-800">
+                      <p className="text-[10px] text-neutral-400 uppercase font-bold">Flagged</p>
+                      <p className="text-lg font-black text-red-300 font-mono mt-0.5">{excelExportPreview.flagged}</p>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-neutral-500 leading-relaxed">
+                    Includes <span className="text-neutral-300 font-mono">Quiz_Submissions</span>, <span className="text-neutral-300 font-mono">Section_Summary</span>, and <span className="text-neutral-300 font-mono">Quiz_Summary</span> sheets.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 border-t border-neutral-800 flex items-center justify-end gap-2.5 bg-neutral-950 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsExcelExportOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-xs font-bold text-neutral-300 hover:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadExcelReport}
+                  className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-extrabold uppercase tracking-wider cursor-pointer shadow-lg"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Excel (.xlsx)</span>
                 </button>
               </div>
             </div>

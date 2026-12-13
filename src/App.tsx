@@ -19,6 +19,8 @@ import ComplaintsView from "./components/ComplaintsView";
 import AverageCheatingView from "./components/AverageCheatingView";
 import FaqsView from "./components/FaqsView";
 import GradebookView from "./components/GradebookView";
+import ApplyView from "./components/ApplyView";
+import ApplicationsReviewView from "./components/ApplicationsReviewView";
 import ProfessorDash from "./components/ProfessorDash";
 import StudentDash from "./components/StudentDash";
 import QuizTaking from "./components/QuizTaking";
@@ -130,7 +132,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (user && user.role !== "student" && currentTab === "gradebook") {
+    if (user && user.role !== "student" && (currentTab === "gradebook" || currentTab === "apply")) {
+      setCurrentTab("overview");
+    }
+    if (user && currentTab === "applications") {
       setCurrentTab("overview");
     }
     if (user && user.role !== "admin" && (currentTab === "accounts" || currentTab === "monthly-records" || currentTab === "access" || currentTab === "logs")) {
@@ -257,6 +262,14 @@ export default function App() {
 
                   {currentTab === "gradebook" && user.role === "student" && (
                     <GradebookView currentUser={user} onNavigateTab={setCurrentTab} />
+                  )}
+
+                  {currentTab === "apply" && user.role === "student" && (
+                    <ApplyView currentUser={user} onNavigateTab={setCurrentTab} />
+                  )}
+
+                  {currentTab === "applications" && (user.role === "admin" || user.role === "professor") && (
+                    <ApplicationsReviewView currentUser={user} />
                   )}
 
                   {currentTab === "accounts" && user.role === "admin" && (

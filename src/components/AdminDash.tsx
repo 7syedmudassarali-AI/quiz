@@ -35,6 +35,7 @@ import {
   Sparkles
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import RoleApplicationsModal from "./RoleApplicationsModal";
 
 interface Props {
   user: UserProfile;
@@ -55,6 +56,7 @@ export default function AdminDash({ user }: Props) {
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [bulkSections, setBulkSections] = useState<string[]>([]);
   const [isBulkUpdating, setIsBulkUpdating] = useState(false);
+  const [isApplicationsModalOpen, setIsApplicationsModalOpen] = useState(false);
 
   // Section Blocks & Opened Section Workspace State
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
@@ -1071,6 +1073,16 @@ export default function AdminDash({ user }: Props) {
           </div>
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-100 tracking-tight leading-tight">University Management</h1>
           <p className="text-slate-400 text-xs sm:text-sm mt-1.5 sm:mt-2 max-w-lg leading-relaxed">Orchestrate academic infrastructure: Manage sections, delegate professor authority, and maintain student records.</p>
+        </div>
+        <div className="relative z-10 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsApplicationsModalOpen(true)}
+            className="bg-white text-black hover:bg-neutral-200 px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-lg cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Users className="w-4 h-4 text-black shrink-0" />
+            <span>Role Applications</span>
+          </button>
         </div>
       </div>
 
@@ -2753,6 +2765,13 @@ export default function AdminDash({ user }: Props) {
           )}
         </AnimatePresence>
       </div>
+
+      <RoleApplicationsModal
+        isOpen={isApplicationsModalOpen}
+        onClose={() => setIsApplicationsModalOpen(false)}
+        currentUser={user}
+        onApplicationReviewed={() => loadData(true)}
+      />
     </div>
   );
 }

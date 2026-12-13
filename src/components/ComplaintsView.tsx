@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, FormEvent, MouseEvent } from "react";
+import { useState, useEffect, useMemo, useRef, FormEvent, MouseEvent } from "react";
 import { api } from "../lib/api";
 import { Complaint, ComplaintCategory, ComplaintStatus, UserProfile, Quiz, Section, Submission } from "../types";
 import { 
@@ -27,7 +27,8 @@ import {
   Copy,
   Wrench,
   Eye,
-  Check
+  Check,
+  ChevronDown
 } from "lucide-react";
 import * as XLSX from "xlsx";
 
@@ -78,6 +79,9 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     sectionId: "",
     description: ""
   });
+  const [showEmailDropdown, setShowEmailDropdown] = useState(false);
+  const [isFilteringEmails, setIsFilteringEmails] = useState(false);
+  const emailComboboxRef = useRef<HTMLDivElement>(null);
 
   // Admin Response / Resolution State
   const [adminResponseText, setAdminResponseText] = useState("");
@@ -178,6 +182,17 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
     loadData();
   }, [currentUser.uid, currentUser.role]);
 
+  useEffect(() => {
+    const handleClickOutside = (event: globalThis.MouseEvent) => {
+      if (emailComboboxRef.current && !emailComboboxRef.current.contains(event.target as Node)) {
+        setShowEmailDropdown(false);
+        setIsFilteringEmails(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   // Handle Form Submission by Faculty / Instructor on behalf of student
   const handleSubmitComplaint = async (e: FormEvent) => {
     e.preventDefault();
@@ -185,17 +200,33 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
       showToast("Direct complaint submission is disabled for students. Please tell your professor to submit on your behalf.");
       return;
     }
-    if (!formData.subject.trim() || !formData.description.trim()) return;
+    const rawRecipient = formData.studentId.trim();
+    if (!rawRecipient || !formData.subject.trim() || !formData.description.trim()) return;
+
+    const normalizedRecipient = rawRecipient.toLowerCase();
+    const isSelf =
+      rawRecipient === currentUser.uid ||
+      normalizedRecipient === currentUser.email.trim().toLowerCase();
+    const targetStudent = allUsers.find(
+      u => u.uid === rawRecipient || u.email.trim().toLowerCase() === normalizedRecipient
+    );
+
+    if (!isSelf && !targetStudent && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawRecipient)) {
+      showToast("Please select a user or enter a valid email address.");
+      return;
+    }
 
     try {
       setSubmitting(true);
       const targetQuiz = quizzes.find(q => q.id === formData.quizId);
-      const isSelf = formData.studentId === currentUser.uid || formData.studentId === currentUser.email;
-      const targetStudent = allUsers.find(u => u.uid === formData.studentId || u.email.trim().toLowerCase() === formData.studentId.trim().toLowerCase());
-      
-      const studentUid = isSelf ? currentUser.uid : (targetStudent ? targetStudent.uid : (formData.studentId.trim() || currentUser.uid));
-      const studentName = isSelf ? (currentUser.displayName || currentUser.email) : (targetStudent ? (targetStudent.displayName || targetStudent.email) : (currentUser.role === "student" ? currentUser.displayName : "Student Candidate"));
-      const studentEmail = isSelf ? currentUser.email : (targetStudent ? targetStudent.email : (formData.studentId.includes("@") ? formData.studentId.trim() : currentUser.email));
+
+      const studentUid = isSelf ? currentUser.uid : (targetStudent ? targetStudent.uid : rawRecipient);
+      const studentName = isSelf
+        ? (currentUser.displayName || currentUser.email)
+        : targetStudent
+        ? (targetStudent.displayName || targetStudent.email)
+        : rawRecipient.split("@")[0] || "Student Candidate";
+      const studentEmail = isSelf ? currentUser.email : (targetStudent ? targetStudent.email : rawRecipient);
 
       const newComplaint = await api.saveComplaint({
         studentId: studentUid,
@@ -236,6 +267,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
       setComplaints(prev => [newComplaint, ...prev]);
       setShowSubmitModal(false);
+      setShowEmailDropdown(false);
+      setIsFilteringEmails(false);
       setFormData({
         studentId: "",
         subject: "",
@@ -1529,10 +1562,10 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
 
             {/* Scrollable Form Body */}
             <form onSubmit={handleSubmitComplaint} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-              <div className="space-y-1.5">
+              <div className="space-y-1.5" ref={emailComboboxRef}>
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-neutral-300">
-                    Select Email <span className="text-white font-bold">*</span>
+                    Select or Enter Email <span className="text-white font-bold">*</span>
                   </label>
                   {isProfessor && (
                     <span className="text-[10px] text-neutral-400 font-medium">
@@ -1540,29 +1573,143 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                     </span>
                   )}
                 </div>
-                <select
-                  required
-                  value={formData.studentId}
-                  onChange={(e) => setFormData(prev => ({ ...prev, studentId: e.target.value }))}
-                  className="w-full bg-black border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-white font-medium font-mono"
-                >
-                  <option value="">-- Select Email --</option>
-                  {(isProfessor || isAdmin) && (
-                    <option value={currentUser.uid}>
-                      Myself ({currentUser.email})
-                    </option>
-                  )}
-                  {registeredStudents.length === 0 && (
-                    <option value="" disabled>
-                      No registered students found in your section(s)
-                    </option>
-                  )}
-                  {registeredStudents.map(u => (
-                    <option key={u.uid} value={u.uid}>
-                      {u.email}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <input
+                    type="text"
+                    required
+                    autoComplete="off"
+                    value={formData.studentId}
+                    onFocus={() => setShowEmailDropdown(true)}
+                    onChange={(e) => {
+                      setFormData(prev => ({ ...prev, studentId: e.target.value }));
+                      setIsFilteringEmails(true);
+                      setShowEmailDropdown(true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setShowEmailDropdown(false);
+                        setIsFilteringEmails(false);
+                      }
+                    }}
+                    placeholder="Type email address or select from list..."
+                    className="w-full bg-black border border-neutral-800 rounded-xl pl-3.5 pr-16 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white font-medium font-mono"
+                  />
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    {formData.studentId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormData(prev => ({ ...prev, studentId: "" }));
+                          setIsFilteringEmails(false);
+                          setShowEmailDropdown(true);
+                        }}
+                        className="p-1 text-neutral-500 hover:text-white rounded-md transition-colors cursor-pointer"
+                        title="Clear email"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsFilteringEmails(false);
+                        setShowEmailDropdown(prev => !prev);
+                      }}
+                      className="p-1 text-neutral-400 hover:text-white rounded-md transition-colors cursor-pointer"
+                      title="Toggle email suggestions"
+                    >
+                      <ChevronDown className={`w-4 h-4 transition-transform duration-150 ${showEmailDropdown ? "rotate-180" : ""}`} />
+                    </button>
+                  </div>
+
+                  {showEmailDropdown && (() => {
+                    const query = isFilteringEmails ? formData.studentId.trim().toLowerCase() : "";
+                    const showMyself =
+                      (isProfessor || isAdmin) &&
+                      (!query ||
+                        "myself".includes(query) ||
+                        currentUser.email.toLowerCase().includes(query) ||
+                        (currentUser.displayName || "").toLowerCase().includes(query));
+                    const filteredStudents = registeredStudents.filter(u =>
+                      !query ||
+                      u.email.toLowerCase().includes(query) ||
+                      (u.displayName || "").toLowerCase().includes(query)
+                    );
+                    const typedTrimmed = formData.studentId.trim();
+                    const exactInList =
+                      typedTrimmed.toLowerCase() === currentUser.email.trim().toLowerCase() ||
+                      registeredStudents.some(u => u.email.trim().toLowerCase() === typedTrimmed.toLowerCase());
+
+                    return (
+                      <div className="absolute left-0 right-0 mt-1.5 max-h-52 overflow-y-auto bg-neutral-950 border border-neutral-700 rounded-xl shadow-2xl z-30 divide-y divide-neutral-900">
+                        {typedTrimmed && !exactInList && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData(prev => ({ ...prev, studentId: typedTrimmed }));
+                              setShowEmailDropdown(false);
+                              setIsFilteringEmails(false);
+                            }}
+                            className="w-full text-left px-3.5 py-2.5 text-xs hover:bg-neutral-900 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                          >
+                            <span className="text-neutral-200 font-mono truncate">
+                              Use typed: <strong className="text-white">{typedTrimmed}</strong>
+                            </span>
+                            <span className="text-[10px] text-neutral-400 shrink-0 uppercase tracking-wider font-bold">
+                              Custom
+                            </span>
+                          </button>
+                        )}
+                        {showMyself && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData(prev => ({ ...prev, studentId: currentUser.email }));
+                              setShowEmailDropdown(false);
+                              setIsFilteringEmails(false);
+                            }}
+                            className="w-full text-left px-3.5 py-2.5 text-xs hover:bg-neutral-900 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                          >
+                            <span className="text-white font-mono truncate">
+                              Myself ({currentUser.email})
+                            </span>
+                            {formData.studentId.trim().toLowerCase() === currentUser.email.trim().toLowerCase() && (
+                              <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                            )}
+                          </button>
+                        )}
+                        {filteredStudents.map(u => {
+                          const isSelected = formData.studentId.trim().toLowerCase() === u.email.trim().toLowerCase();
+                          return (
+                            <button
+                              key={u.uid}
+                              type="button"
+                              onClick={() => {
+                                setFormData(prev => ({ ...prev, studentId: u.email }));
+                                setShowEmailDropdown(false);
+                                setIsFilteringEmails(false);
+                              }}
+                              className="w-full text-left px-3.5 py-2.5 text-xs hover:bg-neutral-900 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-white font-mono truncate">{u.email}</p>
+                                {u.displayName && (
+                                  <p className="text-[10px] text-neutral-400 truncate">{u.displayName}</p>
+                                )}
+                              </div>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-white shrink-0" />}
+                            </button>
+                          );
+                        })}
+                        {!showMyself && filteredStudents.length === 0 && !typedTrimmed && (
+                          <div className="px-3.5 py-3 text-[11px] text-neutral-500 text-center">
+                            No registered students found in your section(s). Type any email address above.
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -1846,15 +1993,15 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                   </div>
 
                   {/* Outer Mail Container */}
-                  <div className="bg-black p-4 sm:p-5 rounded-2xl border border-neutral-800 shadow-inner">
-                    {/* Inner White Card */}
-                    <div className="bg-neutral-950 rounded-xl border border-neutral-800 shadow-sm overflow-hidden text-neutral-300 font-sans space-y-4">
+                  <div className="bg-black p-3 sm:p-5 rounded-2xl border border-neutral-800 shadow-inner flex flex-col items-center">
+                    {/* Inner Card */}
+                    <div className="w-full max-w-[580px] mx-auto bg-neutral-950 rounded-xl border border-neutral-800 shadow-sm overflow-hidden text-neutral-300 font-sans space-y-4">
                       {/* Top Accent Brand Line */}
                       <div className="h-1 w-full bg-white" />
 
                       {/* Header Bar */}
-                      <div className="px-5 pt-3 pb-3 border-b border-neutral-800 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
+                      <div className="px-4 sm:px-5 pt-3 pb-3 border-b border-neutral-800 flex flex-col sm:flex-row items-center sm:justify-between text-center sm:text-left gap-3">
+                        <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3">
                           <div className="w-10 h-10 rounded-full border border-neutral-700 overflow-hidden bg-neutral-900 shadow-sm flex items-center justify-center flex-shrink-0">
                             <img
                               src="/StoreLogo_sm.png"
@@ -1878,22 +2025,22 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                             </div>
                           </div>
                         </div>
-                        <span className="px-2.5 py-1 bg-neutral-900 border border-neutral-800 rounded-md text-[11px] font-mono font-semibold text-white">
+                        <span className="px-2.5 py-1 bg-neutral-900 border border-neutral-800 rounded-md text-[11px] font-mono font-semibold text-white break-all max-w-full">
                           Submitted by: {currentUser.email}
                         </span>
                       </div>
 
                       {previewType === "submission" ? (
-                        <div className="px-5 pb-5 space-y-4">
+                        <div className="px-4 sm:px-5 pb-5 space-y-4">
                           {/* Status Badge */}
-                          <div>
+                          <div className="text-center sm:text-left">
                             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-white">
                               ● Grievance Ticket Filed
                             </span>
                           </div>
 
                           {/* Heading */}
-                          <div>
+                          <div className="text-center sm:text-left">
                             <h4 className="text-lg font-bold text-white">
                               Academic grievance ticket recorded
                             </h4>
@@ -1903,9 +2050,9 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                           </div>
 
                           {/* Body Text */}
-                          <p className="text-xs text-neutral-300 leading-relaxed">
+                          <p className="text-xs text-neutral-300 leading-relaxed break-words">
                             Hello <strong className="text-white">Alex Johnson (student@uet.edu.pk)</strong>,<br />
-                            This is an automated notification to inform you that Professor <strong className="text-white font-mono">{currentUser.email}</strong> has submitted an official academic grievance ticket regarding <strong className="text-white">"Potential unauthorized window blur during Question 7"</strong>.
+                            This is an automated notification to inform you that Professor <strong className="text-white font-mono break-all">{currentUser.email}</strong> has submitted an official academic grievance ticket regarding <strong className="text-white">"Potential unauthorized window blur during Question 7"</strong>.
                           </p>
 
                           {/* Statement Box */}
@@ -1924,29 +2071,29 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                               Ticket Information
                             </div>
                             <div className="divide-y divide-neutral-800 bg-black">
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Submitted By</span>
-                                <span className="font-semibold font-mono text-white">{currentUser.email}</span>
+                                <span className="font-semibold font-mono text-white break-all sm:text-right">{currentUser.email}</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Candidate Email</span>
-                                <span className="font-mono text-white">student@uet.edu.pk</span>
+                                <span className="font-mono text-white break-all sm:text-right">student@uet.edu.pk</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Subject</span>
-                                <span className="font-medium text-white">Potential unauthorized window blur</span>
+                                <span className="font-medium text-white break-words sm:text-right">Potential unauthorized window blur</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Category</span>
-                                <span className="font-semibold text-white">PROCTORING / CHEATING</span>
+                                <span className="font-semibold text-white sm:text-right">PROCTORING / CHEATING</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Assessment</span>
-                                <span className="text-white">Midterm Examination</span>
+                                <span className="text-white sm:text-right">Midterm Examination</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Status</span>
-                                <span className="font-bold text-white">OPEN / UNDER REVIEW</span>
+                                <span className="font-bold text-white sm:text-right">OPEN / UNDER REVIEW</span>
                               </div>
                             </div>
                           </div>
@@ -1977,16 +2124,16 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                           </div>
                         </div>
                       ) : (
-                        <div className="px-5 pb-5 space-y-4">
+                        <div className="px-4 sm:px-5 pb-5 space-y-4">
                           {/* Status Badge */}
-                          <div>
+                          <div className="text-center sm:text-left">
                             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-white">
                               <Check className="w-3.5 h-3.5 text-white" /> Ticket Resolved
                             </span>
                           </div>
 
                           {/* Heading */}
-                          <div>
+                          <div className="text-center sm:text-left">
                             <h4 className="text-lg font-bold text-white">
                               Your support ticket has been resolved
                             </h4>
@@ -1996,9 +2143,9 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                           </div>
 
                           {/* Body Text */}
-                          <p className="text-xs text-neutral-300 leading-relaxed">
+                          <p className="text-xs text-neutral-300 leading-relaxed break-words">
                             Hello <strong className="text-white">Alex Johnson (student@uet.edu.pk)</strong>,<br />
-                            We are following up to let you know that the academic support ticket regarding <strong className="text-white">"Camera disconnection during Question 4"</strong> (submitted by Professor <strong className="text-white font-mono">{currentUser.email}</strong>) has been reviewed and marked as <strong className="text-white">RESOLVED</strong> by the administration team.
+                            We are following up to let you know that the academic support ticket regarding <strong className="text-white">"Camera disconnection during Question 4"</strong> (submitted by Professor <strong className="text-white font-mono break-all">{currentUser.email}</strong>) has been reviewed and marked as <strong className="text-white">RESOLVED</strong> by the administration team.
                           </p>
 
                           {/* Official Resolution Note Box */}
@@ -2017,48 +2164,48 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                               Ticket Information
                             </div>
                             <div className="divide-y divide-neutral-800 bg-black">
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Submitted By</span>
-                                <span className="font-semibold font-mono text-white">{currentUser.email}</span>
+                                <span className="font-semibold font-mono text-white break-all sm:text-right">{currentUser.email}</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Candidate Email</span>
-                                <span className="font-mono text-white">student@uet.edu.pk</span>
+                                <span className="font-mono text-white break-all sm:text-right">student@uet.edu.pk</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Subject</span>
-                                <span className="font-medium text-white">Camera disconnection</span>
+                                <span className="font-medium text-white break-words sm:text-right">Camera disconnection</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Category</span>
-                                <span className="font-semibold text-white">TECHNICAL</span>
+                                <span className="font-semibold text-white sm:text-right">TECHNICAL</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Assessment</span>
-                                <span className="text-white">Midterm Examination</span>
+                                <span className="text-white sm:text-right">Midterm Examination</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Resolved By</span>
-                                <span className="font-medium text-white">Resolved by Admin</span>
+                                <span className="font-medium text-white sm:text-right">Resolved by Admin</span>
                               </div>
-                              <div className="flex justify-between px-3.5 py-2">
+                              <div className="flex flex-col sm:flex-row sm:justify-between gap-0.5 sm:gap-3 px-3.5 py-2">
                                 <span className="text-neutral-400">Status</span>
-                                <span className="font-bold text-white">RESOLVED</span>
+                                <span className="font-bold text-white sm:text-right">RESOLVED</span>
                               </div>
                             </div>
                           </div>
 
                           {/* Instructions */}
-                          <p className="text-xs text-slate-500 leading-relaxed">
-                            <strong className="text-slate-700 block mb-1">This is an automated email, please do not reply to this email.</strong>
-                            This administrative notification was delivered to both the candidate (<strong>student@uet.edu.pk</strong>) and submitting professor (<strong>{currentUser.email}</strong>). If you have further questions or require follow-up, please submit a new ticket or reach out through the UET portal.
+                          <p className="text-xs text-neutral-400 leading-relaxed break-words">
+                            <strong className="text-white block mb-1">This is an automated email, please do not reply to this email.</strong>
+                            This administrative notification was delivered to both the candidate (<strong className="text-neutral-200">student@uet.edu.pk</strong>) and submitting professor (<strong className="text-neutral-200 break-all">{currentUser.email}</strong>). If you have further questions or require follow-up, please submit a new ticket or reach out through the UET portal.
                           </p>
 
                           {/* Sign-off */}
-                          <div className="text-xs text-slate-600 pt-2 border-t border-slate-100">
+                          <div className="text-xs text-neutral-400 pt-2 border-t border-neutral-800">
                             <p className="mb-2">Best regards,</p>
                             <div className="flex items-center gap-2.5">
-                              <div className="w-8 h-8 rounded-full border border-slate-300 overflow-hidden bg-white shadow-xs flex items-center justify-center flex-shrink-0">
+                              <div className="w-8 h-8 rounded-full border border-neutral-700 overflow-hidden bg-neutral-900 shadow-xs flex items-center justify-center flex-shrink-0">
                                 <img
                                   src="/StoreLogo_sm.png"
                                   alt="UET Logo"
@@ -2067,8 +2214,8 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                                 />
                               </div>
                               <div>
-                                <strong className="text-slate-900 block text-xs">Academic Support & Integrity Team</strong>
-                                <span className="text-[10px] text-slate-500">University of Engineering and Technology Lahore</span>
+                                <strong className="text-white block text-xs">Academic Support & Integrity Team</strong>
+                                <span className="text-[10px] text-neutral-400">University of Engineering and Technology Lahore</span>
                               </div>
                             </div>
                           </div>
@@ -2076,14 +2223,14 @@ export default function ComplaintsView({ currentUser }: ComplaintsViewProps) {
                       )}
 
                       {/* Footer */}
-                      <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 text-center text-[11px] text-slate-500 space-y-0.5">
-                        <div className="font-medium text-slate-600">
+                      <div className="bg-neutral-900/70 border-t border-neutral-800 px-5 py-3 text-center text-[11px] text-neutral-400 space-y-0.5">
+                        <div className="font-medium text-neutral-200">
                           University of Engineering and Technology (UET) Lahore
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-neutral-400">
                           Academic Integrity & Online Examination Portal
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-neutral-500">
                           © {new Date().getFullYear()} UET Lahore. All rights reserved.
                         </div>
                       </div>

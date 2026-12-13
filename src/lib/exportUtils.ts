@@ -1,4 +1,5 @@
 import jsPDF from "jspdf";
+import * as XLSX from "xlsx";
 import {
   AlignmentType,
   BorderStyle,
@@ -9,7 +10,7 @@ import {
   convertInchesToTwip,
 } from "docx";
 import { format } from "date-fns";
-import { Quiz, Submission, UserProfile } from "../types";
+import { Question, QuestionType, Quiz, Section, Submission, UserProfile } from "../types";
 
 export const downloadQuizReportPDF = (
   quiz: Quiz,
@@ -736,3 +737,573 @@ export const downloadQuizWordDocx = async (quiz: Quiz) => {
     alert("Failed to generate Word (.docx) quiz document.");
   }
 };
+
+export interface FilteredQuizReportRow {
+  submissionId: string;
+  studentName: string;
+  studentEmail: string;
+  quizId: string;
+  quizTitle: string;
+  isQuizActive?: boolean;
+  sectionIds: string[];
+  sectionList: string[];
+  sectionNames: string;
+  score: number;
+  earnedScore: number;
+  totalMarks: number;
+  percentage: number;
+  submittedAt: number;
+  breachCount: number;
+}
+
+export const downloadFilteredQuizExcelReport = (params: {
+  rows: FilteredQuizReportRow[];
+  quizLabel: string;
+  sectionLabel: string;
+  integrityLabel?: string;
+}) => {
+  const { rows, quizLabel, sectionLabel, integrityLabel = "All Submissions" } = params;
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Line-by-line Student Quiz Submissions
+  const submissionSheetRows = rows.map((row, idx) => ({
+    "#": idx + 1,
+    "Student Name": row.studentName,
+    "Student Email / Registration": row.studentEmail,
+    "Section(s)": row.sectionNames || "Unassigned",
+    "Assessment / Quiz": row.quizTitle,
+    "Quiz Status": row.isQuizActive ? "LIVE" : "Stand Down",
+    "Marks Obtained": row.score,
+    "Earned Marks (Before Penalty)": row.earnedScore,
+    "Total Marks": row.totalMarks,
+    "Percentage (%)": `${row.percentage}%`,
+    "Security Breaches": row.breachCount,
+    "Integrity Status": row.breachCount > 0 ? `Flagged (${row.breachCount} breach${row.breachCount === 1 ? "" : "es"})` : "Clean",
+    "Submitted At": row.submittedAt ? format(new Date(row.submittedAt), "yyyy-MM-dd HH:mm") : "N/A",
+  }));
+
+  const wsSubmissions = XLSX.utils.json_to_sheet(
+    submissionSheetRows.length > 0
+      ? submissionSheetRows
+      : [
+          {
+            "#": "-",
+            "Student Name": "No matching quiz submissions found",
+            "Student Email / Registration": "",
+            "Section(s)": sectionLabel,
+            "Assessment / Quiz": quizLabel,
+            "Quiz Status": "",
+            "Marks Obtained": 0,
+            "Earned Marks (Before Penalty)": 0,
+            "Total Marks": 0,
+            "Percentage (%)": "0%",
+            "Security Breaches": 0,
+            "Integrity Status": integrityLabel,
+            "Submitted At": format(Date.now(), "yyyy-MM-dd HH:mm"),
+          },
+        ]
+  );
+  wsSubmissions["!cols"] = [
+    { wch: 5 },
+    { wch: 24 },
+    { wch: 30 },
+    { wch: 22 },
+    { wch: 28 },
+    { wch: 12 },
+    { wch: 15 },
+    { wch: 26 },
+    { wch: 12 },
+    { wch: 15 },
+    { wch: 17 },
+    { wch: 22 },
+    { wch: 18 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsSubmissions, "Quiz_Submissions");
+
+  // Sheet 2: Section Summary
+  const sectionMap = new Map<
+    string,
+    {
+      sectionName: string;
+      studentKeys: Set<string>;
+      submissions: number;
+      pctSum: number;
+      maxPct: number;
+      minPct: number;
+      cleanCount: number;
+      flaggedCount: number;
+      totalBreaches: number;
+    }
+  >();
+
+  rows.forEach((row) => {
+    const secNames = row.sectionList.length > 0 ? row.sectionList : ["Unassigned"];
+    const stuKey = (row.studentEmail || row.studentName).trim().toLowerCase();
+    secNames.forEach((secName) => {
+      const existing = sectionMap.get(secName) || {
+        sectionName: secName,
+        studentKeys: new Set<string>(),
+        submissions: 0,
+        pctSum: 0,
+        maxPct: row.percentage,
+        minPct: row.percentage,
+        cleanCount: 0,
+        flaggedCount: 0,
+        totalBreaches: 0,
+      };
+      existing.studentKeys.add(stuKey);
+      existing.submissions += 1;
+      existing.pctSum += row.percentage;
+      existing.maxPct = Math.max(existing.maxPct, row.percentage);
+      existing.minPct = Math.min(existing.minPct, row.percentage);
+      if (row.breachCount > 0) {
+        existing.flaggedCount += 1;
+        existing.totalBreaches += row.breachCount;
+      } else {
+        existing.cleanCount += 1;
+      }
+      sectionMap.set(secName, existing);
+    });
+  });
+
+  const sectionSummaryRows = Array.from(sectionMap.values()).map((s) => ({
+    "Section Name": s.sectionName,
+    "Students Evaluated": s.studentKeys.size,
+    "Total Submissions": s.submissions,
+    "Average Score (%)": s.submissions > 0 ? `${(s.pctSum / s.submissions).toFixed(1)}%` : "0%",
+    "Highest Score (%)": `${s.maxPct.toFixed(1)}%`,
+    "Lowest Score (%)": `${s.minPct.toFixed(1)}%`,
+    "Clean Submissions": s.cleanCount,
+    "Flagged Submissions": s.flaggedCount,
+    "Total Breaches": s.totalBreaches,
+  }));
+
+  const wsSections = XLSX.utils.json_to_sheet(
+    sectionSummaryRows.length > 0
+      ? sectionSummaryRows
+      : [
+          {
+            "Section Name": sectionLabel,
+            "Students Evaluated": 0,
+            "Total Submissions": 0,
+            "Average Score (%)": "0%",
+            "Highest Score (%)": "0%",
+            "Lowest Score (%)": "0%",
+            "Clean Submissions": 0,
+            "Flagged Submissions": 0,
+            "Total Breaches": 0,
+          },
+        ]
+  );
+  wsSections["!cols"] = [
+    { wch: 24 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 15 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsSections, "Section_Summary");
+
+  // Sheet 3: Quiz Summary + Applied Filter Info
+  const quizMap = new Map<
+    string,
+    {
+      quizTitle: string;
+      status: string;
+      sections: Set<string>;
+      submissions: number;
+      scoreSum: number;
+      totalMarksRef: number;
+      pctSum: number;
+      cleanCount: number;
+      flaggedCount: number;
+    }
+  >();
+
+  rows.forEach((row) => {
+    const existing = quizMap.get(row.quizId) || {
+      quizTitle: row.quizTitle,
+      status: row.isQuizActive ? "LIVE" : "Stand Down",
+      sections: new Set<string>(),
+      submissions: 0,
+      scoreSum: 0,
+      totalMarksRef: row.totalMarks,
+      pctSum: 0,
+      cleanCount: 0,
+      flaggedCount: 0,
+    };
+    row.sectionList.forEach((sec) => existing.sections.add(sec));
+    existing.submissions += 1;
+    existing.scoreSum += row.score;
+    existing.totalMarksRef = row.totalMarks;
+    existing.pctSum += row.percentage;
+    if (row.breachCount > 0) existing.flaggedCount += 1;
+    else existing.cleanCount += 1;
+    quizMap.set(row.quizId, existing);
+  });
+
+  const quizSummaryRows = Array.from(quizMap.values()).map((q) => ({
+    "Quiz Title": q.quizTitle,
+    "Status": q.status,
+    "Sections Included": Array.from(q.sections).join(", ") || "Unassigned",
+    "Total Submissions": q.submissions,
+    "Average Score": q.submissions > 0 ? `${(q.scoreSum / q.submissions).toFixed(1)} / ${q.totalMarksRef}` : "0 / 0",
+    "Average (%)": q.submissions > 0 ? `${(q.pctSum / q.submissions).toFixed(1)}%` : "0%",
+    "Clean Submissions": q.cleanCount,
+    "Flagged Submissions": q.flaggedCount,
+    "Applied Quiz Filter": quizLabel,
+    "Applied Section Filter": sectionLabel,
+    "Applied Integrity Filter": integrityLabel,
+  }));
+
+  const wsQuizSummary = XLSX.utils.json_to_sheet(
+    quizSummaryRows.length > 0
+      ? quizSummaryRows
+      : [
+          {
+            "Quiz Title": quizLabel,
+            "Status": "-",
+            "Sections Included": sectionLabel,
+            "Total Submissions": 0,
+            "Average Score": "0 / 0",
+            "Average (%)": "0%",
+            "Clean Submissions": 0,
+            "Flagged Submissions": 0,
+            "Applied Quiz Filter": quizLabel,
+            "Applied Section Filter": sectionLabel,
+            "Applied Integrity Filter": integrityLabel,
+          },
+        ]
+  );
+  wsQuizSummary["!cols"] = [
+    { wch: 28 },
+    { wch: 12 },
+    { wch: 24 },
+    { wch: 18 },
+    { wch: 16 },
+    { wch: 14 },
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 24 },
+    { wch: 22 },
+    { wch: 20 },
+  ];
+  XLSX.utils.book_append_sheet(wb, wsQuizSummary, "Quiz_Summary");
+
+  const slug = (str: string) =>
+    str
+      .trim()
+      .replace(/[^a-zA-Z0-9_\-]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "All";
+
+  const fileName = `Quiz_Report_${slug(quizLabel)}_${slug(sectionLabel)}_${format(Date.now(), "yyyyMMdd_HHmm")}.xlsx`;
+  XLSX.writeFile(wb, fileName);
+};
+
+export const QUIZ_PACKAGE_FORMAT = "uet-quiz-package" as const;
+export const QUIZ_PACKAGE_VERSION = 1 as const;
+
+export interface QuizPackageQuestion {
+  id: string;
+  text: string;
+  type: QuestionType;
+  marks: number;
+  options?: string[];
+  correctOption?: number;
+  correctAnswer?: string;
+  language?: string;
+  imageUrl?: string;
+}
+
+export interface QuizPackageFile {
+  format: typeof QUIZ_PACKAGE_FORMAT;
+  version: typeof QUIZ_PACKAGE_VERSION;
+  exportedAt: string;
+  quiz: {
+    title: string;
+    description: string;
+    durationMinutes: number;
+    targetSection: string;
+    targetSections: string[];
+    enableAudioMonitoring: boolean;
+    imageUrl?: string;
+    questions: QuizPackageQuestion[];
+  };
+}
+
+export const buildQuizPackage = (quizData: Partial<Quiz>): QuizPackageFile => {
+  const rawSections =
+    Array.isArray(quizData.targetSections) && quizData.targetSections.length > 0
+      ? quizData.targetSections.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+      : quizData.targetSection && quizData.targetSection !== "All"
+      ? [quizData.targetSection]
+      : ["All"];
+
+  const normalizedSections = rawSections.includes("All") || rawSections.length === 0 ? ["All"] : rawSections;
+  const normalizedTargetSection =
+    normalizedSections.includes("All") || normalizedSections.length > 1 ? "All" : normalizedSections[0];
+
+  const durationMinutes =
+    typeof quizData.durationMinutes === "number" && Number.isFinite(quizData.durationMinutes) && quizData.durationMinutes >= 1
+      ? Math.round(quizData.durationMinutes)
+      : 10;
+
+  const normalizedQuestions: QuizPackageQuestion[] = (quizData.questions || []).map((q, idx) => {
+    const qType: QuestionType = q.type === "text" || q.type === "code" ? q.type : "mcq";
+    const baseQuestion: QuizPackageQuestion = {
+      id: q.id || `q_${idx + 1}_${Math.random().toString(36).slice(2, 7)}`,
+      text: typeof q.text === "string" ? q.text : "",
+      type: qType,
+      marks: qType === "mcq" ? 1 : typeof q.marks === "number" && Number.isFinite(q.marks) && q.marks >= 1 ? Math.round(q.marks) : 2,
+    };
+
+    if (qType === "mcq") {
+      const opts = Array.isArray(q.options) && q.options.length >= 2 ? q.options.map((o) => String(o ?? "")) : ["", "", "", ""];
+      baseQuestion.options = opts;
+      baseQuestion.correctOption =
+        typeof q.correctOption === "number" && Number.isInteger(q.correctOption) && q.correctOption >= 0 && q.correctOption < opts.length
+          ? q.correctOption
+          : 0;
+    } else if (qType === "code") {
+      baseQuestion.language = typeof q.language === "string" && q.language.trim() ? q.language : "javascript";
+      if (typeof q.correctAnswer === "string" && q.correctAnswer.trim()) {
+        baseQuestion.correctAnswer = q.correctAnswer;
+      }
+    } else if (typeof q.correctAnswer === "string" && q.correctAnswer.trim()) {
+      baseQuestion.correctAnswer = q.correctAnswer;
+    }
+
+    if (typeof q.imageUrl === "string" && q.imageUrl.trim()) {
+      baseQuestion.imageUrl = q.imageUrl;
+    }
+
+    return baseQuestion;
+  });
+
+  return {
+    format: QUIZ_PACKAGE_FORMAT,
+    version: QUIZ_PACKAGE_VERSION,
+    exportedAt: new Date().toISOString(),
+    quiz: {
+      title: typeof quizData.title === "string" ? quizData.title : "",
+      description: typeof quizData.description === "string" ? quizData.description : "",
+      durationMinutes,
+      targetSection: normalizedTargetSection,
+      targetSections: normalizedSections,
+      enableAudioMonitoring: quizData.enableAudioMonitoring !== false,
+      ...(typeof quizData.imageUrl === "string" && quizData.imageUrl.trim() ? { imageUrl: quizData.imageUrl } : {}),
+      questions: normalizedQuestions,
+    },
+  };
+};
+
+export const downloadQuizPackageFile = (quizData: Partial<Quiz>): string => {
+  const payload = buildQuizPackage(quizData);
+  const json = JSON.stringify(payload, null, 2);
+  const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+  const safeTitle = (payload.quiz.title.trim() || "Untitled_Quiz")
+    .replace(/[^a-zA-Z0-9_\-]+/g, "_")
+    .replace(/^_+|_+$/g, "") || "Untitled_Quiz";
+  const fileName = `Quiz_${safeTitle}_${format(Date.now(), "yyyyMMdd_HHmm")}.quiz.json`;
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  return fileName;
+};
+
+export const parseQuizPackageFile = (
+  rawText: string,
+  availableSections: Section[] = []
+): {
+  quizDraft: Partial<Quiz>;
+  questionCount: number;
+  durationMinutes: number;
+  matchedSectionsNote?: string;
+} => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    throw new Error("Invalid quiz file: could not parse JSON. Upload a .quiz.json file exported from Download Quiz.");
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Invalid quiz file structure. Please upload a .quiz.json file downloaded from this portal.");
+  }
+
+  const root = parsed as Record<string, unknown>;
+  if (root.format !== QUIZ_PACKAGE_FORMAT) {
+    throw new Error(
+      `Format mismatch: expected "${QUIZ_PACKAGE_FORMAT}". Please upload a file generated by Download Quiz.`
+    );
+  }
+  if (root.version !== QUIZ_PACKAGE_VERSION) {
+    throw new Error(`Unsupported quiz package version (${String(root.version)}). Expected version ${QUIZ_PACKAGE_VERSION}.`);
+  }
+  if (!root.quiz || typeof root.quiz !== "object" || Array.isArray(root.quiz)) {
+    throw new Error("Invalid quiz file: missing 'quiz' payload.");
+  }
+
+  const qz = root.quiz as Record<string, unknown>;
+
+  if (typeof qz.title !== "string") {
+    throw new Error("Invalid quiz payload: 'title' must be a string.");
+  }
+  if (qz.description !== undefined && typeof qz.description !== "string") {
+    throw new Error("Invalid quiz payload: 'description' must be a string.");
+  }
+  if (typeof qz.durationMinutes !== "number" || !Number.isFinite(qz.durationMinutes) || qz.durationMinutes < 1) {
+    throw new Error("Invalid quiz payload: 'durationMinutes' must be a number of at least 1.");
+  }
+  if (qz.enableAudioMonitoring !== undefined && typeof qz.enableAudioMonitoring !== "boolean") {
+    throw new Error("Invalid quiz payload: 'enableAudioMonitoring' must be a boolean.");
+  }
+  if (qz.imageUrl !== undefined && typeof qz.imageUrl !== "string") {
+    throw new Error("Invalid quiz payload: 'imageUrl' must be a string.");
+  }
+  if (!Array.isArray(qz.questions) || qz.questions.length === 0) {
+    throw new Error("Invalid quiz payload: 'questions' must contain at least 1 question.");
+  }
+
+  const parsedQuestions: Question[] = qz.questions.map((rawItem, idx) => {
+    if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem)) {
+      throw new Error(`Invalid question #${idx + 1}: expected an object.`);
+    }
+    const item = rawItem as Record<string, unknown>;
+    if (item.type !== "mcq" && item.type !== "text" && item.type !== "code") {
+      throw new Error(`Invalid question #${idx + 1}: 'type' must be 'mcq', 'text', or 'code'.`);
+    }
+    if (typeof item.text !== "string") {
+      throw new Error(`Invalid question #${idx + 1}: 'text' must be a string.`);
+    }
+    if (item.marks !== undefined && (typeof item.marks !== "number" || !Number.isFinite(item.marks) || item.marks < 1)) {
+      throw new Error(`Invalid question #${idx + 1}: 'marks' must be a number >= 1.`);
+    }
+    if (item.imageUrl !== undefined && typeof item.imageUrl !== "string") {
+      throw new Error(`Invalid question #${idx + 1}: 'imageUrl' must be a string.`);
+    }
+    if (item.correctAnswer !== undefined && typeof item.correctAnswer !== "string") {
+      throw new Error(`Invalid question #${idx + 1}: 'correctAnswer' must be a string.`);
+    }
+
+    const q: Question = {
+      id: Math.random().toString(36).substring(2, 11),
+      text: item.text,
+      type: item.type,
+      marks:
+        item.type === "mcq"
+          ? 1
+          : typeof item.marks === "number"
+          ? Math.round(item.marks)
+          : 2,
+    };
+
+    if (item.type === "mcq") {
+      if (!Array.isArray(item.options) || item.options.length < 2 || item.options.some((o) => typeof o !== "string")) {
+        throw new Error(`Invalid MCQ question #${idx + 1}: 'options' must be an array of at least 2 strings.`);
+      }
+      if (
+        item.correctOption !== undefined &&
+        (typeof item.correctOption !== "number" ||
+          !Number.isInteger(item.correctOption) ||
+          item.correctOption < 0 ||
+          item.correctOption >= item.options.length)
+      ) {
+        throw new Error(`Invalid MCQ question #${idx + 1}: 'correctOption' index is out of range.`);
+      }
+      q.options = [...(item.options as string[])];
+      q.correctOption = typeof item.correctOption === "number" ? item.correctOption : 0;
+    } else if (item.type === "code") {
+      if (item.language !== undefined && typeof item.language !== "string") {
+        throw new Error(`Invalid code question #${idx + 1}: 'language' must be a string.`);
+      }
+      q.language = typeof item.language === "string" && item.language.trim() ? item.language : "javascript";
+      if (typeof item.correctAnswer === "string" && item.correctAnswer.trim()) {
+        q.correctAnswer = item.correctAnswer;
+      }
+    } else if (typeof item.correctAnswer === "string" && item.correctAnswer.trim()) {
+      q.correctAnswer = item.correctAnswer;
+    }
+
+    if (typeof item.imageUrl === "string" && item.imageUrl.trim()) {
+      q.imageUrl = item.imageUrl;
+    }
+
+    return q;
+  });
+
+  if (qz.targetSections !== undefined && (!Array.isArray(qz.targetSections) || qz.targetSections.some((s) => typeof s !== "string"))) {
+    throw new Error("Invalid quiz payload: 'targetSections' must be an array of strings.");
+  }
+  if (qz.targetSection !== undefined && typeof qz.targetSection !== "string") {
+    throw new Error("Invalid quiz payload: 'targetSection' must be a string.");
+  }
+
+  const rawSectionRefs =
+    Array.isArray(qz.targetSections) && qz.targetSections.length > 0
+      ? (qz.targetSections as string[])
+      : typeof qz.targetSection === "string" && qz.targetSection.trim()
+      ? [qz.targetSection]
+      : ["All"];
+
+  let resolvedSections: string[] = ["All"];
+  let matchedSectionsNote: string | undefined;
+
+  if (!rawSectionRefs.includes("All")) {
+    if (availableSections.length > 0) {
+      const matched = rawSectionRefs
+        .map((ref) => {
+          const found = availableSections.find(
+            (s) => s.id === ref || s.name.trim().toLowerCase() === ref.trim().toLowerCase()
+          );
+          return found?.id;
+        })
+        .filter((id): id is string => Boolean(id));
+
+      if (matched.length > 0) {
+        resolvedSections = Array.from(new Set(matched));
+      } else {
+        resolvedSections = ["All"];
+        matchedSectionsNote = "Original section allotment was not found in active sections; defaulted to Global (All Sections).";
+      }
+    } else {
+      resolvedSections = rawSectionRefs;
+    }
+  }
+
+  const targetSection =
+    resolvedSections.includes("All") || resolvedSections.length > 1 ? "All" : resolvedSections[0];
+
+  const durationMinutes = Math.round(qz.durationMinutes);
+
+  return {
+    quizDraft: {
+      title: qz.title,
+      description: typeof qz.description === "string" ? qz.description : "",
+      imageUrl: typeof qz.imageUrl === "string" ? qz.imageUrl : "",
+      durationMinutes,
+      questions: parsedQuestions,
+      isActive: false,
+      targetSection,
+      targetSections: resolvedSections,
+      accessCode: "",
+      enableAudioMonitoring: qz.enableAudioMonitoring !== false,
+    },
+    questionCount: parsedQuestions.length,
+    durationMinutes,
+    matchedSectionsNote,
+  };
+};
+
+

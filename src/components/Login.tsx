@@ -155,6 +155,7 @@ export default function Login() {
     }
   };
 
+
   return (
     <div className="min-h-screen w-screen overflow-y-auto md:overflow-hidden flex flex-col md:flex-row items-center justify-between bg-slate-950 p-6 sm:p-10 md:pl-20 md:pr-14 lg:pl-24 lg:pr-24 font-sans relative">
       {/* Background Video */}

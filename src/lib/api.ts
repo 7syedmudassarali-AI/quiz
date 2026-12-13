@@ -12,7 +12,15 @@ import {
   BroadcastNotification, 
   NotificationAudience, 
   NotificationSeverity,
-  QuizStatus
+  QuizStatus,
+  StudentApplication,
+  ApplicationRoleType,
+  ApplicationStatus,
+  RoleApplication,
+  ProgramWorkspaceConfig,
+  SectionMate,
+  AttendanceStatus,
+  SectionAttendanceRecord
 } from "../types";
 import { offlineStorage } from "./offlineStorage";
 
@@ -334,6 +342,52 @@ function mapBroadcastNotification(row: any): BroadcastNotification {
     createdAt: Number(row.createdAt) || Date.now(),
     createdBy: row.createdBy ? String(row.createdBy) : undefined,
     expiresAt: row.expiresAt ? Number(row.expiresAt) : undefined
+  };
+}
+
+function mapStudentApplication(row: any): StudentApplication {
+  return {
+    id: String(row.id || Math.random().toString(36).substring(2, 9)),
+    studentId: String(row.studentId || ""),
+    studentName: String(row.studentName || "Student"),
+    studentEmail: String(row.studentEmail || ""),
+    appliedRole: (row.appliedRole as ApplicationRoleType) === "section_leader" ? "section_leader" : "learner",
+    sectionId: row.sectionId ? String(row.sectionId) : undefined,
+    sectionName: row.sectionName ? String(row.sectionName) : undefined,
+    preferredDay: row.preferredDay ? String(row.preferredDay) : undefined,
+    preferredTime: row.preferredTime ? String(row.preferredTime) : undefined,
+    institutionName: row.institutionName ? String(row.institutionName) : undefined,
+    registrationNumber: row.registrationNumber ? String(row.registrationNumber) : undefined,
+    cgpaOrSemester: row.cgpaOrSemester ? String(row.cgpaOrSemester) : undefined,
+    motivation: String(row.motivation || ""),
+    experience: row.experience ? String(row.experience) : undefined,
+    status: (row.status as ApplicationStatus) || "pending",
+    reviewedBy: row.reviewedBy ? String(row.reviewedBy) : undefined,
+    reviewNote: row.reviewNote ? String(row.reviewNote) : undefined,
+    createdAt: Number(row.createdAt) || Date.now(),
+    updatedAt: Number(row.updatedAt) || Date.now()
+  };
+}
+
+function mapRoleApplication(row: any): RoleApplication {
+  return {
+    id: String(row.id || Math.random().toString(36).substring(2, 9)),
+    studentId: String(row.studentId || ""),
+    studentName: String(row.studentName || "Student"),
+    studentEmail: String(row.studentEmail || ""),
+    appliedRole: (row.appliedRole as ApplicationRoleType) === "section_leader" ? "section_leader" : "learner",
+    sectionId: row.sectionId ? String(row.sectionId) : undefined,
+    sectionName: row.sectionName ? String(row.sectionName) : undefined,
+    preferredDay: row.preferredDay ? String(row.preferredDay) : undefined,
+    preferredTime: row.preferredTime ? String(row.preferredTime) : undefined,
+    institutionName: row.institutionName ? String(row.institutionName) : undefined,
+    motivation: String(row.motivation || ""),
+    experience: row.experience ? String(row.experience) : undefined,
+    status: (row.status as ApplicationStatus) || "pending",
+    reviewedBy: row.reviewedBy ? String(row.reviewedBy) : undefined,
+    reviewerNote: row.reviewNote ? String(row.reviewNote) : undefined,
+    createdAt: Number(row.createdAt) || Date.now(),
+    updatedAt: Number(row.updatedAt) || Date.now()
   };
 }
 
@@ -1300,6 +1354,45 @@ export const api = {
     }
   },
 
+  async sendApplicationDecisionEmail(params: {
+    toEmail: string;
+    toName?: string;
+    appliedRole: ApplicationRoleType | string;
+    decision: "approved" | "rejected";
+    preferredDay?: string;
+    preferredTime?: string;
+    institutionName?: string;
+    reviewerNote?: string;
+    reviewedBy?: string;
+    reviewedAt?: number;
+    applicationId?: string;
+    meetingUrl?: string;
+    sectionName?: string;
+  }): Promise<{ success: boolean; messageId?: string; recipientsSent?: string[]; error?: string }> {
+    try {
+      const res = await fetch("/api/brevo/send-application-decision", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return {
+          success: false,
+          error: data.error || `HTTP ${res.status}: Failed to send application decision email via Brevo`
+        };
+      }
+      return {
+        success: true,
+        messageId: data.messageId,
+        recipientsSent: data.recipientsSent
+      };
+    } catch (err: any) {
+      console.warn("Failed to send Brevo application decision email:", err.message);
+      return { success: false, error: err.message || "Network error contacting email server" };
+    }
+  },
+
   // --- Systeme.io Welcome Email Delivery (Isolated from Brevo) ---
   async sendSystemeWelcomeEmail(params: {
     studentEmail: string;
@@ -1660,8 +1753,700 @@ export const api = {
     });
   },
 
+  // --- Student Role Applications (Section Leader / Learner) ---
+  async getStudentApplications(studentId: string): Promise<StudentApplication[]> {
+    if (!studentId) return [];
+    return runWithFailover(
+      async () => [],
+      async () => {
+        const rows = await d1Query(
+          `SELECT id, studentId, studentName, studentEmail, appliedRole, sectionId, sectionName,
+                  preferredDay, preferredTime, institutionName,
+                  registrationNumber, cgpaOrSemester, motivation, experience, status,
+                  reviewedBy, reviewNote, createdAt, updatedAt
+           FROM student_applications
+           WHERE studentId = ?
+           ORDER BY createdAt DESC`,
+          [studentId]
+        );
+        return rows.map(mapStudentApplication);
+      },
+      []
+    );
+  },
+
+  async submitStudentApplication(application: {
+    studentId: string;
+    studentName: string;
+    studentEmail: string;
+    appliedRole: ApplicationRoleType;
+    sectionId?: string;
+    sectionName?: string;
+    preferredDay?: string;
+    preferredTime?: string;
+    institutionName?: string;
+    registrationNumber?: string;
+    cgpaOrSemester?: string;
+    motivation: string;
+    experience?: string;
+  }): Promise<StudentApplication> {
+    const existing = await d1Query(
+      "SELECT id FROM student_applications WHERE studentId = ? LIMIT 1",
+      [application.studentId]
+    );
+    if (existing && existing.length > 0) {
+      throw new Error("You have already submitted an application. Each student can apply only once.");
+    }
+
+    const id = `app_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const now = Date.now();
+    const fullApp: StudentApplication = {
+      id,
+      studentId: application.studentId,
+      studentName: application.studentName,
+      studentEmail: application.studentEmail,
+      appliedRole: application.appliedRole,
+      sectionId: application.sectionId || undefined,
+      sectionName: application.sectionName || undefined,
+      preferredDay: application.preferredDay || undefined,
+      preferredTime: application.preferredTime || undefined,
+      institutionName: application.institutionName || undefined,
+      registrationNumber: application.registrationNumber || undefined,
+      cgpaOrSemester: application.cgpaOrSemester || undefined,
+      motivation: application.motivation,
+      experience: application.experience || undefined,
+      status: "pending",
+      createdAt: now,
+      updatedAt: now
+    };
+
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query(
+          `INSERT INTO student_applications (
+            id, studentId, studentName, studentEmail, appliedRole, sectionId, sectionName,
+            preferredDay, preferredTime, institutionName,
+            registrationNumber, cgpaOrSemester, motivation, experience, status,
+            reviewedBy, reviewNote, createdAt, updatedAt
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            fullApp.id,
+            fullApp.studentId,
+            fullApp.studentName,
+            fullApp.studentEmail,
+            fullApp.appliedRole,
+            fullApp.sectionId || null,
+            fullApp.sectionName || null,
+            fullApp.preferredDay || null,
+            fullApp.preferredTime || null,
+            fullApp.institutionName || null,
+            fullApp.registrationNumber || null,
+            fullApp.cgpaOrSemester || null,
+            fullApp.motivation,
+            fullApp.experience || null,
+            fullApp.status,
+            null,
+            null,
+            fullApp.createdAt,
+            fullApp.updatedAt
+          ]
+        );
+      }
+    );
+
+    const roleLabel = fullApp.appliedRole === "section_leader" ? "Section Leader" : "Learner";
+    await this.logActivity({
+      type: "account",
+      action: `Student Applied as ${roleLabel}`,
+      details: `${fullApp.studentName} (${fullApp.studentEmail}) submitted an application for ${roleLabel}${fullApp.institutionName ? ` from ${fullApp.institutionName}` : ""}${fullApp.preferredDay && fullApp.preferredTime ? ` (${fullApp.preferredDay}, ${fullApp.preferredTime})` : ""}.`,
+      userEmail: fullApp.studentEmail,
+      userRole: "student",
+      severity: "info"
+    });
+
+    return fullApp;
+  },
+
+  async withdrawStudentApplication(id: string, studentId: string): Promise<void> {
+    if (!id || !studentId) return;
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query(
+          "DELETE FROM student_applications WHERE id = ? AND studentId = ? AND status = 'pending'",
+          [id, studentId]
+        );
+      }
+    );
+  },
+
+  async getRoleApplications(
+    filters?: { requesterId?: string; studentId?: string },
+    _forceRefresh?: boolean
+  ): Promise<RoleApplication[]> {
+    return runWithFailover(
+      async () => [],
+      async () => {
+        let sql = `SELECT id, studentId, studentName, studentEmail, appliedRole, sectionId, sectionName,
+                          preferredDay, preferredTime, institutionName,
+                          motivation, experience, status, reviewedBy, reviewNote, createdAt, updatedAt
+                   FROM student_applications`;
+        const params: any[] = [];
+        if (filters?.studentId) {
+          sql += " WHERE studentId = ?";
+          params.push(filters.studentId);
+        }
+        sql += " ORDER BY createdAt DESC";
+        const rows = await d1Query(sql, params);
+        const mapped = rows.map(mapRoleApplication);
+
+        // If requester is a professor (non-admin), scope applications to their assigned sections if any
+        if (filters?.requesterId && !filters?.studentId) {
+          try {
+            const requester = await this.getUser(filters.requesterId);
+            if (requester && requester.role === "professor") {
+              const profSections = new Set([
+                ...(requester.assignedSections || []).map(s => s.trim().toLowerCase()),
+                ...(requester.sections || []).map(s => s.trim().toLowerCase())
+              ]);
+              if (profSections.size > 0) {
+                return mapped.filter(
+                  app =>
+                    !app.sectionId && !app.sectionName
+                      ? true
+                      : (app.sectionId && profSections.has(app.sectionId.trim().toLowerCase())) ||
+                        (app.sectionName && profSections.has(app.sectionName.trim().toLowerCase()))
+                );
+              }
+            }
+          } catch {
+            // ignore lookup error and return mapped list
+          }
+        }
+        return mapped;
+      },
+      []
+    );
+  },
+
+  async reviewRoleApplication(
+    id: string,
+    params: {
+      status: "approved" | "rejected" | "pending";
+      reviewerId: string;
+      reviewedBy: string;
+      reviewerNote?: string;
+      sectionName?: string;
+    }
+  ): Promise<RoleApplication & { emailNotification?: { sent: boolean; recipient?: string; error?: string } }> {
+    const now = Date.now();
+    const cleanedSection = params.sectionName !== undefined ? params.sectionName.trim() : undefined;
+    await writeWithSync(
+      async () => {},
+      async () => {
+        if (cleanedSection !== undefined) {
+          await d1Query(
+            `UPDATE student_applications
+             SET status = ?, reviewedBy = ?, reviewNote = ?, sectionName = ?, sectionId = ?, updatedAt = ?
+             WHERE id = ?`,
+            [
+              params.status,
+              params.reviewedBy,
+              params.reviewerNote || null,
+              cleanedSection || null,
+              cleanedSection || null,
+              now,
+              id
+            ]
+          );
+        } else {
+          await d1Query(
+            `UPDATE student_applications
+             SET status = ?, reviewedBy = ?, reviewNote = ?, updatedAt = ?
+             WHERE id = ?`,
+            [params.status, params.reviewedBy, params.reviewerNote || null, now, id]
+          );
+        }
+      }
+    );
+
+    const rows = await d1Query(
+      `SELECT id, studentId, studentName, studentEmail, appliedRole, sectionId, sectionName,
+              preferredDay, preferredTime, institutionName,
+              motivation, experience, status, reviewedBy, reviewNote, createdAt, updatedAt
+       FROM student_applications
+       WHERE id = ?`,
+      [id]
+    );
+
+    const updatedApp: RoleApplication =
+      rows && rows.length > 0
+        ? mapRoleApplication(rows[0])
+        : {
+            id,
+            studentId: "",
+            studentName: "Student",
+            studentEmail: "",
+            appliedRole: "learner",
+            motivation: "",
+            status: params.status,
+            reviewedBy: params.reviewedBy,
+            reviewerNote: params.reviewerNote,
+            createdAt: now,
+            updatedAt: now
+          };
+
+    // If approved with a section, enroll the student in that section on their user profile as well
+    if (params.status === "approved" && updatedApp.sectionName && updatedApp.studentId) {
+      try {
+        const studentProfile = await this.getUser(updatedApp.studentId, true);
+        if (studentProfile) {
+          const existingSections = Array.isArray(studentProfile.sections) ? studentProfile.sections : [];
+          if (!existingSections.some(s => s.trim().toLowerCase() === updatedApp.sectionName!.trim().toLowerCase())) {
+            await this.saveUser({
+              ...studentProfile,
+              sections: [...existingSections, updatedApp.sectionName.trim()]
+            });
+          }
+        }
+      } catch (enrollErr) {
+        console.warn("Could not sync assigned section to user profile:", enrollErr);
+      }
+    }
+
+    let emailNotification: { sent: boolean; recipient?: string; error?: string } | undefined = undefined;
+    if ((params.status === "approved" || params.status === "rejected") && updatedApp.studentEmail) {
+      try {
+        const emailRes = await this.sendApplicationDecisionEmail({
+          toEmail: updatedApp.studentEmail,
+          toName: updatedApp.studentName,
+          appliedRole: updatedApp.appliedRole,
+          decision: params.status,
+          preferredDay: updatedApp.preferredDay,
+          preferredTime: updatedApp.preferredTime,
+          institutionName: updatedApp.institutionName,
+          reviewerNote: params.reviewerNote || updatedApp.reviewerNote,
+          reviewedBy: params.reviewedBy,
+          reviewedAt: now,
+          applicationId: updatedApp.id,
+          meetingUrl: params.status === "approved" ? buildSectionMeetingUrl(updatedApp.preferredDay, updatedApp.preferredTime) : undefined,
+          sectionName: updatedApp.sectionName
+        });
+        emailNotification = {
+          sent: emailRes.success,
+          recipient: updatedApp.studentEmail,
+          error: emailRes.error
+        };
+      } catch (emailErr: any) {
+        emailNotification = {
+          sent: false,
+          recipient: updatedApp.studentEmail,
+          error: emailErr?.message || "Brevo email dispatch failed"
+        };
+      }
+    }
+
+    await this.logActivity({
+      type: "account",
+      action: `Role Application ${params.status.toUpperCase()}`,
+      details: `${updatedApp.studentName} (${updatedApp.studentEmail}) application for ${updatedApp.appliedRole === "section_leader" ? "Section Leader" : "Learner"} marked as ${params.status} by ${params.reviewedBy}.${emailNotification ? (emailNotification.sent ? ` [Brevo notification sent to ${updatedApp.studentEmail}]` : ` [Brevo email failed: ${emailNotification.error}]`) : ""}`,
+      userEmail: params.reviewedBy,
+      severity: params.status === "rejected" ? "warning" : "info"
+    });
+
+    return {
+      ...updatedApp,
+      emailNotification
+    };
+  },
+
+  async getProgramWorkspaceConfig(): Promise<ProgramWorkspaceConfig> {
+    return runWithFailover(
+      async () => DEFAULT_PROGRAM_WORKSPACE_CONFIG,
+      async () => {
+        const rows = await d1Query("SELECT value, updatedAt, updatedBy FROM app_settings WHERE key = 'program_workspace_config'");
+        if (rows && rows.length > 0 && rows[0].value) {
+          try {
+            const parsed = JSON.parse(rows[0].value);
+            return {
+              programTitle: parsed.programTitle || DEFAULT_PROGRAM_WORKSPACE_CONFIG.programTitle,
+              programSubtitle: parsed.programSubtitle || DEFAULT_PROGRAM_WORKSPACE_CONFIG.programSubtitle,
+              weeks: Array.isArray(parsed.weeks) && parsed.weeks.length > 0 ? parsed.weeks : DEFAULT_PROGRAM_WORKSPACE_CONFIG.weeks,
+              meeting: {
+                ...DEFAULT_PROGRAM_WORKSPACE_CONFIG.meeting,
+                ...(parsed.meeting || {})
+              },
+              sectionMeetingLinks: parsed.sectionMeetingLinks || {},
+              updatedAt: rows[0].updatedAt ? Number(rows[0].updatedAt) : undefined,
+              updatedBy: rows[0].updatedBy ? String(rows[0].updatedBy) : undefined
+            };
+          } catch {
+            // fallback to defaults
+          }
+        }
+        return DEFAULT_PROGRAM_WORKSPACE_CONFIG;
+      },
+      DEFAULT_PROGRAM_WORKSPACE_CONFIG
+    );
+  },
+
+  async saveProgramWorkspaceConfig(config: ProgramWorkspaceConfig, updatedBy?: string): Promise<ProgramWorkspaceConfig> {
+    const now = Date.now();
+    const payload: ProgramWorkspaceConfig = {
+      ...config,
+      updatedAt: now,
+      updatedBy: updatedBy || config.updatedBy || "Admin"
+    };
+
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query(
+          "INSERT OR REPLACE INTO app_settings (key, value, updatedAt, updatedBy) VALUES (?, ?, ?, ?)",
+          ["program_workspace_config", JSON.stringify(payload), now, payload.updatedBy]
+        );
+      }
+    );
+
+    return payload;
+  },
+
+  async getApprovedSectionMates(
+    currentApp: StudentApplication | RoleApplication
+  ): Promise<{
+    mates: SectionMate[];
+    allApproved: SectionMate[];
+    matchBasis: "section" | "schedule" | "cohort";
+    cohortLabel: string;
+  }> {
+    return runWithFailover<{
+      mates: SectionMate[];
+      allApproved: SectionMate[];
+      matchBasis: "section" | "schedule" | "cohort";
+      cohortLabel: string;
+    }>(
+      async () => ({
+        mates: [],
+        allApproved: [],
+        matchBasis: "cohort" as const,
+        cohortLabel: "Approved Cohort"
+      }),
+      async () => {
+        const rows = await d1Query(
+          `SELECT id, studentId, studentName, studentEmail, appliedRole, sectionId, sectionName,
+                  preferredDay, preferredTime, institutionName
+           FROM student_applications
+           WHERE status = 'approved'
+           ORDER BY createdAt ASC`
+        );
+
+        const allApproved: SectionMate[] = (rows || []).map((row: any) => ({
+          id: String(row.id),
+          studentId: String(row.studentId || ""),
+          name: String(row.studentName || row.studentEmail || "Member"),
+          email: String(row.studentEmail || ""),
+          appliedRole: row.appliedRole === "section_leader" ? "section_leader" : "learner",
+          institutionName: row.institutionName ? String(row.institutionName) : undefined,
+          preferredDay: row.preferredDay ? String(row.preferredDay) : undefined,
+          preferredTime: row.preferredTime ? String(row.preferredTime) : undefined,
+          sectionName: row.sectionName ? String(row.sectionName) : (row.sectionId ? String(row.sectionId) : undefined),
+          isCurrentUser: String(row.studentId) === currentApp.studentId
+        }));
+
+        const targetSection = (currentApp.sectionName || currentApp.sectionId || "").trim().toLowerCase();
+        const targetDay = (currentApp.preferredDay || "").trim().toLowerCase();
+        const targetTime = (currentApp.preferredTime || "").trim().toLowerCase();
+
+        let mates: SectionMate[] = [];
+        let matchBasis: "section" | "schedule" | "cohort" = "cohort";
+        let cohortLabel = "Approved Program Cohort";
+
+        if (targetSection) {
+          mates = allApproved.filter(m => (m.sectionName || "").trim().toLowerCase() === targetSection);
+          matchBasis = "section";
+          cohortLabel = currentApp.sectionName || currentApp.sectionId || "Assigned Section";
+        } else if (targetDay && targetTime) {
+          mates = allApproved.filter(
+            m =>
+              !m.sectionName &&
+              (m.preferredDay || "").trim().toLowerCase() === targetDay &&
+              (m.preferredTime || "").trim().toLowerCase() === targetTime
+          );
+          if (mates.length > 0) {
+            matchBasis = "schedule";
+            cohortLabel = `${currentApp.preferredDay} • ${currentApp.preferredTime}`;
+          }
+        }
+
+        if (mates.length === 0) {
+          mates = allApproved;
+          matchBasis = "cohort";
+          cohortLabel = "Approved Program Cohort";
+        }
+
+        const sortMates = (list: SectionMate[]) =>
+          [...list].sort((a, b) => {
+            if (a.appliedRole !== b.appliedRole) {
+              return a.appliedRole === "section_leader" ? -1 : 1;
+            }
+            return a.name.localeCompare(b.name);
+          });
+
+        return {
+          mates: sortMates(mates),
+          allApproved: sortMates(allApproved),
+          matchBasis,
+          cohortLabel
+        };
+      },
+      {
+        mates: [],
+        allApproved: [],
+        matchBasis: "cohort" as const,
+        cohortLabel: "Approved Cohort"
+      }
+    );
+  },
+
+  async getSectionAttendance(
+    sectionKey: string,
+    studentId?: string
+  ): Promise<SectionAttendanceRecord[]> {
+    const cleanKey = sectionKey.trim().toLowerCase();
+    return runWithFailover<SectionAttendanceRecord[]>(
+      async () => [],
+      async () => {
+        const sql = studentId
+          ? `SELECT * FROM section_attendance WHERE sectionKey = ? OR studentId = ? ORDER BY sessionDate DESC, updatedAt DESC`
+          : `SELECT * FROM section_attendance WHERE sectionKey = ? ORDER BY sessionDate DESC, studentName ASC`;
+        const params = studentId ? [cleanKey, studentId] : [cleanKey];
+        const rows = await d1Query(sql, params);
+        return (rows || []).map((row: any): SectionAttendanceRecord => ({
+          id: String(row.id),
+          sectionKey: String(row.sectionKey || cleanKey),
+          sectionName: row.sectionName ? String(row.sectionName) : undefined,
+          sessionDate: String(row.sessionDate || ""),
+          weekNumber: row.weekNumber !== null && row.weekNumber !== undefined ? Number(row.weekNumber) : undefined,
+          sessionTitle: row.sessionTitle ? String(row.sessionTitle) : undefined,
+          studentId: String(row.studentId || ""),
+          studentName: String(row.studentName || ""),
+          studentEmail: String(row.studentEmail || ""),
+          status: (row.status as AttendanceStatus) || "present",
+          note: row.note ? String(row.note) : undefined,
+          markedById: String(row.markedById || ""),
+          markedByName: row.markedByName ? String(row.markedByName) : undefined,
+          createdAt: Number(row.createdAt || Date.now()),
+          updatedAt: Number(row.updatedAt || Date.now())
+        }));
+      },
+      []
+    );
+  },
+
+  async saveSectionAttendanceBatch(
+    entries: Array<{
+      sectionKey: string;
+      sectionName?: string;
+      sessionDate: string;
+      weekNumber?: number;
+      sessionTitle?: string;
+      studentId: string;
+      studentName: string;
+      studentEmail: string;
+      status: AttendanceStatus;
+      note?: string;
+      markedById: string;
+      markedByName?: string;
+    }>
+  ): Promise<SectionAttendanceRecord[]> {
+    if (entries.length === 0) return [];
+    const now = Date.now();
+    const savedRecords: SectionAttendanceRecord[] = entries.map((entry) => {
+      const cleanKey = entry.sectionKey.trim().toLowerCase();
+      const wk = entry.weekNumber ?? 0;
+      const safeStudentKey = (entry.studentId || entry.studentEmail).trim();
+      const id = `${cleanKey}__${entry.sessionDate}__w${wk}__${safeStudentKey}`;
+      return {
+        id,
+        sectionKey: cleanKey,
+        sectionName: entry.sectionName,
+        sessionDate: entry.sessionDate,
+        weekNumber: entry.weekNumber,
+        sessionTitle: entry.sessionTitle,
+        studentId: entry.studentId,
+        studentName: entry.studentName,
+        studentEmail: entry.studentEmail,
+        status: entry.status,
+        note: entry.note?.trim() || undefined,
+        markedById: entry.markedById,
+        markedByName: entry.markedByName,
+        createdAt: now,
+        updatedAt: now
+      };
+    });
+
+    await writeWithSync(
+      async () => {},
+      async () => {
+        for (const rec of savedRecords) {
+          await d1Query(
+            `INSERT OR REPLACE INTO section_attendance
+             (id, sectionKey, sectionName, sessionDate, weekNumber, sessionTitle, studentId, studentName, studentEmail, status, note, markedById, markedByName, createdAt, updatedAt)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              rec.id,
+              rec.sectionKey,
+              rec.sectionName || null,
+              rec.sessionDate,
+              rec.weekNumber ?? null,
+              rec.sessionTitle || null,
+              rec.studentId,
+              rec.studentName,
+              rec.studentEmail,
+              rec.status,
+              rec.note || null,
+              rec.markedById,
+              rec.markedByName || null,
+              rec.createdAt,
+              rec.updatedAt
+            ]
+          );
+        }
+      }
+    );
+
+    return savedRecords;
+  },
+
   invalidateUsersCache,
   invalidateSectionsCache
+};
+
+export function resolveAttendanceSectionKey(
+  app: Pick<StudentApplication, "sectionName" | "sectionId" | "preferredDay" | "preferredTime">,
+  cohortLabel?: string,
+  effectiveDay?: string,
+  effectiveTime?: string
+): string {
+  const sec = (app.sectionName || app.sectionId || "").trim().toLowerCase();
+  if (sec) return `section:${sec}`;
+  const day = (effectiveDay || app.preferredDay || "").trim().toLowerCase();
+  const time = (effectiveTime || app.preferredTime || "").trim().toLowerCase();
+  if (day && time) return `slot:${day}|${time}`;
+  return `cohort:${(cohortLabel || "default").trim().toLowerCase()}`;
+}
+
+export function buildSectionMeetingUrl(preferredDay?: string, preferredTime?: string): string {
+  const base = "https://meet.jit.si/uet-lahore-python";
+  const daySlug = (preferredDay || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  let timeSlug = "";
+  const rawTime = (preferredTime || "").trim();
+  if (rawTime) {
+    const startPart = rawTime.split(/–|-|to/i)[0]?.trim() || rawTime;
+    const match12h = startPart.match(/^(\d{1,2}):(\d{2})\s*(am|pm)$/i);
+    if (match12h) {
+      const hour = String(parseInt(match12h[1], 10));
+      const minute = match12h[2] === "00" ? "" : match12h[2];
+      const meridiem = match12h[3].toLowerCase();
+      timeSlug = `${hour}${minute}${meridiem}`;
+    } else {
+      timeSlug = startPart
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+    }
+  }
+
+  const parts = [base, daySlug, timeSlug].filter(Boolean);
+  return parts.length > 1 ? parts.join("-") : `${base}-session`;
+}
+
+export const DEFAULT_PROGRAM_WORKSPACE_CONFIG: ProgramWorkspaceConfig = {
+  programTitle: "6-Week Python & Problem Solving Program",
+  programSubtitle: "Structured weekly curriculum, section collaboration, and live interactive sessions.",
+  meeting: {
+    platform: "Jitsi Meet",
+    meetingUrl: "https://meet.jit.si/uet-lahore-python-session",
+    meetingId: "Dynamic by Day & Time",
+    passcode: "",
+    hostName: "Assigned Section Leader & Faculty Coordinator",
+    scheduleNote: "Join 5 minutes before your scheduled section day and time."
+  },
+  sectionMeetingLinks: {},
+  weeks: [
+    {
+      week: 1,
+      title: "Python Foundations & Problem Solving Setup",
+      summary: "Variables, primitive types, console I/O, arithmetic expressions, and writing clean first scripts.",
+      topics: [
+        "Environment setup, syntax rules, and debugging basics",
+        "Variables, data types (int, float, str, bool)",
+        "Input/output formatting and basic expressions"
+      ],
+      deliverable: "Week 1 Diagnostic Practice & Warmup Exercises"
+    },
+    {
+      week: 2,
+      title: "Control Flow & Conditional Logic",
+      summary: "Mastering branching, boolean algebra, loops, and iterative problem decomposition.",
+      topics: [
+        "if / elif / else decision trees and truthiness",
+        "for loops, while loops, range(), break & continue",
+        "Pattern building and loop invariants"
+      ],
+      deliverable: "Control Flow Lab & Section Discussion"
+    },
+    {
+      week: 3,
+      title: "Functions, Scope & Modular Design",
+      summary: "Breaking complex problems into reusable functions with clear parameters and return values.",
+      topics: [
+        "Defining functions, arguments, defaults, and return values",
+        "Local vs global variable scope",
+        "Writing clean modular code and unit checks"
+      ],
+      deliverable: "Modular Utility Toolkit Assignment"
+    },
+    {
+      week: 4,
+      title: "Data Structures: Lists, Tuples, Sets & Dictionaries",
+      summary: "Selecting and manipulating Python's core collections for efficient data processing.",
+      topics: [
+        "Lists, slicing, list comprehensions, and sorting",
+        "Dictionaries, frequency maps, and key-value lookups",
+        "Sets, tuples, and choosing the right structure"
+      ],
+      deliverable: "Data Processing Mini-Challenge"
+    },
+    {
+      week: 5,
+      title: "Strings, File Handling & Error Resilience",
+      summary: "Parsing real-world text data, reading/writing files safely, and handling exceptions.",
+      topics: [
+        "String parsing, splitting, formatting, and validation",
+        "Reading & writing CSV/text files with context managers",
+        "try / except blocks and defensive programming"
+      ],
+      deliverable: "File-Based Data Analyzer Lab"
+    },
+    {
+      week: 6,
+      title: "Capstone Project & Final Section Showcase",
+      summary: "Integrating everything learned into a complete end-to-end project reviewed with your section.",
+      topics: [
+        "Designing and structuring a complete Python CLI/utility project",
+        "Peer code review with your Section Leader and section mates",
+        "Final showcase presentation and assessment check"
+      ],
+      deliverable: "Capstone Project Presentation & Final Evaluation"
+    }
+  ]
 };
 
 export function getDynamicAccessCode(quizId: string, deployedAt?: number, _currentTime?: number): string {

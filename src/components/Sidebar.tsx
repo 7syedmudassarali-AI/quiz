@@ -20,7 +20,8 @@ import {
   BookOpen,
   Download,
   Loader2,
-  Check
+  Check,
+  UserPlus
 } from "lucide-react";
 import { UserProfile, NavTab } from "../types";
 import { auth } from "../lib/firebase";
@@ -52,6 +53,25 @@ export default function Sidebar({
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   const [wordExportSuccess, setWordExportSuccess] = useState(false);
   const [pdfExportSuccess, setPdfExportSuccess] = useState(false);
+  const [hasApprovedApplication, setHasApprovedApplication] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (user.role === "student") {
+      api.getStudentApplications(user.uid)
+        .then((apps) => {
+          if (active) {
+            setHasApprovedApplication(apps.some((a) => a.status === "approved"));
+          }
+        })
+        .catch(() => {});
+    } else {
+      setHasApprovedApplication(false);
+    }
+    return () => {
+      active = false;
+    };
+  }, [user.uid, user.role, currentTab]);
 
   const handleQuickDownloadPDF = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -105,6 +125,15 @@ export default function Sidebar({
       label: "Gradebook & Analytics",
       description: "My grades & performance analytics",
       icon: Award,
+      roles: ["student"]
+    },
+    {
+      id: "apply",
+      label: hasApprovedApplication ? "Course & Section" : "Apply",
+      description: hasApprovedApplication
+        ? "Outline, section mates & online meeting"
+        : "Apply as Section Leader or Learner",
+      icon: hasApprovedApplication ? BookOpen : UserPlus,
       roles: ["student"]
     },
     {
