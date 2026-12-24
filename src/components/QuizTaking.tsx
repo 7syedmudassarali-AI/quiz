@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { api, calculateEarnedQuizScore } from "../lib/api";
+import { api, calculateEarnedQuizScore, getRealViolations } from "../lib/api";
 import { offlineStorage } from "../lib/offlineStorage";
 import { UserProfile, Quiz, Submission } from "../types";
 import { audioActivityDetector, AudioMonitoringState } from "../lib/audioMonitoring";
@@ -389,7 +389,8 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
       // Calculate actual earned score & total quiz marks using the standard scoring engine
       const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, answersRef.current);
-      const score = earnedScore;
+      const hasViolation = getRealViolations(violationsRef.current).length > 0;
+      const score = hasViolation ? 0 : earnedScore;
 
       setCalculatedScore({ score, total: totalMarks });
 
@@ -822,6 +823,11 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
                        {currentQuestion.type === 'code' ? 'Algorithmic Sequence' : currentQuestion.type === 'mcq' ? 'Selective Choice' : 'Analytical Text Response'}
                     </span>
                     <span className="text-neutral-500 text-[9px] font-bold uppercase tracking-[0.2em]">Step {currentQuestionIndex + 1} • {quiz.questions.length}</span>
+                    {currentQuestion.clo && (
+                      <span className="px-2.5 py-1 bg-indigo-500/15 text-indigo-300 text-[9px] font-bold rounded-full border border-indigo-500/30 uppercase tracking-widest font-mono">
+                        {currentQuestion.clo}
+                      </span>
+                    )}
                     <span className="px-2.5 py-1 bg-white/10 text-white text-[9px] font-bold rounded-full border border-white/20 uppercase tracking-widest ml-auto font-mono">
                        {currentQuestion.type === 'mcq' ? '1 Mark' : `${currentQuestion.marks ?? 2} Marks`}
                     </span>

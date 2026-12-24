@@ -31,6 +31,7 @@ export interface Question {
   language?: string; // For code (e.g., 'javascript', 'python', 'cpp')
   imageUrl?: string; // Optional illustration image
   marks?: number; // Maximum marks/points for this question
+  clo?: string; // Assigned Course Learning Outcome (e.g., "CLO 1")
 }
 
 export type QuizStatus = "draft" | "scheduled" | "deploying" | "active" | "on_hold" | "recovering" | "completed" | "cancelled";
@@ -56,6 +57,7 @@ export interface Quiz {
   sectionAverages?: Record<string, number>; // Section-wise average points
   enableAudioMonitoring?: boolean; // Anti-cheating: browser-side audio/voice activity detection
   allowVirtualMachine?: boolean; // SEB policy: whether execution inside a Virtual Machine is permitted (default false)
+  clos?: string[]; // Course Learning Outcomes (e.g., ["CLO 1", "CLO 2", "CLO 3"])
 }
 
 export interface Submission {
@@ -144,131 +146,5 @@ export interface BroadcastNotification {
   expiresAt?: number;
 }
 
-export type ApplicationRoleType = "section_leader" | "learner";
-export type ApplicationStatus = "pending" | "approved" | "rejected";
-
-export interface StudentApplication {
-  id: string;
-  studentId: string;
-  studentName: string;
-  studentEmail: string;
-  appliedRole: ApplicationRoleType;
-  sectionId?: string;
-  sectionName?: string;
-  preferredDay?: string;
-  preferredTime?: string;
-  institutionName?: string;
-  registrationNumber?: string;
-  cgpaOrSemester?: string;
-  motivation: string;
-  experience?: string;
-  status: ApplicationStatus;
-  reviewedBy?: string;
-  reviewNote?: string;
-  createdAt: number;
-  updatedAt: number;
-}
-
-export interface RoleApplication {
-  id: string;
-  studentId: string;
-  studentName: string;
-  studentEmail: string;
-  appliedRole: ApplicationRoleType;
-  sectionId?: string;
-  sectionName?: string;
-  preferredDay?: string;
-  preferredTime?: string;
-  institutionName?: string;
-  motivation: string;
-  experience?: string;
-  status: ApplicationStatus;
-  reviewedBy?: string;
-  reviewerNote?: string;
-  createdAt: number;
-  updatedAt: number;
-}
-
-export type PythonApplicationPosition = "learner" | "section_leader";
-export type PythonApplicationStatus = "pending" | "accepted" | "rejected";
-
-export interface PythonClassApplication {
-  id: string;
-  position: PythonApplicationPosition;
-  fullName: string;
-  email: string;
-  phone: string;
-  department: string;
-  rollNumber?: string;
-  experienceLevel: string;
-  preferredSchedule: string;
-  motivation: string;
-  priorExperience?: string;
-  portfolioUrl?: string;
-  committed: boolean;
-  status: PythonApplicationStatus;
-  createdAt: number;
-}
-
-export interface ProgramWeekModule {
-  week: number;
-  title: string;
-  summary: string;
-  topics: string[];
-  deliverable?: string;
-}
-
-export interface ProgramMeetingConfig {
-  platform: string;
-  meetingUrl: string;
-  meetingId?: string;
-  passcode?: string;
-  hostName?: string;
-  scheduleNote?: string;
-}
-
-export interface ProgramWorkspaceConfig {
-  programTitle: string;
-  programSubtitle: string;
-  weeks: ProgramWeekModule[];
-  meeting: ProgramMeetingConfig;
-  sectionMeetingLinks?: Record<string, string>;
-  updatedAt?: number;
-  updatedBy?: string;
-}
-
-export interface SectionMate {
-  id: string;
-  studentId: string;
-  name: string;
-  email: string;
-  appliedRole: ApplicationRoleType;
-  institutionName?: string;
-  preferredDay?: string;
-  preferredTime?: string;
-  sectionName?: string;
-  isCurrentUser?: boolean;
-}
-
-export type AttendanceStatus = "present" | "absent" | "late" | "excused";
-
-export interface SectionAttendanceRecord {
-  id: string;
-  sectionKey: string;
-  sectionName?: string;
-  sessionDate: string; // YYYY-MM-DD
-  weekNumber?: number;
-  sessionTitle?: string;
-  studentId: string;
-  studentName: string;
-  studentEmail: string;
-  status: AttendanceStatus;
-  note?: string;
-  markedById: string;
-  markedByName?: string;
-  createdAt: number;
-  updatedAt: number;
-}
-
-export type NavTab = "overview" | "gradebook" | "apply" | "applications" | "accounts" | "access" | "logs" | "monthly-records" | "complaints" | "average-cheating" | "faqs";
+export type NavTab = "overview" | "gradebook" | "accounts" | "access" | "logs" | "monthly-records" | "complaints" | "average-cheating" | "faqs";
 

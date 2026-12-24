@@ -19,8 +19,6 @@ import ComplaintsView from "./components/ComplaintsView";
 import AverageCheatingView from "./components/AverageCheatingView";
 import FaqsView from "./components/FaqsView";
 import GradebookView from "./components/GradebookView";
-import ApplyView from "./components/ApplyView";
-import ApplicationsReviewView from "./components/ApplicationsReviewView";
 import ProfessorDash from "./components/ProfessorDash";
 import StudentDash from "./components/StudentDash";
 import QuizTaking from "./components/QuizTaking";
@@ -132,10 +130,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (user && user.role !== "student" && (currentTab === "gradebook" || currentTab === "apply")) {
-      setCurrentTab("overview");
-    }
-    if (user && currentTab === "applications") {
+    if (user && user.role !== "student" && currentTab === "gradebook") {
       setCurrentTab("overview");
     }
     if (user && user.role !== "admin" && (currentTab === "accounts" || currentTab === "monthly-records" || currentTab === "access" || currentTab === "logs")) {
@@ -247,7 +242,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.2 }}
-                className="w-full px-3.5 py-4 sm:px-6 sm:py-6 md:p-8 lg:p-10 overflow-x-hidden min-h-[calc(100vh-4rem)] sm:min-h-[calc(100vh-5rem)]"
+                className="relative w-full px-3.5 py-4 sm:px-6 sm:py-6 md:p-8 lg:p-10 overflow-x-hidden min-h-[calc(100vh-4rem)] sm:min-h-[calc(100vh-5rem)]"
               >
                 <div className="max-w-7xl mx-auto">
                   {currentTab === "overview" && (
@@ -262,14 +257,6 @@ export default function App() {
 
                   {currentTab === "gradebook" && user.role === "student" && (
                     <GradebookView currentUser={user} onNavigateTab={setCurrentTab} />
-                  )}
-
-                  {currentTab === "apply" && user.role === "student" && (
-                    <ApplyView currentUser={user} onNavigateTab={setCurrentTab} />
-                  )}
-
-                  {currentTab === "applications" && (user.role === "admin" || user.role === "professor") && (
-                    <ApplicationsReviewView currentUser={user} />
                   )}
 
                   {currentTab === "accounts" && user.role === "admin" && (

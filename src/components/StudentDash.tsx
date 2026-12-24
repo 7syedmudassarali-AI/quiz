@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { api, getDynamicAccessCode, calculateEarnedQuizScore } from "../lib/api";
+import { api, getDynamicAccessCode, calculateEarnedQuizScore, getRealViolations } from "../lib/api";
 import { offlineStorage } from "../lib/offlineStorage";
-import { UserProfile, Quiz, Section, Submission, NavTab, StudentApplication } from "../types";
+import { UserProfile, Quiz, Section, Submission, NavTab } from "../types";
 import { 
   Clock, 
   FileText, 
@@ -16,9 +16,7 @@ import {
   Wifi,
   WifiOff,
   RefreshCw,
-  ArrowRight,
-  UserPlus,
-  BookOpen
+  ArrowRight
 } from "lucide-react";
 import { motion } from "motion/react";
 
@@ -54,7 +52,6 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
   }>({ syncing: false, message: null, type: null });
   const [currentTime] = useState(Date.now());
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [approvedApplication, setApprovedApplication] = useState<StudentApplication | null>(null);
   const userRef = useRef(user);
   userRef.current = user;
 
@@ -76,7 +73,13 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
       // Only recalculate client-side if the quiz object has actual, un-sanitized questions (with options or answers)
       const hasRealQuestions = quiz && Array.isArray(quiz.questions) && quiz.questions.some(q => (q.options && q.options.length > 0) || q.correctAnswer);
 
-      if (hasRealQuestions && s.gradedScore === undefined) {
+      const hasViolation = getRealViolations(s.violations).length > 0;
+      if (hasViolation && s.gradedScore === undefined) {
+        resolvedScore = 0;
+        if (s.score !== 0) {
+          api.saveSubmission({ ...s, score: 0, totalMCQs: resolvedTotal }).catch(() => {});
+        }
+      } else if (hasRealQuestions && s.gradedScore === undefined) {
         const { score: earnedScore, totalMarks } = calculateEarnedQuizScore(quiz, s.answers);
         if (totalMarks > 0) {
           resolvedScore = earnedScore;
@@ -153,14 +156,11 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
   const loadStudentData = async (forceRefresh = false) => {
     setIsRefreshing(true);
     try {
-      const [qData, sList, subData, myApps] = await Promise.all([
+      const [qData, sList, subData] = await Promise.all([
         api.getAvailableQuizzesForStudent(userRef.current.sections, forceRefresh),
         api.getSections(forceRefresh),
-        api.getSubmissions({ studentId: user.uid }, forceRefresh),
-        api.getStudentApplications(user.uid).catch(() => [] as StudentApplication[])
+        api.getSubmissions({ studentId: user.uid }, forceRefresh)
       ]);
-      const approved = myApps.find(a => a.status === "approved") || null;
-      setApprovedApplication(approved);
 
       let uList: UserProfile[] = [];
       try {
@@ -455,22 +455,6 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
           <p className="text-neutral-500 font-mono text-[10px] uppercase tracking-[0.2em] font-bold">Select an assessment protocol to begin</p>
         </div>
         <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
-          {onNavigateTab && (
-            <button
-              type="button"
-              id="btn-student-dash-apply"
-              onClick={() => onNavigateTab("apply")}
-              className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-neutral-200 border border-white rounded-xl text-black text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-lg"
-              title={approvedApplication ? "Open Course Outline, Section Mates & Online Meeting" : "Apply as a Section Leader or Learner"}
-            >
-              {approvedApplication ? (
-                <BookOpen className="w-3.5 h-3.5 text-black" />
-              ) : (
-                <UserPlus className="w-3.5 h-3.5 text-black" />
-              )}
-              <span>{approvedApplication ? "My Course & Section" : "Apply"}</span>
-            </button>
-          )}
           <button
             onClick={() => loadStudentData(true)}
             disabled={isRefreshing}
@@ -482,41 +466,6 @@ export default function StudentDash({ user, onStartQuiz, onNavigateTab }: Props)
           </button>
         </div>
       </div>
-
-      {approvedApplication && onNavigateTab && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-6 rounded-3xl bg-neutral-950 border border-emerald-500/35 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl"
-        >
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
-                <CheckCircle2 className="w-3 h-3" />
-                Application Approved
-              </span>
-              <span className="text-xs font-mono text-neutral-400">
-                {approvedApplication.appliedRole === "section_leader" ? "Section Leader" : "Learner"}
-                {approvedApplication.sectionName ? ` • ${approvedApplication.sectionName}` : ""}
-              </span>
-            </div>
-            <h3 className="text-lg font-bold text-white tracking-tight">
-              Your Course Outline, Section Mates &amp; Online Meeting Are Ready
-            </h3>
-            <p className="text-xs text-neutral-400">
-              Open your program workspace to view weekly modules, connect with your section mates, and join your live online meeting.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab("apply")}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer shrink-0 shadow-lg"
-          >
-            <span>Open Course Workspace</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </motion.div>
-      )}
 
       <div className="space-y-6">
         <div className="flex items-center justify-between mb-4 border-b border-neutral-800 pb-3">

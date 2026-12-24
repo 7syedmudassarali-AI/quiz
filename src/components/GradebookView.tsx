@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { UserProfile, Quiz, Section, Submission, NavTab } from "../types";
-import { api, calculateEarnedQuizScore } from "../lib/api";
+import { api, calculateEarnedQuizScore, getRealViolations } from "../lib/api";
 import { 
   Award, 
   Search, 
@@ -34,6 +34,8 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
     gradedScore?: number;
     gradedFeedback?: string;
     submittedAt?: number;
+    hasViolation?: boolean;
+    violationCount?: number;
   }>>({});
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [allSubmissions, setAllSubmissions] = useState<Submission[]>([]);
@@ -61,6 +63,15 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
 
       const quizMap = new Map(quizData.map(q => [q.id, q]));
       const ensureRestoredScore = (s: Submission): Submission => {
+        const realViolations = getRealViolations(s.violations);
+        if (realViolations.length > 0 && s.gradedScore === undefined) {
+          if (s.score !== 0) {
+            const updated = { ...s, score: 0 };
+            api.saveSubmission(updated).catch(() => {});
+            return updated;
+          }
+          return s;
+        }
         if ((s.score === undefined || s.score === null) && s.gradedScore === undefined) {
           const quiz = quizMap.get(s.quizId);
           if (quiz && Array.isArray(quiz.questions) && quiz.questions.length > 0 && s.answers && Object.keys(s.answers).length > 0) {
@@ -90,13 +101,17 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
 
         const subMap: Record<string, any> = {};
         validStudentSubs.forEach((sub: Submission) => {
+          const realViolations = getRealViolations(sub.violations);
+          const hasViolation = realViolations.length > 0;
           subMap[sub.quizId] = {
             submitted: true,
-            score: sub.score,
+            score: hasViolation && sub.gradedScore === undefined ? 0 : sub.score,
             total: sub.total || sub.totalMCQs,
             gradedScore: sub.gradedScore,
             gradedFeedback: sub.gradedFeedback,
-            submittedAt: sub.submittedAt
+            submittedAt: sub.submittedAt,
+            hasViolation,
+            violationCount: realViolations.length
           };
         });
         setSubmissions(subMap);
@@ -167,9 +182,10 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
     if (relevantSubs.length === 0) return 0;
 
     const sum = relevantSubs.reduce((acc, sub) => {
+      const hasRealViolation = getRealViolations(sub.violations).length > 0;
       const s = sub.gradedScore !== undefined && sub.gradedScore !== null 
         ? sub.gradedScore 
-        : (sub.score !== undefined && sub.score !== null ? sub.score : 0);
+        : (hasRealViolation ? 0 : (sub.score !== undefined && sub.score !== null ? sub.score : 0));
       return acc + s;
     }, 0);
 
@@ -201,7 +217,9 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
 
     // Sub-filter
     if (filterType === "above_avg") {
-      const userMark = subData?.gradedScore !== undefined ? subData.gradedScore : (subData?.score || 0);
+      const userMark = subData?.gradedScore !== undefined
+        ? subData.gradedScore
+        : (subData?.hasViolation ? 0 : (subData?.score || 0));
       const avg = calculateSectionAverage(quiz);
       if (userMark < avg) return false;
     }
@@ -222,7 +240,9 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
   eligibleQuizzes.forEach(quiz => {
     const sub = submissions[quiz.id];
     if (!sub) return;
-    const userMark = sub.gradedScore !== undefined ? sub.gradedScore : (sub.score || 0);
+    const userMark = sub.gradedScore !== undefined
+      ? sub.gradedScore
+      : (sub.hasViolation ? 0 : (sub.score || 0));
     const totalPossible = sub.total || quiz.questions.reduce((acc, q) => acc + (q.type === 'mcq' ? 1 : (q.marks ?? 2)), 0);
     
     totalScoreSum += userMark;
@@ -450,7 +470,10 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
           <AnimatePresence>
             {filteredQuizzes.map((quiz) => {
               const subData = submissions[quiz.id];
-              const userMark = subData?.gradedScore !== undefined ? subData.gradedScore : (subData?.score !== undefined ? subData.score : 0);
+              const isPenalized = Boolean(subData?.hasViolation && subData.gradedScore === undefined);
+              const userMark = subData?.gradedScore !== undefined
+                ? subData.gradedScore
+                : (isPenalized ? 0 : (subData?.score !== undefined ? subData.score : 0));
               const totalPossible = subData?.total || quiz.questions.reduce((acc, q) => acc + (q.type === 'mcq' ? 1 : (q.marks ?? 2)), 0);
               const sectionAvg = calculateSectionAverage(quiz);
               const profName = getProfessorName(quiz.professorId);
@@ -477,7 +500,12 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
                           {quiz.isActive ? "Active Run" : "Concluded"}
                         </span>
 
-                        {subData?.gradedScore !== undefined ? (
+                        {isPenalized ? (
+                          <span className="text-[9px] font-mono font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded inline-flex items-center gap-1">
+                            <AlertCircle className="w-2.5 h-2.5" />
+                            Violation ({subData?.violationCount || 1})
+                          </span>
+                        ) : subData?.gradedScore !== undefined ? (
                           <span className="text-[9px] font-mono font-bold text-white bg-white/10 border border-white/20 px-2 py-0.5 rounded">
                             Evaluated
                           </span>
@@ -515,27 +543,37 @@ export default function GradebookView({ currentUser, onNavigateTab }: Props) {
                     </div>
 
                     {/* Score Bar & Metrics */}
-                    <div className="bg-black rounded-xl p-4 border border-neutral-800 space-y-3">
+                    <div className={`bg-black rounded-xl p-4 border space-y-3 ${isPenalized ? "border-rose-500/30" : "border-neutral-800"}`}>
                       <div className="flex items-end justify-between">
                         <div>
                           <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 font-mono block">
                             Final Grade
                           </span>
-                          <span className="text-2xl font-black text-white font-mono">
+                          <span className={`text-2xl font-black font-mono ${isPenalized ? "text-rose-400" : "text-white"}`}>
                             {userMark} <span className="text-sm font-semibold text-neutral-600">/ {totalPossible}</span>
                           </span>
                         </div>
                         <div className="text-right">
-                          <span className="text-xs font-black font-mono px-2 py-0.5 rounded bg-white/10 text-white border border-white/20">
+                          <span className={`text-xs font-black font-mono px-2 py-0.5 rounded border ${
+                            isPenalized
+                              ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
+                              : "bg-white/10 text-white border-white/20"
+                          }`}>
                             {scorePct.toFixed(0)}%
                           </span>
                         </div>
                       </div>
 
+                      {isPenalized && (
+                        <p className="text-[11px] text-rose-300/90 leading-snug">
+                          Marks set to 0 due to {subData?.violationCount || 1} violation{(subData?.violationCount || 1) === 1 ? "" : "s"} during this quiz.
+                        </p>
+                      )}
+
                       {/* Visual Progress Bar */}
                       <div className="w-full bg-neutral-800 rounded-full h-1.5 overflow-hidden">
                         <div 
-                          className="h-full rounded-full transition-all duration-500 bg-white"
+                          className={`h-full rounded-full transition-all duration-500 ${isPenalized ? "bg-rose-500" : "bg-white"}`}
                           style={{ width: `${Math.min(100, Math.max(0, scorePct))}%` }}
                         />
                       </div>

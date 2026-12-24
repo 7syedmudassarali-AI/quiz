@@ -3,7 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import Database from "better-sqlite3";
 import path from "path";
-import { sendBrevoResolutionEmail, sendBrevoMonthlyReportEmail, sendBrevoComplaintSubmittedEmail, sendBrevoApplicationDecisionEmail } from "./email.js";
+import { sendBrevoResolutionEmail, sendBrevoMonthlyReportEmail, sendBrevoComplaintSubmittedEmail } from "./email.js";
 import { sendSystemeWelcomeEmail, checkSystemeStatus } from "./systeme.js";
 
 dotenv.config({ override: true });
@@ -258,62 +258,7 @@ const tables = [
   `CREATE INDEX IF NOT EXISTS idx_submissions_quizId ON submissions(quizId)`,
   `CREATE INDEX IF NOT EXISTS idx_submissions_studentId ON submissions(studentId)`,
   `CREATE INDEX IF NOT EXISTS idx_submissions_professorId ON submissions(professorId)`,
-  `CREATE INDEX IF NOT EXISTS idx_academic_sections_createdAt ON academic_sections(createdAt DESC)`,
-  `CREATE TABLE IF NOT EXISTS student_applications (
-    id TEXT PRIMARY KEY,
-    studentId TEXT,
-    studentName TEXT,
-    studentEmail TEXT,
-    appliedRole TEXT,
-    sectionId TEXT,
-    sectionName TEXT,
-    registrationNumber TEXT,
-    cgpaOrSemester TEXT,
-    motivation TEXT,
-    experience TEXT,
-    status TEXT,
-    reviewedBy TEXT,
-    reviewNote TEXT,
-    preferredDay TEXT,
-    preferredTime TEXT,
-    institutionName TEXT,
-    createdAt INTEGER,
-    updatedAt INTEGER
-  )`,
-  `CREATE TABLE IF NOT EXISTS python_class_applications (
-    id TEXT PRIMARY KEY,
-    position TEXT NOT NULL,
-    fullName TEXT NOT NULL,
-    email TEXT NOT NULL,
-    phone TEXT NOT NULL,
-    department TEXT NOT NULL,
-    rollNumber TEXT,
-    experienceLevel TEXT NOT NULL,
-    preferredSchedule TEXT NOT NULL,
-    motivation TEXT NOT NULL,
-    priorExperience TEXT,
-    portfolioUrl TEXT,
-    committed INTEGER NOT NULL DEFAULT 1,
-    status TEXT NOT NULL DEFAULT 'pending',
-    createdAt INTEGER NOT NULL
-  )`,
-  `CREATE TABLE IF NOT EXISTS section_attendance (
-    id TEXT PRIMARY KEY,
-    sectionKey TEXT NOT NULL,
-    sectionName TEXT,
-    sessionDate TEXT NOT NULL,
-    weekNumber INTEGER,
-    sessionTitle TEXT,
-    studentId TEXT NOT NULL,
-    studentName TEXT NOT NULL,
-    studentEmail TEXT NOT NULL,
-    status TEXT NOT NULL,
-    note TEXT,
-    markedById TEXT NOT NULL,
-    markedByName TEXT,
-    createdAt INTEGER NOT NULL,
-    updatedAt INTEGER NOT NULL
-  )`
+  `CREATE INDEX IF NOT EXISTS idx_academic_sections_createdAt ON academic_sections(createdAt DESC)`
 ];
 
 
@@ -451,14 +396,6 @@ function ensureLocalFallbackSchema() {
       } catch {
         // ignore if column does not exist yet
       }
-    }
-    try {
-      db.exec(`CREATE INDEX IF NOT EXISTS idx_applications_student_created ON student_applications(studentId, createdAt DESC)`);
-      db.exec(`CREATE INDEX IF NOT EXISTS idx_applications_role_status ON student_applications(appliedRole, status, createdAt DESC)`);
-      db.exec(`CREATE INDEX IF NOT EXISTS idx_attendance_section_date ON section_attendance(sectionKey, sessionDate DESC)`);
-      db.exec(`CREATE INDEX IF NOT EXISTS idx_attendance_student ON section_attendance(studentId, sessionDate DESC)`);
-    } catch {
-      // ignore
     }
   } catch (err) {
     console.warn("ensureLocalFallbackSchema warning:", err);
@@ -960,55 +897,6 @@ app.post(["/api/brevo/send-complaint-submission", "/api/send-complaint-submissio
   }
 });
 
-// --- Brevo Application Accept / Reject Notification Proxy ---
-app.post("/api/brevo/send-application-decision", async (req, res) => {
-  try {
-    const {
-      toEmail,
-      toName,
-      appliedRole,
-      decision,
-      preferredDay,
-      preferredTime,
-      institutionName,
-      reviewerNote,
-      reviewedBy,
-      reviewedAt,
-      applicationId,
-      meetingUrl,
-      sectionName
-    } = req.body;
-
-    if (!toEmail) {
-      return res.status(400).json({ success: false, error: "Applicant email is required" });
-    }
-    if (decision !== "approved" && decision !== "rejected") {
-      return res.status(400).json({ success: false, error: "Decision must be 'approved' or 'rejected'" });
-    }
-
-    const emailResult = await sendBrevoApplicationDecisionEmail({
-      toEmail,
-      toName: toName || "Applicant",
-      appliedRole: appliedRole || "learner",
-      decision,
-      preferredDay,
-      preferredTime,
-      institutionName,
-      reviewerNote,
-      reviewedBy,
-      reviewedAt: reviewedAt || Date.now(),
-      applicationId,
-      meetingUrl,
-      sectionName
-    });
-
-    res.json({ success: true, ...emailResult });
-  } catch (err: any) {
-    console.error("Error sending Brevo application decision email:", err);
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
 // --- Systeme.io Welcome Email Services (Isolated from Brevo) ---
 app.get("/api/systeme/status", async (req, res) => {
   try {
@@ -1041,137 +929,6 @@ app.post("/api/systeme/send-welcome-email", async (req, res) => {
   }
 });
 
-// --- Python Class Applications Routes ---
-app.get("/api/python-applications", async (_req, res) => {
-  try {
-    if (!isInitialized) {
-      await initD1Tables();
-    }
-    const result = await queryD1(
-      `SELECT id, position, fullName, email, phone, department, rollNumber, experienceLevel,
-              preferredSchedule, motivation, priorExperience, portfolioUrl, committed, status, createdAt
-       FROM python_class_applications
-       ORDER BY createdAt DESC`
-    );
-    const applications = (result.results || []).map((row: any) => ({
-      ...row,
-      committed: row.committed === 1 || row.committed === true
-    }));
-    res.json({ success: true, applications });
-  } catch (err: any) {
-    console.error("Error fetching python applications:", err);
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.post("/api/python-applications", async (req, res) => {
-  try {
-    if (!isInitialized) {
-      await initD1Tables();
-    }
-    const {
-      position,
-      fullName,
-      email,
-      phone,
-      department,
-      rollNumber,
-      experienceLevel,
-      preferredSchedule,
-      motivation,
-      priorExperience,
-      portfolioUrl,
-      committed
-    } = req.body || {};
-
-    if (!position || !fullName || !email || !phone || !department || !preferredSchedule || !motivation) {
-      return res.status(400).json({ success: false, error: "Missing required application fields." });
-    }
-
-    const id = `py_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const createdAt = Date.now();
-
-    await queryD1(
-      `INSERT INTO python_class_applications (
-        id, position, fullName, email, phone, department, rollNumber, experienceLevel,
-        preferredSchedule, motivation, priorExperience, portfolioUrl, committed, status, createdAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        position,
-        fullName,
-        email,
-        phone,
-        department,
-        rollNumber || null,
-        experienceLevel || "Complete Beginner",
-        preferredSchedule,
-        motivation,
-        priorExperience || null,
-        portfolioUrl || null,
-        committed === false ? 0 : 1,
-        "pending",
-        createdAt
-      ]
-    );
-
-    res.json({
-      success: true,
-      application: {
-        id,
-        position,
-        fullName,
-        email,
-        phone,
-        department,
-        rollNumber: rollNumber || "",
-        experienceLevel: experienceLevel || "Complete Beginner",
-        preferredSchedule,
-        motivation,
-        priorExperience: priorExperience || "",
-        portfolioUrl: portfolioUrl || "",
-        committed: committed !== false,
-        status: "pending",
-        createdAt
-      }
-    });
-  } catch (err: any) {
-    console.error("Error creating python application:", err);
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.patch("/api/python-applications/:id", async (req, res) => {
-  try {
-    if (!isInitialized) {
-      await initD1Tables();
-    }
-    const { id } = req.params;
-    const { status } = req.body || {};
-    if (!["pending", "accepted", "rejected"].includes(status)) {
-      return res.status(400).json({ success: false, error: "Invalid status value." });
-    }
-    await queryD1("UPDATE python_class_applications SET status = ? WHERE id = ?", [status, id]);
-    res.json({ success: true });
-  } catch (err: any) {
-    console.error("Error updating python application:", err);
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.delete("/api/python-applications/:id", async (req, res) => {
-  try {
-    if (!isInitialized) {
-      await initD1Tables();
-    }
-    const { id } = req.params;
-    await queryD1("DELETE FROM python_class_applications WHERE id = ?", [id]);
-    res.json({ success: true });
-  } catch (err: any) {
-    console.error("Error deleting python application:", err);
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
 
 
 
