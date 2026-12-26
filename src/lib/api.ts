@@ -13,7 +13,8 @@ import {
   BroadcastNotification, 
   NotificationAudience, 
   NotificationSeverity,
-  QuizStatus
+  QuizStatus,
+  ProctoringPhotos
 } from "../types";
 import { offlineStorage } from "./offlineStorage";
 
@@ -260,11 +261,18 @@ function mapQuiz(row: any): Quiz {
 }
 
 function mapSubmission(row: any): Submission {
-  let answersObj = {};
+  let answersObj: Record<string, any> = {};
   if (typeof row.answers === "string") {
     try { answersObj = JSON.parse(row.answers); } catch (e) { answersObj = {}; }
   } else if (row.answers && typeof row.answers === "object") {
-    answersObj = row.answers;
+    answersObj = { ...row.answers };
+  }
+
+  let proctoringPhotos: ProctoringPhotos | undefined = undefined;
+  if (answersObj && typeof answersObj === "object" && answersObj.__proctoringPhotos) {
+    proctoringPhotos = answersObj.__proctoringPhotos as ProctoringPhotos;
+    const { __proctoringPhotos, ...cleanAnswers } = answersObj;
+    answersObj = cleanAnswers;
   }
 
   let violationsList: any[] = [];
@@ -286,7 +294,8 @@ function mapSubmission(row: any): Submission {
     totalMCQs: row.totalMCQs !== null && row.totalMCQs !== undefined && row.totalMCQs !== "" ? Number(row.totalMCQs) : undefined,
     gradedScore: row.gradedScore !== null && row.gradedScore !== undefined && row.gradedScore !== "" ? Number(row.gradedScore) : undefined,
     gradedFeedback: row.gradedFeedback || undefined,
-    violations: violationsList
+    violations: violationsList,
+    ...(proctoringPhotos ? { proctoringPhotos } : {})
   };
 }
 
@@ -830,6 +839,10 @@ export const api = {
     await writeWithSync(
       async () => {},
       async () => {
+        const answersPayload: Record<string, any> = { ...(submission.answers || {}) };
+        if (submission.proctoringPhotos && (submission.proctoringPhotos.startPhoto || submission.proctoringPhotos.submitPhoto)) {
+          answersPayload.__proctoringPhotos = submission.proctoringPhotos;
+        }
         await d1Query(
           "INSERT OR REPLACE INTO submissions (id, quizId, professorId, studentId, studentEmail, answers, submittedAt, score, totalMCQs, gradedScore, gradedFeedback, violations) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           [
@@ -838,7 +851,7 @@ export const api = {
             submission.professorId,
             submission.studentId,
             submission.studentEmail,
-            JSON.stringify(submission.answers || {}),
+            JSON.stringify(answersPayload),
             submission.submittedAt,
             submission.score !== undefined ? submission.score : null,
             submission.totalMCQs !== undefined ? submission.totalMCQs : null,

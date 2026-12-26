@@ -13,11 +13,12 @@ import firebaseConfig from "../../firebase-applet-config.json";
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope("https://www.googleapis.com/auth/drive.file");
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const db = initializeFirestore(app, {
     ignoreUndefinedProperties: true
-}, firebaseConfig.firestoreDatabaseId || undefined);
+}, (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId || undefined);
 
 // Utility for creating users without logging out the current admin
 export const getSecondaryAuth = () => {

@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { api, calculateEarnedQuizScore, getRealViolations } from "../lib/api";
 import { offlineStorage } from "../lib/offlineStorage";
-import { UserProfile, Quiz, Submission } from "../types";
+import { UserProfile, Quiz, Submission, ProctoringPhotos } from "../types";
 import { audioActivityDetector, AudioMonitoringState } from "../lib/audioMonitoring";
+import { captureWebcamPhoto } from "../lib/cameraCapture";
+import { getDriveAccessToken, uploadQuizPhotoToDrive } from "../lib/googleDrive";
 import { 
   Loader2, 
   Clock, 
@@ -17,7 +19,8 @@ import {
   CloudUpload,
   Mic,
   MicOff,
-  Volume2
+  Volume2,
+  Camera
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -99,6 +102,17 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
   const [isStartingWithAudio, setIsStartingWithAudio] = useState(false);
   const [globalAudioAllowed, setGlobalAudioAllowed] = useState<boolean>(true);
   const lastAudioActivityLogRef = useRef<number>(0);
+
+  // Verification Photo Capture State (Start & Submit -> Saved + Google Drive Upload)
+  const proctoringPhotosRef = useRef<ProctoringPhotos>({});
+  const startDriveUploadPromiseRef = useRef<Promise<void> | null>(null);
+  const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
+  const [cameraNotice, setCameraNotice] = useState<string | null>(null);
+  const [photoSummary, setPhotoSummary] = useState<{
+    startCaptured: boolean;
+    submitCaptured: boolean;
+    driveSavedCount: number;
+  } | null>(null);
 
   // Audio monitoring is active only when enabled on the quiz AND available globally
   const isAudioMonitoringRequired = quiz?.enableAudioMonitoring === true && globalAudioAllowed;
@@ -392,6 +406,59 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       // Immediately stop audio monitoring and release microphone hardware tracks
       audioActivityDetector.stop();
 
+      // Wait briefly if start photo Drive upload is still finishing
+      if (startDriveUploadPromiseRef.current) {
+        await Promise.race([
+          startDriveUploadPromiseRef.current.catch(() => {}),
+          new Promise((resolve) => setTimeout(resolve, 4000))
+        ]);
+      }
+
+      // Capture student submission verification photo
+      setIsCapturingPhoto(true);
+      const submitCapture = await captureWebcamPhoto();
+      setIsCapturingPhoto(false);
+
+      if (submitCapture.ok && submitCapture.dataUrl) {
+        proctoringPhotosRef.current = {
+          ...proctoringPhotosRef.current,
+          submitPhoto: {
+            dataUrl: submitCapture.dataUrl,
+            capturedAt: submitCapture.capturedAt || Date.now()
+          }
+        };
+
+        // Upload immediately to Google Drive if user has an active Drive token in memory
+        if (navigator.onLine && getDriveAccessToken() && quiz) {
+          try {
+            const uploaded = await uploadQuizPhotoToDrive({
+              dataUrl: submitCapture.dataUrl,
+              quizTitle: quiz.title,
+              quizId: quiz.id,
+              studentEmail: user.email,
+              stage: "SUBMIT",
+              capturedAt: submitCapture.capturedAt
+            });
+            proctoringPhotosRef.current.submitPhoto = {
+              ...proctoringPhotosRef.current.submitPhoto,
+              driveFileId: uploaded.fileId,
+              driveWebViewLink: uploaded.webViewLink,
+              driveUploadedBy: uploaded.uploadedBy
+            };
+          } catch (driveErr) {
+            console.warn("Google Drive submit photo upload skipped:", driveErr);
+          }
+        }
+      } else {
+        proctoringPhotosRef.current = {
+          ...proctoringPhotosRef.current,
+          submitPhoto: {
+            capturedAt: Date.now(),
+            error: submitCapture.error || "Camera unavailable"
+          }
+        };
+      }
+
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
       }
@@ -402,6 +469,16 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       const score = hasViolation ? 0 : earnedScore;
 
       setCalculatedScore({ score, total: totalMarks });
+
+      const finalPhotos = { ...proctoringPhotosRef.current };
+      const driveSavedCount =
+        (finalPhotos.startPhoto?.driveFileId ? 1 : 0) +
+        (finalPhotos.submitPhoto?.driveFileId ? 1 : 0);
+      setPhotoSummary({
+        startCaptured: Boolean(finalPhotos.startPhoto?.dataUrl),
+        submitCaptured: Boolean(finalPhotos.submitPhoto?.dataUrl),
+        driveSavedCount
+      });
 
       const submissionId = `${quizId}_${user.uid}`;
       const submission: Submission = {
@@ -414,7 +491,8 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         submittedAt: Date.now(),
         violations: violationsRef.current,
         score,
-        totalMCQs: totalMarks
+        totalMCQs: totalMarks,
+        proctoringPhotos: finalPhotos
       };
 
       let savedOffline = false;
@@ -439,11 +517,65 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       console.error("Submission logic error:", err);
       setHasSubmitted(true);
     } finally {
+      setIsCapturingPhoto(false);
       setIsSubmitting(false);
     }
   };
 
   const startQuiz = async () => {
+    // Capture student start verification photo before entering lockdown fullscreen
+    setIsCapturingPhoto(true);
+    try {
+      const startCapture = await captureWebcamPhoto();
+      if (startCapture.ok && startCapture.dataUrl) {
+        proctoringPhotosRef.current = {
+          ...proctoringPhotosRef.current,
+          startPhoto: {
+            dataUrl: startCapture.dataUrl,
+            capturedAt: startCapture.capturedAt || Date.now()
+          }
+        };
+
+        // Upload start photo immediately to Google Drive if Drive access is active in memory
+        if (navigator.onLine && getDriveAccessToken() && quiz) {
+          startDriveUploadPromiseRef.current = uploadQuizPhotoToDrive({
+            dataUrl: startCapture.dataUrl,
+            quizTitle: quiz.title,
+            quizId: quiz.id,
+            studentEmail: user.email,
+            stage: "START",
+            capturedAt: startCapture.capturedAt
+          })
+            .then((uploaded) => {
+              proctoringPhotosRef.current = {
+                ...proctoringPhotosRef.current,
+                startPhoto: {
+                  ...proctoringPhotosRef.current.startPhoto,
+                  driveFileId: uploaded.fileId,
+                  driveWebViewLink: uploaded.webViewLink,
+                  driveUploadedBy: uploaded.uploadedBy
+                }
+              };
+            })
+            .catch((driveErr) => {
+              console.warn("Google Drive start photo upload skipped:", driveErr);
+            });
+        }
+      } else {
+        proctoringPhotosRef.current = {
+          ...proctoringPhotosRef.current,
+          startPhoto: {
+            capturedAt: Date.now(),
+            error: startCapture.error || "Camera unavailable"
+          }
+        };
+        setCameraNotice(`Start photo skipped: ${startCapture.error || "Camera permission unavailable."}`);
+        setTimeout(() => setCameraNotice(null), 6000);
+      }
+    } finally {
+      setIsCapturingPhoto(false);
+    }
+
     if (isAudioMonitoringRequired) {
       setIsStartingWithAudio(true);
       try {
@@ -584,6 +716,16 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
             </div>
           )}
 
+          {photoSummary && (
+            <div className="mb-8 p-4 bg-neutral-900/70 border border-neutral-800 rounded-2xl flex items-center justify-center gap-2.5 text-[11px] text-neutral-300 font-medium">
+              <Camera className="w-4 h-4 text-white shrink-0" />
+              <span>
+                Verification photos: Start {photoSummary.startCaptured ? "captured" : "skipped"} • Submit {photoSummary.submitCaptured ? "captured" : "skipped"}
+                {photoSummary.driveSavedCount > 0 ? ` • ${photoSummary.driveSavedCount} saved to Google Drive` : ""}
+              </span>
+            </div>
+          )}
+
           <button 
             onClick={handleFinish}
             className="w-full bg-white text-black font-bold py-5 rounded-2xl hover:bg-neutral-200 transition-all shadow-xl border border-white uppercase tracking-[0.2em] text-[11px] cursor-pointer"
@@ -641,12 +783,27 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
             </div>
           )}
 
+          <div className="mb-6 sm:mb-8 text-left bg-neutral-900 border border-neutral-700 p-5 rounded-2xl relative z-10 space-y-2">
+            <div className="flex items-center gap-2.5 text-white">
+              <Camera className="w-4 h-4 text-white shrink-0" />
+              <h4 className="text-xs font-bold uppercase tracking-wider">Photo Verification</h4>
+            </div>
+            <p className="text-xs text-neutral-200 leading-relaxed font-sans">
+              A webcam snapshot will be taken automatically when you <strong>start</strong> and when you <strong>submit</strong> this quiz for identity verification. Your camera turns off immediately after each snapshot.
+            </p>
+          </div>
+
           <button 
             onClick={startQuiz}
-            disabled={isStartingWithAudio}
+            disabled={isStartingWithAudio || isCapturingPhoto}
             className="w-full bg-white text-black font-bold py-4 sm:py-5 rounded-xl hover:bg-neutral-200 transition-all shadow-xl border border-white uppercase tracking-[0.2em] text-xs sm:text-sm relative z-10 cursor-pointer flex items-center justify-center gap-3 active:scale-[0.98] disabled:opacity-50"
           >
-            {isStartingWithAudio ? (
+            {isCapturingPhoto ? (
+              <>
+                <Loader2 className="w-5 h-5 text-black animate-spin" />
+                CAPTURING VERIFICATION PHOTO...
+              </>
+            ) : isStartingWithAudio ? (
               <>
                 <Loader2 className="w-5 h-5 text-black animate-spin" />
                 INITIALISING AUDIO MONITOR...
@@ -698,6 +855,22 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
             <div>
               <h4 className="text-[11px] font-bold text-white uppercase tracking-widest font-mono">Microphone Inactive</h4>
               <p className="text-xs text-neutral-300 font-medium mt-0.5 leading-relaxed">{micPermissionNotice}</p>
+            </div>
+          </motion.div>
+        )}
+        {cameraNotice && (
+          <motion.div
+            initial={{ opacity: 0, y: -50, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className="fixed top-24 left-1/2 -translate-x-1/2 z-50 bg-neutral-900 border border-neutral-700 px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-4 max-w-lg pointer-events-none"
+          >
+            <div className="bg-white/10 p-2.5 rounded-xl border border-white/20 text-white shrink-0">
+              <Camera className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h4 className="text-[11px] font-bold text-white uppercase tracking-widest font-mono">Camera Notice</h4>
+              <p className="text-xs text-neutral-300 font-medium mt-0.5 leading-relaxed">{cameraNotice}</p>
             </div>
           </motion.div>
         )}

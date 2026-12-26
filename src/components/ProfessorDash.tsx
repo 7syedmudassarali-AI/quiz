@@ -34,8 +34,19 @@ import {
   GraduationCap, 
   Layers, 
   Mic,
-  MicOff
+  MicOff,
+  Camera,
+  ExternalLink,
+  CloudUpload
 } from "lucide-react";
+import {
+  connectGoogleDrive,
+  DriveAuthError,
+  getDriveAccessToken,
+  getDriveConnectedEmail,
+  getDriveRootFolderUrl,
+  uploadQuizPhotoToDrive
+} from "../lib/googleDrive";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
 import {
@@ -111,6 +122,9 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
   const [isRefreshingData, setIsRefreshingData] = useState(false);
   const [quizPackageNotice, setQuizPackageNotice] = useState<string | null>(null);
   const [quizPackageError, setQuizPackageError] = useState<string | null>(null);
+  const [isSyncingDrivePhotos, setIsSyncingDrivePhotos] = useState(false);
+  const [syncingSubmissionId, setSyncingSubmissionId] = useState<string | null>(null);
+  const [driveSyncStatus, setDriveSyncStatus] = useState<{ text: string; type: "success" | "error" | "info"; folderUrl?: string } | null>(null);
   const [newQuiz, setNewQuiz] = useState<Partial<Quiz>>({
     title: "",
     description: "",
@@ -493,6 +507,181 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
     }, 1000);
     return () => clearInterval(timer);
   }, []);
+
+  const currentUserEmailLower = (user.email || "").trim().toLowerCase();
+
+  const ensureDriveToken = async (): Promise<{ accessToken: string; email: string }> => {
+    const existing = getDriveAccessToken();
+    const existingEmail = getDriveConnectedEmail() || currentUserEmailLower;
+    if (existing) {
+      return { accessToken: existing, email: existingEmail };
+    }
+    return await connectGoogleDrive();
+  };
+
+  const getTargetDriveEmail = (): string => {
+    return (getDriveConnectedEmail() || currentUserEmailLower).trim().toLowerCase();
+  };
+
+  const countUnsyncedPhotosForSub = (sub: Submission, targetEmail?: string): number => {
+    const p = sub.proctoringPhotos;
+    if (!p) return 0;
+    const ownerEmail = (targetEmail || getTargetDriveEmail()).trim().toLowerCase();
+    let count = 0;
+    if (p.startPhoto?.dataUrl && !(p.startPhoto.driveFileId && p.startPhoto.driveUploadedBy === ownerEmail)) {
+      count++;
+    }
+    if (p.submitPhoto?.dataUrl && !(p.submitPhoto.driveFileId && p.submitPhoto.driveUploadedBy === ownerEmail)) {
+      count++;
+    }
+    return count;
+  };
+
+  const syncSubmissionPhotosToDrive = async (
+    quizObj: Quiz,
+    sub: Submission,
+    accessToken: string,
+    targetEmail: string
+  ): Promise<{ updatedSub: Submission; uploadedCount: number; folderUrl?: string }> => {
+    const photos = { ...(sub.proctoringPhotos || {}) };
+    let uploadedCount = 0;
+    let folderUrl: string | undefined = undefined;
+    const ownerEmail = targetEmail.trim().toLowerCase();
+
+    if (photos.startPhoto?.dataUrl && !(photos.startPhoto.driveFileId && photos.startPhoto.driveUploadedBy === ownerEmail)) {
+      const uploaded = await uploadQuizPhotoToDrive({
+        dataUrl: photos.startPhoto.dataUrl,
+        quizTitle: quizObj.title,
+        quizId: quizObj.id,
+        studentEmail: sub.studentEmail || sub.studentId,
+        stage: "START",
+        capturedAt: photos.startPhoto.capturedAt,
+        accessToken
+      });
+      folderUrl = uploaded.folderUrl;
+      photos.startPhoto = {
+        ...photos.startPhoto,
+        driveFileId: uploaded.fileId,
+        driveWebViewLink: uploaded.webViewLink,
+        driveUploadedBy: uploaded.uploadedBy || ownerEmail
+      };
+      uploadedCount++;
+    }
+
+    if (photos.submitPhoto?.dataUrl && !(photos.submitPhoto.driveFileId && photos.submitPhoto.driveUploadedBy === ownerEmail)) {
+      const uploaded = await uploadQuizPhotoToDrive({
+        dataUrl: photos.submitPhoto.dataUrl,
+        quizTitle: quizObj.title,
+        quizId: quizObj.id,
+        studentEmail: sub.studentEmail || sub.studentId,
+        stage: "SUBMIT",
+        capturedAt: photos.submitPhoto.capturedAt,
+        accessToken
+      });
+      folderUrl = uploaded.folderUrl || folderUrl;
+      photos.submitPhoto = {
+        ...photos.submitPhoto,
+        driveFileId: uploaded.fileId,
+        driveWebViewLink: uploaded.webViewLink,
+        driveUploadedBy: uploaded.uploadedBy || ownerEmail
+      };
+      uploadedCount++;
+    }
+
+    const updatedSub: Submission = {
+      ...sub,
+      proctoringPhotos: photos
+    };
+
+    if (uploadedCount > 0) {
+      await api.saveSubmission(updatedSub);
+    }
+
+    return { updatedSub, uploadedCount, folderUrl };
+  };
+
+  const handleSyncSingleSubmissionPhotosToDrive = async (quizObj: Quiz, sub: Submission) => {
+    try {
+      setSyncingSubmissionId(sub.id);
+      setDriveSyncStatus(null);
+      const { accessToken, email: driveEmail } = await ensureDriveToken();
+      const { updatedSub, uploadedCount, folderUrl } = await syncSubmissionPhotosToDrive(quizObj, sub, accessToken, driveEmail);
+      setSubmissions(prev => prev.map(s => s.id === updatedSub.id ? updatedSub : s));
+      setAllSubmissions(prev => prev.map(s => s.id === updatedSub.id ? updatedSub : s));
+      setDriveSyncStatus({
+        text: uploadedCount > 0
+          ? `Saved ${uploadedCount} photo${uploadedCount > 1 ? "s" : ""} for ${sub.studentEmail} to Google Drive (${driveEmail}).`
+          : `Photos for ${sub.studentEmail} are already saved in Google Drive (${driveEmail}).`,
+        type: "success",
+        folderUrl: folderUrl || getDriveRootFolderUrl() || undefined
+      });
+    } catch (err: any) {
+      if (err?.code === "auth/popup-closed-by-user" || err?.code === "auth/cancelled-popup-request") {
+        return;
+      }
+      setDriveSyncStatus({
+        text: err instanceof DriveAuthError
+          ? err.message
+          : (err?.message || "Failed to save photos to Google Drive."),
+        type: "error"
+      });
+    } finally {
+      setSyncingSubmissionId(null);
+    }
+  };
+
+  const handleSyncAllQuizPhotosToDrive = async (quizObj: Quiz, subs: Submission[]) => {
+    try {
+      setIsSyncingDrivePhotos(true);
+      setDriveSyncStatus(null);
+      const { accessToken, email: driveEmail } = await ensureDriveToken();
+      const subsWithPending = subs.filter(s => countUnsyncedPhotosForSub(s, driveEmail) > 0);
+      if (subsWithPending.length === 0) {
+        setDriveSyncStatus({
+          text: `All captured photos for this quiz are already saved to Google Drive (${driveEmail}).`,
+          type: "info",
+          folderUrl: getDriveRootFolderUrl() || undefined
+        });
+        return;
+      }
+
+      let totalUploaded = 0;
+      let latestFolderUrl: string | undefined = undefined;
+      const updatedMap = new Map<string, Submission>();
+
+      for (const sub of subsWithPending) {
+        const { updatedSub, uploadedCount, folderUrl } = await syncSubmissionPhotosToDrive(quizObj, sub, accessToken, driveEmail);
+        totalUploaded += uploadedCount;
+        if (folderUrl) latestFolderUrl = folderUrl;
+        if (uploadedCount > 0) {
+          updatedMap.set(updatedSub.id, updatedSub);
+        }
+      }
+
+      if (updatedMap.size > 0) {
+        setSubmissions(prev => prev.map(s => updatedMap.get(s.id) || s));
+        setAllSubmissions(prev => prev.map(s => updatedMap.get(s.id) || s));
+      }
+
+      setDriveSyncStatus({
+        text: `Saved ${totalUploaded} verification photo${totalUploaded !== 1 ? "s" : ""} to Google Drive (${driveEmail}) inside "Quiz Verification Photos".`,
+        type: "success",
+        folderUrl: latestFolderUrl || getDriveRootFolderUrl() || undefined
+      });
+    } catch (err: any) {
+      if (err?.code === "auth/popup-closed-by-user" || err?.code === "auth/cancelled-popup-request") {
+        return;
+      }
+      setDriveSyncStatus({
+        text: err instanceof DriveAuthError
+          ? err.message
+          : (err?.message || "Failed to sync photos to Google Drive."),
+        type: "error"
+      });
+    } finally {
+      setIsSyncingDrivePhotos(false);
+    }
+  };
 
   const handleSaveQuiz = async () => {
     setError(null);
@@ -1996,7 +2185,40 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center gap-3 shrink-0 flex-wrap justify-end">
+                {(() => {
+                  const totalPendingPhotos = submissions.reduce((sum, s) => sum + countUnsyncedPhotosForSub(s), 0);
+                  const totalCapturedPhotos = submissions.reduce(
+                    (sum, s) => sum + (s.proctoringPhotos?.startPhoto?.dataUrl ? 1 : 0) + (s.proctoringPhotos?.submitPhoto?.dataUrl ? 1 : 0),
+                    0
+                  );
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => handleSyncAllQuizPhotosToDrive(selectedQuiz, submissions)}
+                      disabled={loadingSubmissions || isSyncingDrivePhotos || totalCapturedPhotos === 0}
+                      className="flex items-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:bg-slate-900 disabled:text-slate-600 disabled:border-slate-800 disabled:cursor-not-allowed text-white border border-slate-700 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap"
+                      title={
+                        totalCapturedPhotos === 0
+                          ? "No verification photos captured yet"
+                          : "Save all captured start & submit student photos into your Google Drive folder"
+                      }
+                    >
+                      {isSyncingDrivePhotos ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <CloudUpload className="w-4 h-4" />
+                      )}
+                      <span>
+                        {isSyncingDrivePhotos
+                          ? "Saving to Drive..."
+                          : totalPendingPhotos > 0
+                            ? `Save Photos to Drive (${totalPendingPhotos})`
+                            : "Photos in Drive"}
+                      </span>
+                    </button>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={() => handleDownloadQuestionsAnswersXlsx(selectedQuiz, submissions)}
@@ -2016,13 +2238,50 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                   <span>Download XLSX</span>
                 </button>
                 <button 
-                  onClick={() => setSelectedQuiz(null)}
+                  onClick={() => {
+                    setDriveSyncStatus(null);
+                    setSelectedQuiz(null);
+                  }}
                   className="p-3 text-slate-500 hover:bg-slate-800 rounded-full transition-colors cursor-pointer"
                 >
                   <X className="w-6 h-6" />
                 </button>
               </div>
             </div>
+
+            {driveSyncStatus && (
+              <div
+                className={`mb-6 px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 ${
+                  driveSyncStatus.type === "success"
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                    : driveSyncStatus.type === "error"
+                      ? "bg-red-500/10 border-red-500/30 text-red-300"
+                      : "bg-slate-800/80 border-slate-700 text-slate-300"
+                }`}
+              >
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span>{driveSyncStatus.text}</span>
+                  {driveSyncStatus.folderUrl && (
+                    <a
+                      href={driveSyncStatus.folderUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 underline font-bold hover:opacity-80 whitespace-nowrap"
+                    >
+                      Open Folder in Drive
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDriveSyncStatus(null)}
+                  className="text-current opacity-70 hover:opacity-100 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
             {loadingSubmissions ? (
               <div className="flex flex-col items-center justify-center py-32 space-y-4">
@@ -2226,6 +2485,80 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                                 <div className="p-3.5 bg-white/5 border border-white/10 rounded-xl">
                                   <span className="text-[10px] font-bold text-white uppercase tracking-widest block mb-1">Academic Feedback</span>
                                   <p className="text-slate-300 text-xs italic leading-relaxed">"{sub.gradedFeedback}"</p>
+                                </div>
+                              )}
+
+                              {/* Verification Photos (Start & Submission) */}
+                              {(sub.proctoringPhotos?.startPhoto || sub.proctoringPhotos?.submitPhoto) && (
+                                <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-3">
+                                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                                    <div className="flex items-center gap-2">
+                                      <Camera className="w-4 h-4 text-white" />
+                                      <span className="text-[10px] font-bold text-white uppercase tracking-widest">
+                                        Verification Photos
+                                      </span>
+                                    </div>
+                                    {countUnsyncedPhotosForSub(sub) > 0 && (
+                                      <button
+                                        type="button"
+                                        disabled={syncingSubmissionId === sub.id}
+                                        onClick={() => handleSyncSingleSubmissionPhotosToDrive(selectedQuiz, sub)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-neutral-200 text-black rounded-lg text-[10px] font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                                      >
+                                        {syncingSubmissionId === sub.id ? (
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                        ) : (
+                                          <CloudUpload className="w-3 h-3" />
+                                        )}
+                                        Save to My Drive
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    {([
+                                      { label: "Start Photo", photo: sub.proctoringPhotos?.startPhoto },
+                                      { label: "Submission Photo", photo: sub.proctoringPhotos?.submitPhoto }
+                                    ]).map(({ label, photo }) => (
+                                      <div
+                                        key={label}
+                                        className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2"
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                                            {label}
+                                          </span>
+                                          {photo?.driveWebViewLink && (
+                                            <a
+                                              href={photo.driveWebViewLink}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-300 hover:text-indigo-200"
+                                            >
+                                              Open in Drive
+                                              <ExternalLink className="w-3 h-3" />
+                                            </a>
+                                          )}
+                                        </div>
+                                        {photo?.dataUrl ? (
+                                          <img
+                                            src={photo.dataUrl}
+                                            alt={`${label} for ${sub.studentEmail}`}
+                                            className="w-full h-44 object-cover rounded-lg border border-slate-800 bg-black"
+                                          />
+                                        ) : (
+                                          <div className="w-full h-44 rounded-lg border border-dashed border-slate-800 flex items-center justify-center text-[11px] text-slate-500 px-3 text-center">
+                                            {photo?.error || "No photo captured"}
+                                          </div>
+                                        )}
+                                        {photo?.capturedAt && (
+                                          <p className="text-[10px] font-mono text-slate-500">
+                                            {safeFormatDate(photo.capturedAt)}
+                                          </p>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
                                 </div>
                               )}
 

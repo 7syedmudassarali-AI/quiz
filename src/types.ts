@@ -64,6 +64,20 @@ export interface Quiz {
   clos?: string[]; // Course Learning Outcomes (e.g., ["CLO 1", "CLO 2", "CLO 3"])
 }
 
+export interface ProctoringPhotoMeta {
+  dataUrl?: string;
+  capturedAt?: number;
+  driveFileId?: string;
+  driveWebViewLink?: string;
+  driveUploadedBy?: string;
+  error?: string;
+}
+
+export interface ProctoringPhotos {
+  startPhoto?: ProctoringPhotoMeta;
+  submitPhoto?: ProctoringPhotoMeta;
+}
+
 export interface Submission {
   id: string;
   quizId: string;
@@ -81,6 +95,7 @@ export interface Submission {
     type: string;
     timestamp: number;
   }[];
+  proctoringPhotos?: ProctoringPhotos;
 }
 
 export type LogSeverity = "info" | "warning" | "error" | "security";

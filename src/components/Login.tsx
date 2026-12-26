@@ -5,9 +5,11 @@ import {
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   googleProvider,
+  GoogleAuthProvider,
   signInWithPopup
 } from "../lib/firebase";
 import { api } from "../lib/api";
+import { setDriveAccessToken } from "../lib/googleDrive";
 import { UserProfile } from "../types";
 import { motion, AnimatePresence } from "motion/react";
 import { Mail, Loader2, Lock, ArrowRight, AlertTriangle } from "lucide-react";
@@ -28,7 +30,11 @@ export default function Login() {
     try {
       setGoogleLoading(true);
       setError(null);
-      await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (credential?.accessToken) {
+        setDriveAccessToken(credential.accessToken, result.user?.email || null);
+      }
     } catch (err: any) {
       if (err.code === "auth/popup-closed-by-user" || err.code === "auth/cancelled-popup-request") {
         return;

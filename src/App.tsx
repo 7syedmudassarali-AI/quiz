@@ -7,6 +7,7 @@ import { useState, useEffect } from "react";
 import { auth } from "./lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { api, isSuperAdminEmail } from "./lib/api";
+import { clearDriveAccessToken } from "./lib/googleDrive";
 import { UserProfile, UserRole, NavTab } from "./types";
 import Login from "./components/Login";
 import Navbar from "./components/Navbar";
@@ -130,6 +131,7 @@ export default function App() {
         }
         setLoading(false);
       } else {
+        clearDriveAccessToken();
         setUser(null);
         setBlockedAccountEmail(null);
         setPendingRoleUser(null);
