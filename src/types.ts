@@ -9,6 +9,10 @@ export interface UserProfile {
   sections?: string[]; // Students now have multiple section IDs
   assignedSections?: string[]; // For professors (section IDs)
   allowedAdminUids?: string[]; // Admins who can manage this user
+  isBlocked?: boolean;
+  blockedAt?: number;
+  blockedBy?: string;
+  blockedReason?: string;
   createdAt?: number;
 }
 
@@ -128,6 +132,15 @@ export interface AccessPermissions {
   enableAudioMonitoring?: boolean; // System-wide audio proctoring permission
   updatedAt?: number;
   updatedBy?: string;
+}
+
+export interface BlockedUserRecord {
+  uid: string;
+  email: string;
+  displayName?: string;
+  blockedAt: number;
+  blockedBy: string;
+  reason?: string;
 }
 
 export type NotificationAudience = "all" | "student" | "professor";

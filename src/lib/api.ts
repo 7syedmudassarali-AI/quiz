@@ -9,12 +9,24 @@ import {
   Complaint, 
   ComplaintStatus, 
   AccessPermissions, 
+  BlockedUserRecord,
   BroadcastNotification, 
   NotificationAudience, 
   NotificationSeverity,
   QuizStatus
 } from "../types";
 import { offlineStorage } from "./offlineStorage";
+
+export const SUPER_ADMIN_EMAILS = [
+  "7syedmudassarali@gmail.com",
+  "syed.mudassaralishah13@gmail.com"
+];
+
+export function isSuperAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return SUPER_ADMIN_EMAILS.includes(normalized);
+}
 
 // --- Cloudflare D1 Integration ---
 
@@ -1493,12 +1505,13 @@ export const api = {
     return count;
   },
 
-  // --- Access Permissions & PDF Download Controls ---
+  // --- Access Permissions, Audio Monitoring & PDF Download Controls ---
   async getAccessPermissions(): Promise<AccessPermissions> {
     return runWithFailover(
       async () => ({
         allowProfessorAnswerKeyDownload: true,
-        allowProfessorReportPDFDownload: true
+        allowProfessorReportPDFDownload: true,
+        enableAudioMonitoring: true
       }),
       async () => {
         const rows = await d1Query("SELECT * FROM app_settings WHERE key = 'access_permissions'");
@@ -1508,6 +1521,7 @@ export const api = {
             return {
               allowProfessorAnswerKeyDownload: parsed.allowProfessorAnswerKeyDownload ?? true,
               allowProfessorReportPDFDownload: parsed.allowProfessorReportPDFDownload ?? true,
+              enableAudioMonitoring: parsed.enableAudioMonitoring ?? true,
               updatedAt: rows[0].updatedAt,
               updatedBy: rows[0].updatedBy
             };
@@ -1517,12 +1531,14 @@ export const api = {
         }
         return {
           allowProfessorAnswerKeyDownload: true,
-          allowProfessorReportPDFDownload: true
+          allowProfessorReportPDFDownload: true,
+          enableAudioMonitoring: true
         };
       },
       {
         allowProfessorAnswerKeyDownload: true,
-        allowProfessorReportPDFDownload: true
+        allowProfessorReportPDFDownload: true,
+        enableAudioMonitoring: true
       }
     );
   },
@@ -1549,13 +1565,117 @@ export const api = {
     await this.logActivity({
       type: "system",
       action: "Access Security Permissions Updated",
-      details: `Professor PDF downloads updated: Answer Key [${updated.allowProfessorAnswerKeyDownload ? "UNLOCKED" : "LOCKED"}], Student PDF Report [${updated.allowProfessorReportPDFDownload ? "UNLOCKED" : "LOCKED"}] by ${updated.updatedBy}`,
+      details: `Permissions updated: Answer Key [${updated.allowProfessorAnswerKeyDownload ? "UNLOCKED" : "LOCKED"}], Student PDF Report [${updated.allowProfessorReportPDFDownload ? "UNLOCKED" : "LOCKED"}], Audio Monitoring [${updated.enableAudioMonitoring !== false ? "AVAILABLE" : "UNAVAILABLE"}] by ${updated.updatedBy}`,
       userEmail: updatedBy,
       userRole: "admin",
       severity: "info"
     });
 
     return updated;
+  },
+
+  // --- Super Admin Account Blocking / Unblocking ---
+  async getBlockedUsers(): Promise<Record<string, BlockedUserRecord>> {
+    return runWithFailover(
+      async () => ({}),
+      async () => {
+        const rows = await d1Query("SELECT value FROM app_settings WHERE key = 'blocked_users'");
+        if (rows && rows.length > 0 && rows[0].value) {
+          try {
+            const parsed = JSON.parse(rows[0].value);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              return parsed as Record<string, BlockedUserRecord>;
+            }
+          } catch {
+            return {};
+          }
+        }
+        return {};
+      },
+      {}
+    );
+  },
+
+  async isUserBlocked(uid?: string, email?: string): Promise<boolean> {
+    const emailLower = (email || "").trim().toLowerCase();
+    if (isSuperAdminEmail(emailLower)) return false;
+
+    const blockedMap = await this.getBlockedUsers();
+    if (emailLower && blockedMap[emailLower]) {
+      return true;
+    }
+    if (uid) {
+      return (Object.values(blockedMap) as BlockedUserRecord[]).some(entry => entry && entry.uid === uid);
+    }
+    return false;
+  },
+
+  async setUserBlockedStatus(
+    target: { uid: string; email: string; displayName?: string },
+    blocked: boolean,
+    adminEmail: string,
+    reason?: string
+  ): Promise<Record<string, BlockedUserRecord>> {
+    const normalizedAdmin = (adminEmail || "").trim().toLowerCase();
+    if (!isSuperAdminEmail(normalizedAdmin)) {
+      throw new Error("Only the Super Administrator can block or unblock accounts.");
+    }
+
+    const emailLower = (target.email || "").trim().toLowerCase();
+    if (!emailLower) {
+      throw new Error("Target account email is required.");
+    }
+
+    if (blocked && (isSuperAdminEmail(emailLower) || emailLower === normalizedAdmin)) {
+      throw new Error("Super Administrator accounts cannot be blocked.");
+    }
+
+    const currentMap = await this.getBlockedUsers();
+    const nextMap: Record<string, BlockedUserRecord> = { ...currentMap };
+
+    if (blocked) {
+      nextMap[emailLower] = {
+        uid: target.uid || "",
+        email: emailLower,
+        displayName: target.displayName || undefined,
+        blockedAt: Date.now(),
+        blockedBy: normalizedAdmin,
+        reason: reason?.trim() || undefined
+      };
+    } else {
+      delete nextMap[emailLower];
+      if (target.uid) {
+        for (const [key, entry] of Object.entries(nextMap) as [string, BlockedUserRecord][]) {
+          if (entry && entry.uid === target.uid) {
+            delete nextMap[key];
+          }
+        }
+      }
+    }
+
+    const now = Date.now();
+    await writeWithSync(
+      async () => {},
+      async () => {
+        await d1Query(
+          "INSERT OR REPLACE INTO app_settings (key, value, updatedAt, updatedBy) VALUES (?, ?, ?, ?)",
+          ["blocked_users", JSON.stringify(nextMap), now, normalizedAdmin]
+        );
+      }
+    );
+
+    invalidateUsersCache(target.uid, emailLower);
+
+    await this.logActivity({
+      type: "account",
+      action: blocked ? "Account Blocked" : "Account Unblocked",
+      details: `${blocked ? "Blocked" : "Unblocked"} account ${emailLower}${reason?.trim() ? ` (Reason: ${reason.trim()})` : ""} by ${normalizedAdmin}`,
+      userEmail: normalizedAdmin,
+      userRole: "admin",
+      severity: blocked ? "security" : "info"
+    });
+
+    return nextMap;
   },
 
   // --- Role-Based Broadcast Login Notifications ---

@@ -640,6 +640,38 @@ app.post("/api/quiz/validate-start", async (req, res) => {
     if (!quizId || !studentId) {
       return res.status(400).json({ allowed: false, reason: "Missing quizId or studentId" });
     }
+
+    // Check if the requesting account is blocked by Super Administrator
+    try {
+      const [blockedRes, userCheckRes] = await Promise.all([
+        queryD1("SELECT value FROM app_settings WHERE key = 'blocked_users'"),
+        queryD1("SELECT uid, email, role FROM users WHERE uid = ?", [studentId])
+      ]);
+      const blockedRows = Array.isArray(blockedRes) ? blockedRes : (blockedRes?.results || []);
+      const userCheckRows = Array.isArray(userCheckRes) ? userCheckRes : (userCheckRes?.results || []);
+      const dbUser = userCheckRows?.[0];
+      const dbEmail = (dbUser?.email || "").trim().toLowerCase();
+      const isSuperAdmin =
+        dbEmail === "7syedmudassarali@gmail.com" ||
+        dbEmail === "syed.mudassaralishah13@gmail.com";
+
+      if (!isSuperAdmin && blockedRows && blockedRows.length > 0 && blockedRows[0]?.value) {
+        const blockedMap = JSON.parse(blockedRows[0].value);
+        if (blockedMap && typeof blockedMap === "object") {
+          const isEmailBlocked = Boolean(dbEmail && blockedMap[dbEmail]);
+          const isUidBlocked = Object.values(blockedMap).some((entry: any) => entry && entry.uid === studentId);
+          if (isEmailBlocked || isUidBlocked) {
+            return res.status(403).json({
+              allowed: false,
+              reason: "Your account has been blocked by the Super Administrator. Please contact your administrator."
+            });
+          }
+        }
+      }
+    } catch {
+      // Proceed safely if app_settings lookup fails transiently
+    }
+
     const health = getSystemHealthMetrics();
     const d1Res = await queryD1(
       "SELECT id, title, isActive, status, statusReason, targetSection, targetSections, accessCode, deployedAt FROM quizzes WHERE id = ?",

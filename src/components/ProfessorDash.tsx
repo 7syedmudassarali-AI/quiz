@@ -33,7 +33,8 @@ import {
   Check, 
   GraduationCap, 
   Layers, 
-  Mic
+  Mic,
+  MicOff
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -94,8 +95,10 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [accessPermissions, setAccessPermissions] = useState<AccessPermissions>({
     allowProfessorAnswerKeyDownload: true,
-    allowProfessorReportPDFDownload: true
+    allowProfessorReportPDFDownload: true,
+    enableAudioMonitoring: true
   });
+  const isAudioMonitoringAvailable = isAdmin || accessPermissions.enableAudioMonitoring !== false;
 
   // Form State
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
@@ -538,7 +541,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         targetSection: newQuiz.targetSection || "All",
         targetSections: newQuiz.targetSections || (newQuiz.targetSection && newQuiz.targetSection !== "All" ? [newQuiz.targetSection] : ["All"]),
         accessCode: newQuiz.accessCode || "",
-        enableAudioMonitoring: newQuiz.enableAudioMonitoring === true,
+        enableAudioMonitoring: isAudioMonitoringAvailable && newQuiz.enableAudioMonitoring === true,
         clos: newQuiz.clos || [],
         createdAt: existingQuiz ? existingQuiz.createdAt : Date.now(),
         startTime: existingQuiz ? (existingQuiz.startTime || Date.now()) : Date.now(),
@@ -1299,30 +1302,6 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
             transition={{ duration: 0.18 }}
             className="bg-slate-900 w-full h-full flex flex-col overflow-hidden"
           >
-            <div className="flex justify-between items-center px-5 sm:px-8 lg:px-10 py-5 border-b border-slate-800 bg-slate-900 shrink-0">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-bold text-slate-100 tracking-tight">{editingQuizId ? 'Edit Assessment Protocol' : 'New Assessment Protocol'}</h2>
-                <p className="text-slate-500 text-xs uppercase tracking-widest mt-1">
-                  {editingQuizId 
-                    ? (submissionCountForEditing > 0 ? `${submissionCountForEditing} student submission(s) recorded • Full post-submission editing enabled` : 'Updating secure environment') 
-                    : 'Initialising secure environment'}
-                </p>
-              </div>
-              <button 
-                onClick={() => {
-                  setIsCreating(false);
-                  setEditingQuizId(null);
-                  setSubmissionCountForEditing(0);
-                  setQuizPackageNotice(null);
-                  setQuizPackageError(null);
-                }}
-                className="p-3 text-slate-500 hover:bg-slate-800 hover:text-slate-200 rounded-full transition-colors cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-
             <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-8 lg:px-10 py-6 sm:py-8 space-y-8 w-full">
               {error && (
                 <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-4 text-rose-400 text-xs flex items-center justify-between">
@@ -1517,91 +1496,52 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 </div>
               </div>
 
-              <div>
-                <label className="text-[10px] uppercase font-bold text-slate-500 mb-2 block tracking-widest">Subject Directives</label>
-                <textarea
-                  value={newQuiz.description}
-                  disabled={isRestrictedEdit}
-                  onChange={e => setNewQuiz(p => ({ ...p, description: e.target.value }))}
-                  className={`w-full px-5 py-4 rounded-xl border text-slate-200 outline-none transition-all h-28 resize-none text-sm ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed bg-slate-900 border-dashed border-slate-800' : 'bg-slate-950 border-slate-800 focus:border-indigo-500'}`}
-                  placeholder="Official instructions for candidates..."
-                />
-              </div>
-
-              <div>
-                <label className="text-[10px] uppercase font-bold text-slate-500 mb-2 block tracking-widest">Quiz Cover / Illustration Image</label>
-                <div className="flex flex-col md:flex-row gap-4 items-start md:items-center">
-                  <div className="flex-grow w-full flex flex-col sm:flex-row gap-3">
-                    <input
-                      type="text"
-                      placeholder="Paste cover URL (e.g. https://images.unsplash.com/...)"
-                      value={newQuiz.imageUrl || ""}
-                      disabled={isRestrictedEdit}
-                      onChange={e => setNewQuiz(p => ({ ...p, imageUrl: e.target.value }))}
-                      className={`flex-grow px-5 py-4 rounded-xl border text-slate-200 text-sm outline-none transition-all ${isRestrictedEdit ? 'opacity-50 cursor-not-allowed bg-slate-900 border-dashed border-slate-800' : 'bg-slate-950 border-slate-800 focus:border-indigo-505 focus:ring-1 focus:ring-indigo-500'}`}
-                    />
-                    {!isRestrictedEdit && (
-                      <label className="bg-slate-800 hover:bg-slate-700 hover:text-white border border-slate-700 text-slate-300 px-5 py-4 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap transition-colors flex items-center justify-center gap-2">
-                        <Upload className="w-4 h-4 text-indigo-400" />
-                        Upload File
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={e => {
-                            const file = e.target.files?.[0];
-                            if (file) {
-                              const reader = new FileReader();
-                              reader.onloadend = () => {
-                                setNewQuiz(p => ({ ...p, imageUrl: reader.result as string }));
-                              };
-                              reader.readAsDataURL(file);
-                            }
-                          }}
-                        />
-                      </label>
-                    )}
-                  </div>
-                  {newQuiz.imageUrl && (
-                    <div className="relative group bg-slate-900 p-2 rounded-xl border border-slate-800 self-center">
-                      <img src={newQuiz.imageUrl} alt="Quiz cover" className="h-14 w-24 rounded object-cover" referrerPolicy="no-referrer" />
-                      {!isRestrictedEdit && (
-                        <button
-                          type="button"
-                          onClick={() => setNewQuiz(p => ({ ...p, imageUrl: "" }))}
-                          className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white p-1 rounded-full hover:bg-rose-500 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg flex items-center justify-center cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
               {/* Anti-Cheating & Audio Proctoring Settings */}
               <div className="p-5 bg-slate-950 border border-slate-800 rounded-2xl space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center text-white">
-                      <Mic className="w-5 h-5 text-white" />
+                    <div className={`w-10 h-10 rounded-xl border flex items-center justify-center ${
+                      isAudioMonitoringAvailable
+                        ? "bg-white/10 border-white/20 text-white"
+                        : "bg-slate-900 border-slate-700 text-slate-500"
+                    }`}>
+                      {isAudioMonitoringAvailable ? (
+                        <Mic className="w-5 h-5 text-white" />
+                      ) : (
+                        <MicOff className="w-5 h-5 text-slate-500" />
+                      )}
                     </div>
                     <div>
-                      <h4 className="text-xs font-bold text-white uppercase tracking-wider">Audio Monitoring (Informational)</h4>
-                      <p className="text-[11px] text-slate-400">Monitor microphone audio activity. Normal conversation and ambient sounds are not classified as cheating.</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="text-xs font-bold text-white uppercase tracking-wider">Audio Monitoring (Informational)</h4>
+                        {!isAudioMonitoringAvailable && (
+                          <span className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                            Unavailable
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        {isAudioMonitoringAvailable
+                          ? "Monitor microphone audio activity. Normal conversation and ambient sounds are not classified as cheating."
+                          : "Disabled by the Super Administrator in Access Management. Professors cannot enable audio monitoring right now."}
+                      </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    disabled={isRestrictedEdit}
-                    onClick={() => setNewQuiz(p => ({ ...p, enableAudioMonitoring: !(p.enableAudioMonitoring === true) }))}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
-                      newQuiz.enableAudioMonitoring === true ? "bg-white" : "bg-slate-800"
-                    } ${isRestrictedEdit ? "opacity-50 cursor-not-allowed" : ""}`}
+                    disabled={isRestrictedEdit || !isAudioMonitoringAvailable}
+                    onClick={() => {
+                      if (!isAudioMonitoringAvailable) return;
+                      setNewQuiz(p => ({ ...p, enableAudioMonitoring: !(p.enableAudioMonitoring === true) }));
+                    }}
+                    title={!isAudioMonitoringAvailable ? "Disabled by Super Administrator" : undefined}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors ${
+                      isAudioMonitoringAvailable && newQuiz.enableAudioMonitoring === true ? "bg-white" : "bg-slate-800"
+                    } ${isRestrictedEdit || !isAudioMonitoringAvailable ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
                   >
                     <span
                       className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
-                        newQuiz.enableAudioMonitoring === true ? "translate-x-6 bg-black" : "translate-x-1 bg-slate-400"
+                        isAudioMonitoringAvailable && newQuiz.enableAudioMonitoring === true ? "translate-x-6 bg-black" : "translate-x-1 bg-slate-400"
                       }`}
                     />
                   </button>

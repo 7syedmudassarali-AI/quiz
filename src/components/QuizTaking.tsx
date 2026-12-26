@@ -97,10 +97,11 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
   const [liveVolume, setLiveVolume] = useState<number>(0);
   const [micPermissionNotice, setMicPermissionNotice] = useState<string | null>(null);
   const [isStartingWithAudio, setIsStartingWithAudio] = useState(false);
+  const [globalAudioAllowed, setGlobalAudioAllowed] = useState<boolean>(true);
   const lastAudioActivityLogRef = useRef<number>(0);
 
-  // Audio monitoring is active only when required by quiz configuration
-  const isAudioMonitoringRequired = quiz?.enableAudioMonitoring === true;
+  // Audio monitoring is active only when enabled on the quiz AND available globally
+  const isAudioMonitoringRequired = quiz?.enableAudioMonitoring === true && globalAudioAllowed;
   
   // Track online/offline status
   useEffect(() => {
@@ -193,7 +194,15 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       try {
         setError(null);
         setLoading(true);
-        const data = await api.getQuiz(quizId);
+        const [data, perms] = await Promise.all([
+          api.getQuiz(quizId),
+          api.getAccessPermissions().catch(() => ({
+            allowProfessorAnswerKeyDownload: true,
+            allowProfessorReportPDFDownload: true,
+            enableAudioMonitoring: true
+          }))
+        ]);
+        setGlobalAudioAllowed(perms.enableAudioMonitoring !== false);
         if (data) {
           // Shuffle questions
           const shuffledQuestions = [...data.questions];

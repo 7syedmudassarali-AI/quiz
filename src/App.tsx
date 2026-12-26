@@ -6,7 +6,7 @@
 import { useState, useEffect } from "react";
 import { auth } from "./lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
-import { api } from "./lib/api";
+import { api, isSuperAdminEmail } from "./lib/api";
 import { UserProfile, UserRole, NavTab } from "./types";
 import Login from "./components/Login";
 import Navbar from "./components/Navbar";
@@ -23,7 +23,7 @@ import ProfessorDash from "./components/ProfessorDash";
 import StudentDash from "./components/StudentDash";
 import QuizTaking from "./components/QuizTaking";
 import { motion, AnimatePresence } from "motion/react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Ban, LogOut } from "lucide-react";
 
 import AdminDash from "./components/AdminDash";
 import BroadcastPopupModal from "./components/BroadcastPopupModal";
@@ -32,6 +32,7 @@ import RoleSelection from "./components/RoleSelection";
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [blockedAccountEmail, setBlockedAccountEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pendingRoleUser, setPendingRoleUser] = useState<{
     uid: string;
@@ -113,6 +114,15 @@ export default function App() {
               }
             }
           }
+          const blocked = !isSuperAdminEmail(profile.email) && await api.isUserBlocked(profile.uid, profile.email);
+          if (blocked) {
+            setBlockedAccountEmail(profile.email);
+            setUser(null);
+            setPendingRoleUser(null);
+            setLoading(false);
+            return;
+          }
+          setBlockedAccountEmail(null);
           setUser(profile);
         } catch (err) {
           console.error("Critical: Error retrieving or creating user profile:", err);
@@ -121,6 +131,7 @@ export default function App() {
         setLoading(false);
       } else {
         setUser(null);
+        setBlockedAccountEmail(null);
         setPendingRoleUser(null);
         setLoading(false);
       }
@@ -198,6 +209,36 @@ export default function App() {
           setUser(null);
         }}
       />
+    );
+  }
+
+  if (blockedAccountEmail) {
+    return (
+      <div className="min-h-screen w-screen bg-black text-neutral-200 flex items-center justify-center p-6 font-sans">
+        <div className="max-w-md w-full bg-neutral-950 border border-neutral-800 rounded-2xl p-8 text-center space-y-5 shadow-2xl">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-red-500/15 border border-red-500/40 flex items-center justify-center text-red-400">
+            <Ban className="w-7 h-7" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-xl font-bold text-white">Account Blocked</h1>
+            <p className="text-sm text-neutral-400 leading-relaxed">
+              Your account (<span className="text-neutral-200 font-medium">{blockedAccountEmail}</span>) has been blocked by the Super Administrator. Please contact your administrator to restore access.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              await auth.signOut();
+              setBlockedAccountEmail(null);
+              setUser(null);
+            }}
+            className="w-full py-2.5 px-4 bg-white hover:bg-neutral-200 text-black rounded-xl text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign Out
+          </button>
+        </div>
+      </div>
     );
   }
 

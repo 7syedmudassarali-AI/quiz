@@ -1,8 +1,9 @@
 import React, { useState, useEffect, FormEvent } from "react";
-import { api } from "../lib/api";
+import { api, isSuperAdminEmail } from "../lib/api";
 import { 
   UserProfile, 
   AccessPermissions, 
+  BlockedUserRecord,
   BroadcastNotification, 
   NotificationAudience, 
   NotificationSeverity 
@@ -31,7 +32,12 @@ import {
   ToggleLeft,
   ToggleRight,
   Send,
-  MessageSquare
+  MessageSquare,
+  Mic,
+  MicOff,
+  Ban,
+  UserCheck,
+  Search
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -42,15 +48,22 @@ interface AccessManagementViewProps {
 
 export default function AccessManagementView({ currentUser }: AccessManagementViewProps) {
   const isAdmin = currentUser.role === "admin";
-  const isSuperAdmin = 
-    currentUser.email.trim().toLowerCase() === "7syedmudassarali@gmail.com" ||
-    currentUser.email.trim().toLowerCase() === "syed.mudassaralishah13@gmail.com";
+  const isSuperAdmin = isSuperAdminEmail(currentUser.email);
   const [loading, setLoading] = useState(true);
   const [permissions, setPermissions] = useState<AccessPermissions>({
     allowProfessorAnswerKeyDownload: true,
-    allowProfessorReportPDFDownload: true
+    allowProfessorReportPDFDownload: true,
+    enableAudioMonitoring: true
   });
   const [isUpdatingPerms, setIsUpdatingPerms] = useState<string | null>(null);
+
+  // Account Block / Unblock State (Super Admin Only)
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+  const [blockedUsers, setBlockedUsers] = useState<Record<string, BlockedUserRecord>>({});
+  const [userSearchQuery, setUserSearchQuery] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState<"all" | "student" | "professor" | "admin">("all");
+  const [userStatusFilter, setUserStatusFilter] = useState<"all" | "active" | "blocked">("all");
+  const [updatingBlockKey, setUpdatingBlockKey] = useState<string | null>(null);
 
   // Broadcast Notifications State
   const [notifications, setNotifications] = useState<BroadcastNotification[]>([]);
@@ -82,12 +95,21 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
   const loadData = async () => {
     try {
       setLoading(true);
-      const [perms, notifs] = await Promise.all([
+      const [perms, notifs, usersList, blockedMap] = await Promise.all([
         api.getAccessPermissions(),
-        api.getBroadcastNotifications()
+        api.getBroadcastNotifications(),
+        isSuperAdmin ? api.getUsers(true) : Promise.resolve([]),
+        isSuperAdmin ? api.getBlockedUsers() : Promise.resolve({})
       ]);
-      setPermissions(perms);
+      setPermissions({
+        ...perms,
+        enableAudioMonitoring: perms.enableAudioMonitoring ?? true
+      });
       setNotifications(notifs);
+      if (isSuperAdmin) {
+        setAllUsers(usersList);
+        setBlockedUsers(blockedMap);
+      }
     } catch (err) {
       console.error("Failed to load access management data:", err);
       showToast("Failed to load access permissions and notifications", "error");
@@ -104,22 +126,70 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
     if (!isSuperAdmin) return;
     try {
       setIsUpdatingPerms(key);
-      const newValue = !permissions[key];
+      const currentValue = key === "enableAudioMonitoring" ? (permissions.enableAudioMonitoring !== false) : Boolean(permissions[key]);
+      const newValue = !currentValue;
       const updated = await api.updateAccessPermissions(
         { [key]: newValue },
         currentUser.email
       );
       setPermissions(updated);
-      showToast(
-        key === "allowProfessorAnswerKeyDownload"
-          ? `Professor Answer Key Download is now ${newValue ? "UNLOCKED" : "LOCKED"}`
-          : `Professor Student PDF Report Download is now ${newValue ? "UNLOCKED" : "LOCKED"}`
-      );
+      if (key === "allowProfessorAnswerKeyDownload") {
+        showToast(`Professor Answer Key Download is now ${newValue ? "UNLOCKED" : "LOCKED"}`);
+      } else if (key === "allowProfessorReportPDFDownload") {
+        showToast(`Professor Student PDF Report Download is now ${newValue ? "UNLOCKED" : "LOCKED"}`);
+      } else if (key === "enableAudioMonitoring") {
+        showToast(`Audio Monitoring is now ${newValue ? "AVAILABLE" : "UNAVAILABLE"} for professors`);
+      }
     } catch (err) {
       console.error("Failed to update access permission:", err);
       showToast("Error updating permission setting", "error");
     } finally {
       setIsUpdatingPerms(null);
+    }
+  };
+
+  const isAccountBlocked = (u: UserProfile): boolean => {
+    const emailLower = (u.email || "").trim().toLowerCase();
+    if (isSuperAdminEmail(emailLower)) return false;
+    if (emailLower && blockedUsers[emailLower]) return true;
+    return (Object.values(blockedUsers) as BlockedUserRecord[]).some(entry => entry && entry.uid && entry.uid === u.uid);
+  };
+
+  const handleToggleUserBlock = async (target: UserProfile) => {
+    if (!isSuperAdmin) return;
+    const emailLower = (target.email || "").trim().toLowerCase();
+    if (!emailLower) {
+      showToast("This account is missing an email address.", "error");
+      return;
+    }
+    if (isSuperAdminEmail(emailLower)) {
+      showToast("Super Administrator accounts cannot be blocked.", "error");
+      return;
+    }
+    const currentlyBlocked = isAccountBlocked(target);
+    const nextBlocked = !currentlyBlocked;
+    try {
+      setUpdatingBlockKey(emailLower);
+      const updatedMap = await api.setUserBlockedStatus(
+        {
+          uid: target.uid,
+          email: emailLower,
+          displayName: target.displayName
+        },
+        nextBlocked,
+        currentUser.email
+      );
+      setBlockedUsers(updatedMap);
+      showToast(
+        nextBlocked
+          ? `${target.displayName || emailLower} has been blocked from accessing the portal.`
+          : `${target.displayName || emailLower} has been unblocked and restored.`
+      );
+    } catch (err: any) {
+      console.error("Failed to update account block status:", err);
+      showToast(err?.message || "Failed to update account status", "error");
+    } finally {
+      setUpdatingBlockKey(null);
     }
   };
 
@@ -196,6 +266,23 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
     if (activeAudienceFilter === "all") return true;
     return n.audience === activeAudienceFilter;
   });
+
+  const filteredManagedUsers = allUsers.filter(u => {
+    if (userRoleFilter !== "all" && u.role !== userRoleFilter) return false;
+    const blocked = isAccountBlocked(u);
+    if (userStatusFilter === "active" && blocked) return false;
+    if (userStatusFilter === "blocked" && !blocked) return false;
+    const q = userSearchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (u.displayName || "").toLowerCase().includes(q) ||
+      (u.email || "").toLowerCase().includes(q) ||
+      (u.role || "").toLowerCase().includes(q)
+    );
+  });
+
+  const totalBlockedCount = allUsers.filter(u => isAccountBlocked(u)).length;
+  const isAudioMonitoringAvailable = permissions.enableAudioMonitoring !== false;
 
   const getSeverityBadge = (severity: NotificationSeverity) => {
     switch (severity) {
@@ -311,7 +398,7 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
               </h1>
               <p className="text-slate-400 text-xs mt-0.5">
                 {isSuperAdmin
-                  ? "Lock/unlock professor PDF exports and broadcast targeted login pop-up announcements"
+                  ? "Control professor PDF exports, audio monitoring availability, account blocks, and login announcements"
                   : "Create and manage targeted login pop-up announcements for students and faculty"}
               </p>
             </div>
@@ -348,15 +435,15 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
             <div className="flex items-center gap-2">
               <Lock className="w-4 h-4 text-white" />
               <h2 className="text-base font-bold text-slate-200 uppercase tracking-wider">
-                Professor PDF Export Security Controls
+                Professor Security & Audio Monitoring Controls
               </h2>
             </div>
             <span className="text-[11px] text-slate-500">
-              Click toggles to lock or unlock access instantly
+              Click toggles to enable or restrict access instantly
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {/* Card 1: Download Answer Key (PDF) */}
             <div
               id="card-lock-answer-key"
@@ -514,6 +601,269 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
                     </>
                   )}
                 </button>
+              </div>
+            </div>
+
+            {/* Card 3: Audio Monitoring Availability */}
+            <div
+              id="card-lock-audio-monitoring"
+              className="p-6 rounded-2xl border transition-all duration-300 flex flex-col justify-between bg-slate-900/90 border-slate-800 hover:border-slate-700"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-xl border flex items-center justify-center bg-white/10 border-white/20 text-white">
+                      {isAudioMonitoringAvailable ? (
+                        <Mic className="w-6 h-6" />
+                      ) : (
+                        <MicOff className="w-6 h-6 text-neutral-400" />
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-100">
+                        Audio Monitoring
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Control whether professors can use audio monitoring
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Status Badge */}
+                  <span
+                    className={`text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border whitespace-nowrap ${
+                      isAudioMonitoringAvailable
+                        ? "bg-white text-black border-white"
+                        : "bg-neutral-900 text-neutral-400 border-neutral-700"
+                    }`}
+                  >
+                    {isAudioMonitoringAvailable ? "AVAILABLE" : "UNAVAILABLE"}
+                  </span>
+                </div>
+
+                <div className="mt-4 p-3.5 bg-slate-950/60 rounded-xl border border-slate-800/80 text-xs text-slate-400 leading-relaxed">
+                  {isAudioMonitoringAvailable ? (
+                    <div className="flex items-center gap-2 text-white/90">
+                      <Mic className="w-4 h-4 flex-shrink-0" />
+                      <span>Professors can choose to enable audio monitoring on individual quizzes.</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 text-neutral-400">
+                      <MicOff className="w-4 h-4 flex-shrink-0" />
+                      <span>Audio monitoring is unavailable. Professors cannot turn it on or run it in quizzes.</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                <span className="text-[10px] text-slate-500">
+                  {permissions.updatedAt ? `Last modified: ${format(new Date(permissions.updatedAt), "MMM d, h:mm a")}` : "Default setting"}
+                </span>
+
+                <button
+                  id="toggle-audio-monitoring-availability-btn"
+                  onClick={() => handleTogglePermission("enableAudioMonitoring")}
+                  disabled={isUpdatingPerms === "enableAudioMonitoring"}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                    isAudioMonitoringAvailable
+                      ? "bg-neutral-800 hover:bg-neutral-700 text-white border border-neutral-700"
+                      : "bg-white hover:bg-neutral-200 text-black border border-white"
+                  } disabled:opacity-50`}
+                >
+                  {isUpdatingPerms === "enableAudioMonitoring" ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : isAudioMonitoringAvailable ? (
+                    <>
+                      <MicOff className="w-3.5 h-3.5" />
+                      Make Unavailable
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-3.5 h-3.5" />
+                      Make Available
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 1.5: Super Admin Account Access Control (Block / Unblock) */}
+          <div id="account-block-control-section" className="space-y-4 pt-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Ban className="w-4 h-4 text-white" />
+                <h2 className="text-base font-bold text-slate-200 uppercase tracking-wider">
+                  Account Access Control (Block / Unblock)
+                </h2>
+                {totalBlockedCount > 0 && (
+                  <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-red-500/20 text-red-300 border border-red-500/30">
+                    {totalBlockedCount} Blocked
+                  </span>
+                )}
+              </div>
+              <span className="text-[11px] text-slate-500">
+                Blocked users are signed out and prevented from starting quizzes
+              </span>
+            </div>
+
+            <div className="p-5 rounded-2xl border bg-slate-900/90 border-slate-800 space-y-4">
+              {/* Search & Filters */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="access-user-search-input"
+                    type="text"
+                    value={userSearchQuery}
+                    onChange={(e) => setUserSearchQuery(e.target.value)}
+                    placeholder="Search user by name or email..."
+                    className="w-full pl-10 pr-4 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-slate-600"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
+                    {(["all", "student", "professor", "admin"] as const).map(role => (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => setUserRoleFilter(role)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize transition-all cursor-pointer ${
+                          userRoleFilter === role
+                            ? "bg-white text-black font-bold"
+                            : "text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        {role === "all" ? "All Roles" : `${role}s`}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
+                    {(["all", "active", "blocked"] as const).map(status => (
+                      <button
+                        key={status}
+                        type="button"
+                        onClick={() => setUserStatusFilter(status)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize transition-all cursor-pointer ${
+                          userStatusFilter === status
+                            ? "bg-white text-black font-bold"
+                            : "text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        {status}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Users List */}
+              <div className="overflow-x-auto rounded-xl border border-slate-800/80 bg-slate-950/60">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-800/80 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <th className="py-3 px-4">Account</th>
+                      <th className="py-3 px-4">Role</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60 text-xs">
+                    {filteredManagedUsers.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="py-8 px-4 text-center text-slate-500">
+                          No accounts match your current search or filters.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredManagedUsers.map((account) => {
+                        const emailLower = (account.email || "").trim().toLowerCase();
+                        const accountIsSuperAdmin = isSuperAdminEmail(emailLower);
+                        const blocked = isAccountBlocked(account);
+                        const isUpdating = updatingBlockKey === emailLower;
+                        const blockedRecord = blockedUsers[emailLower];
+
+                        return (
+                          <tr
+                            key={account.uid || emailLower}
+                            className="hover:bg-slate-900/50 transition-colors"
+                          >
+                            <td className="py-3 px-4">
+                              <div className="flex flex-col">
+                                <span className="font-semibold text-slate-100">
+                                  {account.displayName || emailLower.split("@")[0] || "Unnamed User"}
+                                </span>
+                                <span className="text-[11px] text-slate-400">{account.email}</span>
+                              </div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-800 text-slate-300 border border-slate-700">
+                                {account.role}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex flex-col gap-0.5">
+                                {accountIsSuperAdmin ? (
+                                  <span className="inline-flex w-fit items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white text-black border border-white">
+                                    SUPER ADMIN
+                                  </span>
+                                ) : blocked ? (
+                                  <span className="inline-flex w-fit items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-500/15 text-red-300 border border-red-500/40">
+                                    BLOCKED
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex w-fit items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                    ACTIVE
+                                  </span>
+                                )}
+                                {blocked && blockedRecord?.blockedAt && (
+                                  <span className="text-[10px] text-slate-500">
+                                    {format(new Date(blockedRecord.blockedAt), "MMM d, h:mm a")}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-right">
+                              {accountIsSuperAdmin ? (
+                                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                                  Protected
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleUserBlock(account)}
+                                  disabled={isUpdating}
+                                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 ${
+                                    blocked
+                                      ? "bg-white hover:bg-neutral-200 text-black border border-white"
+                                      : "bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/40"
+                                  }`}
+                                >
+                                  {isUpdating ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : blocked ? (
+                                    <>
+                                      <UserCheck className="w-3.5 h-3.5" />
+                                      Unblock
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Ban className="w-3.5 h-3.5" />
+                                      Block
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>

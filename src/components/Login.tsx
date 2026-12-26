@@ -148,6 +148,12 @@ export default function Login() {
           await auth.signOut();
           throw new Error("Access Denied: Your account record is not found or has been deleted from this portal. Please contact your administrator.");
         }
+      } else {
+        const blocked = await api.isUserBlocked(existingProfile.uid, existingProfile.email);
+        if (blocked) {
+          await auth.signOut();
+          throw new Error("Account Blocked: Your account has been blocked by the Super Administrator. Please contact your administrator.");
+        }
       }
     } catch (fErr) {
       console.error("Routing error:", fErr);
