@@ -242,7 +242,7 @@ function mapQuiz(row: any): Quiz {
     createdAt: row.createdAt,
     deployedAt: row.deployedAt || undefined,
     sectionAverages: sectionAveragesObj,
-    enableAudioMonitoring: audioMonitoringEnabled !== undefined ? audioMonitoringEnabled : true,
+    enableAudioMonitoring: audioMonitoringEnabled !== undefined ? audioMonitoringEnabled : false,
     clos: closList
   };
 }
@@ -610,7 +610,7 @@ export const api = {
     invalidateQuizzesCache(quiz.id);
     const sectionAveragesWithMeta: Record<string, any> = {
       ...(quiz.sectionAverages || {}),
-      __enableAudioMonitoring: quiz.enableAudioMonitoring !== false,
+      __enableAudioMonitoring: quiz.enableAudioMonitoring === true,
       ...(Array.isArray(quiz.clos) && quiz.clos.length > 0 ? { __clos: quiz.clos } : {})
     };
 

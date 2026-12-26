@@ -100,7 +100,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
   const lastAudioActivityLogRef = useRef<number>(0);
 
   // Audio monitoring is active only when required by quiz configuration
-  const isAudioMonitoringRequired = quiz?.enableAudioMonitoring !== false;
+  const isAudioMonitoringRequired = quiz?.enableAudioMonitoring === true;
   
   // Track online/offline status
   useEffect(() => {

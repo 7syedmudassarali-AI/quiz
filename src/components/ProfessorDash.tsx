@@ -117,7 +117,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
     isActive: false,
     targetSection: "All",
     accessCode: "",
-    enableAudioMonitoring: true,
+    enableAudioMonitoring: false,
     clos: []
   });
   const [customClos, setCustomClos] = useState<string[]>([]);
@@ -538,7 +538,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         targetSection: newQuiz.targetSection || "All",
         targetSections: newQuiz.targetSections || (newQuiz.targetSection && newQuiz.targetSection !== "All" ? [newQuiz.targetSection] : ["All"]),
         accessCode: newQuiz.accessCode || "",
-        enableAudioMonitoring: newQuiz.enableAudioMonitoring !== false,
+        enableAudioMonitoring: newQuiz.enableAudioMonitoring === true,
         clos: newQuiz.clos || [],
         createdAt: existingQuiz ? existingQuiz.createdAt : Date.now(),
         startTime: existingQuiz ? (existingQuiz.startTime || Date.now()) : Date.now(),
@@ -590,7 +590,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         setSuccessMessage(`Assessment protocol successfully saved.`);
       }
       setTimeout(() => setSuccessMessage(null), 7000);
-      setNewQuiz({ title: "", description: "", imageUrl: "", durationMinutes: 10, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "", enableAudioMonitoring: true, clos: [] });
+      setNewQuiz({ title: "", description: "", imageUrl: "", durationMinutes: 10, questions: [], isActive: false, targetSection: "All", targetSections: ["All"], accessCode: "", enableAudioMonitoring: false, clos: [] });
       setCustomClos([]);
       setNewCloInput("");
     } catch (err: any) {
@@ -621,7 +621,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
         targetSections: quiz.targetSections || (quiz.targetSection && quiz.targetSection !== "All" ? [quiz.targetSection] : ["All"]),
         accessCode: quiz.accessCode || "",
         isActive: quiz.isActive,
-        enableAudioMonitoring: quiz.enableAudioMonitoring !== false,
+        enableAudioMonitoring: quiz.enableAudioMonitoring === true,
         clos: quiz.clos || []
       });
       setCustomClos((quiz.clos || []).filter(c => !DEFAULT_CLOS.includes(c)));
@@ -987,7 +987,7 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 targetSection: "All", 
                 targetSections: ["All"], 
                 accessCode: "",
-                enableAudioMonitoring: true,
+                enableAudioMonitoring: false,
                 clos: []
               });
               setCustomClos([]);
@@ -1594,14 +1594,14 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                   <button
                     type="button"
                     disabled={isRestrictedEdit}
-                    onClick={() => setNewQuiz(p => ({ ...p, enableAudioMonitoring: p.enableAudioMonitoring === false ? true : false }))}
+                    onClick={() => setNewQuiz(p => ({ ...p, enableAudioMonitoring: !(p.enableAudioMonitoring === true) }))}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
-                      newQuiz.enableAudioMonitoring !== false ? "bg-white" : "bg-slate-800"
+                      newQuiz.enableAudioMonitoring === true ? "bg-white" : "bg-slate-800"
                     } ${isRestrictedEdit ? "opacity-50 cursor-not-allowed" : ""}`}
                   >
                     <span
                       className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
-                        newQuiz.enableAudioMonitoring !== false ? "translate-x-6 bg-black" : "translate-x-1 bg-slate-400"
+                        newQuiz.enableAudioMonitoring === true ? "translate-x-6 bg-black" : "translate-x-1 bg-slate-400"
                       }`}
                     />
                   </button>
@@ -1899,125 +1899,110 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                 </div>
               </div>
 
-              <div className="pt-8 border-t border-slate-800 space-y-5">
-                <div className="p-4 sm:p-5 bg-slate-950/80 border border-slate-800 rounded-2xl space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-200">
-                          Offline Quiz File (.quiz.json)
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[9px] font-mono text-slate-400">
-                          Matching Format v1
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 leading-relaxed">
-                        Download your drafted quiz locally without saving to the database, then upload the exact file 5–10 mins before the exam to create it.
-                      </p>
+              <div className="pt-8 border-t border-slate-800 space-y-4">
+                {quizPackageError && (
+                  <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl px-3.5 py-2.5 text-rose-300 text-xs flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                      <span>{quizPackageError}</span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
+                    <button
+                      type="button"
+                      onClick={() => setQuizPackageError(null)}
+                      className="text-rose-400 hover:text-rose-200 text-[10px] font-bold uppercase tracking-wider shrink-0 cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+
+                {quizPackageNotice && (
+                  <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3.5 py-2.5 text-emerald-300 text-xs flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>{quizPackageNotice}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setQuizPackageNotice(null)}
+                      className="text-emerald-400 hover:text-emerald-200 text-[10px] font-bold uppercase tracking-wider shrink-0 cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-stretch gap-3 sm:gap-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        setQuizPackageError(null);
+                        if (!newQuiz.questions || newQuiz.questions.length === 0) {
+                          setQuizPackageError("Add at least one question before downloading the quiz file.");
+                          return;
+                        }
+                        const fileName = downloadQuizPackageFile(newQuiz);
+                        setQuizPackageNotice(
+                          `Downloaded "${fileName}" locally (not saved to database). Upload this exact file anytime to recreate the quiz.`
+                        );
+                      } catch (err: any) {
+                        setQuizPackageError(err?.message || "Failed to download quiz package.");
+                      }
+                    }}
+                    title="Download your drafted quiz locally (.quiz.json) without saving to the database"
+                    className="flex-1 min-w-[150px] py-4 sm:py-5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-slate-500 text-slate-200 hover:text-white text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <Download className="w-4 h-4 text-emerald-400 shrink-0" />
+                    Download Quiz
+                  </button>
+
+                  {!isRestrictedEdit && (
+                    <label
+                      title="Upload a .quiz.json file to load a drafted quiz"
+                      className="flex-1 min-w-[150px] py-4 sm:py-5 px-4 rounded-2xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 hover:border-indigo-400 text-indigo-200 hover:text-white text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      <Upload className="w-4 h-4 text-indigo-300 shrink-0" />
+                      Upload Quiz
+                      <input
+                        type="file"
+                        accept=".quiz.json,.json,application/json"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
                           try {
+                            setError(null);
                             setQuizPackageError(null);
-                            if (!newQuiz.questions || newQuiz.questions.length === 0) {
-                              setQuizPackageError("Add at least one question before downloading the quiz file.");
-                              return;
-                            }
-                            const fileName = downloadQuizPackageFile(newQuiz);
+                            setQuizPackageNotice(null);
+                            const rawText = await file.text();
+                            const { quizDraft, questionCount, durationMinutes, matchedSectionsNote } =
+                              parseQuizPackageFile(rawText, sections);
+
+                            setNewQuiz((prev) => ({
+                              ...quizDraft,
+                              isActive: editingQuizId ? prev.isActive : false,
+                            }));
+
+                            const titlePreview = quizDraft.title?.trim() || "Untitled Quiz";
+                            const actionLabel = editingQuizId ? "Save Quiz" : "Create Quiz";
                             setQuizPackageNotice(
-                              `Downloaded "${fileName}" locally (not saved to database). Upload this exact file anytime to recreate the quiz.`
+                              `Loaded "${titlePreview}" (${questionCount} question${questionCount === 1 ? "" : "s"} • ${durationMinutes} min${durationMinutes === 1 ? "" : "s"}) from "${file.name}". Click "${actionLabel}" to commit to the database.${
+                                matchedSectionsNote ? ` (${matchedSectionsNote})` : ""
+                              }`
                             );
                           } catch (err: any) {
-                            setQuizPackageError(err?.message || "Failed to download quiz package.");
+                            setQuizPackageError(
+                              err?.message ||
+                                "Could not upload quiz file. Make sure it matches the .quiz.json format exported by Download Quiz."
+                            );
                           }
                         }}
-                        className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-slate-500 text-slate-200 hover:text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap"
-                      >
-                        <Download className="w-3.5 h-3.5 text-emerald-400" />
-                        Download Quiz
-                      </button>
-
-                      {!isRestrictedEdit && (
-                        <label className="px-4 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 hover:border-indigo-400 text-indigo-200 hover:text-white text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap">
-                          <Upload className="w-3.5 h-3.5 text-indigo-300" />
-                          Upload Quiz
-                          <input
-                            type="file"
-                            accept=".quiz.json,.json,application/json"
-                            className="hidden"
-                            onChange={async (e) => {
-                              const file = e.target.files?.[0];
-                              e.target.value = "";
-                              if (!file) return;
-                              try {
-                                setError(null);
-                                setQuizPackageError(null);
-                                setQuizPackageNotice(null);
-                                const rawText = await file.text();
-                                const { quizDraft, questionCount, durationMinutes, matchedSectionsNote } =
-                                  parseQuizPackageFile(rawText, sections);
-
-                                setNewQuiz((prev) => ({
-                                  ...quizDraft,
-                                  isActive: editingQuizId ? prev.isActive : false,
-                                }));
-
-                                const titlePreview = quizDraft.title?.trim() || "Untitled Quiz";
-                                const actionLabel = editingQuizId ? "Save Quiz" : "Create Quiz";
-                                setQuizPackageNotice(
-                                  `Loaded "${titlePreview}" (${questionCount} question${questionCount === 1 ? "" : "s"} • ${durationMinutes} min${durationMinutes === 1 ? "" : "s"}) from "${file.name}". Click "${actionLabel}" below to commit to the database.${
-                                    matchedSectionsNote ? ` (${matchedSectionsNote})` : ""
-                                  }`
-                                );
-                              } catch (err: any) {
-                                setQuizPackageError(
-                                  err?.message ||
-                                    "Could not upload quiz file. Make sure it matches the .quiz.json format exported by Download Quiz."
-                                );
-                              }
-                            }}
-                          />
-                        </label>
-                      )}
-                    </div>
-                  </div>
-
-                  {quizPackageError && (
-                    <div className="bg-rose-500/10 border border-rose-500/30 rounded-xl px-3.5 py-2.5 text-rose-300 text-xs flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-                        <span>{quizPackageError}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setQuizPackageError(null)}
-                        className="text-rose-400 hover:text-rose-200 text-[10px] font-bold uppercase tracking-wider shrink-0 cursor-pointer"
-                      >
-                        Dismiss
-                      </button>
-                    </div>
+                      />
+                    </label>
                   )}
 
-                  {quizPackageNotice && (
-                    <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3.5 py-2.5 text-emerald-300 text-xs flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>{quizPackageNotice}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setQuizPackageNotice(null)}
-                        className="text-emerald-400 hover:text-emerald-200 text-[10px] font-bold uppercase tracking-wider shrink-0 cursor-pointer"
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex gap-6">
                   <button
                     onClick={() => {
                       setIsCreating(false);
@@ -2025,14 +2010,14 @@ export default function ProfessorDash({ user, onNavigateTab }: Props) {
                       setQuizPackageNotice(null);
                       setQuizPackageError(null);
                     }}
-                    className="flex-grow py-5 rounded-2xl font-bold uppercase tracking-widest text-xs bg-slate-800 border border-slate-700 text-slate-400 hover:bg-slate-700 transition-all cursor-pointer"
+                    className="flex-1 min-w-[150px] py-4 sm:py-5 px-4 rounded-2xl font-bold uppercase tracking-widest text-xs bg-slate-800 border border-slate-700 text-slate-400 hover:bg-slate-700 transition-all cursor-pointer whitespace-nowrap"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleSaveQuiz}
                     disabled={isCommitting}
-                    className="flex-grow py-5 rounded-2xl font-bold uppercase tracking-widest text-xs bg-white text-black hover:bg-neutral-200 transition-all shadow-xl border border-white flex items-center justify-center gap-2 cursor-pointer"
+                    className="flex-1 min-w-[150px] py-4 sm:py-5 px-4 rounded-2xl font-bold uppercase tracking-widest text-xs bg-white text-black hover:bg-neutral-200 transition-all shadow-xl border border-white flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                   >
                     {isCommitting ? (
                       <Loader2 className="w-4 h-4 animate-spin text-black" />
