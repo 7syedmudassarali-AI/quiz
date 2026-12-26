@@ -20,7 +20,8 @@ import {
   BookOpen,
   Download,
   Loader2,
-  Check
+  Check,
+  Camera
 } from "lucide-react";
 import { UserProfile, NavTab } from "../types";
 import { auth } from "../lib/firebase";
@@ -125,6 +126,13 @@ export default function Sidebar({
       label: "Access Management",
       description: "Security locks & login popups",
       icon: ShieldCheck,
+      roles: ["admin"]
+    },
+    {
+      id: "image-verification",
+      label: "Image Verification",
+      description: "Quiz folders & start/submit photos",
+      icon: Camera,
       roles: ["admin"]
     },
     {

@@ -14,6 +14,7 @@ import Navbar from "./components/Navbar";
 import Sidebar from "./components/Sidebar";
 import AccountsView from "./components/AccountsView";
 import AccessManagementView from "./components/AccessManagementView";
+import ImageVerificationView from "./components/ImageVerificationView";
 import LogsView from "./components/LogsView";
 import MonthlyRecordsView from "./components/MonthlyRecordsView";
 import ComplaintsView from "./components/ComplaintsView";
@@ -146,7 +147,7 @@ export default function App() {
     if (user && user.role !== "student" && currentTab === "gradebook") {
       setCurrentTab("overview");
     }
-    if (user && user.role !== "admin" && (currentTab === "accounts" || currentTab === "monthly-records" || currentTab === "access" || currentTab === "logs")) {
+    if (user && user.role !== "admin" && (currentTab === "accounts" || currentTab === "monthly-records" || currentTab === "access" || currentTab === "image-verification" || currentTab === "logs")) {
       setCurrentTab("overview");
     }
   }, [user, currentTab]);
@@ -312,6 +313,10 @@ export default function App() {
 
                   {currentTab === "access" && (
                     <AccessManagementView currentUser={user} />
+                  )}
+
+                  {currentTab === "image-verification" && user.role === "admin" && (
+                    <ImageVerificationView currentUser={user} />
                   )}
 
                   {currentTab === "logs" && (

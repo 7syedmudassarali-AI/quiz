@@ -6,18 +6,8 @@ import {
   BlockedUserRecord,
   BroadcastNotification, 
   NotificationAudience, 
-  NotificationSeverity,
-  Quiz,
-  Submission
+  NotificationSeverity
 } from "../types";
-import {
-  connectGoogleDrive,
-  DriveAuthError,
-  getDriveAccessToken,
-  getDriveConnectedEmail,
-  getDriveRootFolderUrl,
-  uploadQuizPhotoToDrive
-} from "../lib/googleDrive";
 import { 
   ShieldCheck, 
   Lock, 
@@ -47,10 +37,7 @@ import {
   MicOff,
   Ban,
   UserCheck,
-  Search,
-  Camera,
-  CloudUpload,
-  ExternalLink
+  Search
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -77,13 +64,6 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
   const [userRoleFilter, setUserRoleFilter] = useState<"all" | "student" | "professor" | "admin">("all");
   const [userStatusFilter, setUserStatusFilter] = useState<"all" | "active" | "blocked">("all");
   const [updatingBlockKey, setUpdatingBlockKey] = useState<string | null>(null);
-
-  // Quiz Verification Photos -> Google Drive Sync (Super Admin Only)
-  const [photoSubmissions, setPhotoSubmissions] = useState<Submission[]>([]);
-  const [quizTitleMap, setQuizTitleMap] = useState<Record<string, string>>({});
-  const [isSyncingAllPhotos, setIsSyncingAllPhotos] = useState(false);
-  const [driveFolderLink, setDriveFolderLink] = useState<string | null>(getDriveRootFolderUrl());
-  const [driveStatusMsg, setDriveStatusMsg] = useState<{ text: string; type: "success" | "error" | "info" } | null>(null);
 
   // Broadcast Notifications State
   const [notifications, setNotifications] = useState<BroadcastNotification[]>([]);
@@ -115,13 +95,11 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
   const loadData = async () => {
     try {
       setLoading(true);
-      const [perms, notifs, usersList, blockedMap, quizzesList, subsList] = await Promise.all([
+      const [perms, notifs, usersList, blockedMap] = await Promise.all([
         api.getAccessPermissions(),
         api.getBroadcastNotifications(),
         isSuperAdmin ? api.getUsers(true) : Promise.resolve([]),
-        isSuperAdmin ? api.getBlockedUsers() : Promise.resolve({}),
-        isSuperAdmin ? api.getQuizzes(undefined, true) : Promise.resolve([] as Quiz[]),
-        isSuperAdmin ? api.getSubmissions({}, true) : Promise.resolve([] as Submission[])
+        isSuperAdmin ? api.getBlockedUsers() : Promise.resolve({})
       ]);
       setPermissions({
         ...perms,
@@ -131,14 +109,6 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
       if (isSuperAdmin) {
         setAllUsers(usersList);
         setBlockedUsers(blockedMap);
-        const titles: Record<string, string> = {};
-        quizzesList.forEach(q => {
-          titles[q.id] = q.title;
-        });
-        setQuizTitleMap(titles);
-        setPhotoSubmissions(
-          subsList.filter(s => Boolean(s.proctoringPhotos?.startPhoto?.dataUrl || s.proctoringPhotos?.submitPhoto?.dataUrl))
-        );
       }
     } catch (err) {
       console.error("Failed to load access management data:", err);
@@ -718,256 +688,6 @@ export default function AccessManagementView({ currentUser }: AccessManagementVi
               </div>
             </div>
           </div>
-
-          {/* SECTION 1.25: Quiz Verification Photos -> Google Drive Sync (Super Admin Only) */}
-          {(() => {
-            const activeDriveEmail = (getDriveConnectedEmail() || currentUser.email || "").trim().toLowerCase();
-            const totalCapturedCount = photoSubmissions.reduce(
-              (sum, s) =>
-                sum +
-                (s.proctoringPhotos?.startPhoto?.dataUrl ? 1 : 0) +
-                (s.proctoringPhotos?.submitPhoto?.dataUrl ? 1 : 0),
-              0
-            );
-            const pendingCount = photoSubmissions.reduce((sum, s) => {
-              const p = s.proctoringPhotos;
-              let c = 0;
-              if (p?.startPhoto?.dataUrl && !(p.startPhoto.driveFileId && p.startPhoto.driveUploadedBy === activeDriveEmail)) c++;
-              if (p?.submitPhoto?.dataUrl && !(p.submitPhoto.driveFileId && p.submitPhoto.driveUploadedBy === activeDriveEmail)) c++;
-              return sum + c;
-            }, 0);
-
-            const handleSyncAllCapturedToDrive = async () => {
-              try {
-                setIsSyncingAllPhotos(true);
-                setDriveStatusMsg(null);
-                const existingToken = getDriveAccessToken();
-                const { accessToken, email: driveEmail } = existingToken
-                  ? { accessToken: existingToken, email: getDriveConnectedEmail() || activeDriveEmail }
-                  : await connectGoogleDrive();
-
-                let uploadedTotal = 0;
-                const updatedMap = new Map<string, Submission>();
-
-                for (const sub of photoSubmissions) {
-                  const photos = { ...(sub.proctoringPhotos || {}) };
-                  let subChanged = false;
-                  const quizTitle = quizTitleMap[sub.quizId] || sub.quizId;
-
-                  if (photos.startPhoto?.dataUrl && !(photos.startPhoto.driveFileId && photos.startPhoto.driveUploadedBy === driveEmail)) {
-                    const res = await uploadQuizPhotoToDrive({
-                      dataUrl: photos.startPhoto.dataUrl,
-                      quizTitle,
-                      quizId: sub.quizId,
-                      studentEmail: sub.studentEmail || sub.studentId,
-                      stage: "START",
-                      capturedAt: photos.startPhoto.capturedAt,
-                      accessToken
-                    });
-                    photos.startPhoto = {
-                      ...photos.startPhoto,
-                      driveFileId: res.fileId,
-                      driveWebViewLink: res.webViewLink,
-                      driveUploadedBy: res.uploadedBy || driveEmail
-                    };
-                    uploadedTotal++;
-                    subChanged = true;
-                  }
-
-                  if (photos.submitPhoto?.dataUrl && !(photos.submitPhoto.driveFileId && photos.submitPhoto.driveUploadedBy === driveEmail)) {
-                    const res = await uploadQuizPhotoToDrive({
-                      dataUrl: photos.submitPhoto.dataUrl,
-                      quizTitle,
-                      quizId: sub.quizId,
-                      studentEmail: sub.studentEmail || sub.studentId,
-                      stage: "SUBMIT",
-                      capturedAt: photos.submitPhoto.capturedAt,
-                      accessToken
-                    });
-                    photos.submitPhoto = {
-                      ...photos.submitPhoto,
-                      driveFileId: res.fileId,
-                      driveWebViewLink: res.webViewLink,
-                      driveUploadedBy: res.uploadedBy || driveEmail
-                    };
-                    uploadedTotal++;
-                    subChanged = true;
-                  }
-
-                  if (subChanged) {
-                    const updatedSub: Submission = { ...sub, proctoringPhotos: photos };
-                    await api.saveSubmission(updatedSub);
-                    updatedMap.set(updatedSub.id, updatedSub);
-                  }
-                }
-
-                if (updatedMap.size > 0) {
-                  setPhotoSubmissions(prev => prev.map(s => updatedMap.get(s.id) || s));
-                }
-
-                const rootUrl = getDriveRootFolderUrl();
-                if (rootUrl) setDriveFolderLink(rootUrl);
-
-                setDriveStatusMsg({
-                  text: uploadedTotal > 0
-                    ? `Saved ${uploadedTotal} photo${uploadedTotal !== 1 ? "s" : ""} to Google Drive (${driveEmail}) inside "Quiz Verification Photos".`
-                    : `All ${totalCapturedCount} captured photo${totalCapturedCount !== 1 ? "s are" : " is"} already saved in Google Drive (${driveEmail}).`,
-                  type: "success"
-                });
-              } catch (err: any) {
-                if (err?.code === "auth/popup-closed-by-user" || err?.code === "auth/cancelled-popup-request") {
-                  return;
-                }
-                setDriveStatusMsg({
-                  text: err instanceof DriveAuthError
-                    ? err.message
-                    : (err?.message || "Failed to save photos to Google Drive."),
-                  type: "error"
-                });
-              } finally {
-                setIsSyncingAllPhotos(false);
-              }
-            };
-
-            return (
-              <div id="drive-verification-photos-section" className="space-y-4 pt-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Camera className="w-4 h-4 text-white" />
-                    <h2 className="text-base font-bold text-slate-200 uppercase tracking-wider">
-                      Quiz Verification Photos (Google Drive)
-                    </h2>
-                    {pendingCount > 0 && (
-                      <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        {pendingCount} Pending Upload
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {driveFolderLink && (
-                      <a
-                        href={driveFolderLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        Open Drive Folder
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={handleSyncAllCapturedToDrive}
-                      disabled={isSyncingAllPhotos || totalCapturedCount === 0}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-white hover:bg-neutral-200 disabled:bg-slate-800 disabled:text-slate-500 disabled:border-slate-700 text-black border border-white transition-all cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      {isSyncingAllPhotos ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <CloudUpload className="w-3.5 h-3.5" />
-                      )}
-                      {isSyncingAllPhotos
-                        ? "Saving to Drive..."
-                        : pendingCount > 0
-                          ? `Save All to My Drive (${pendingCount})`
-                          : totalCapturedCount > 0
-                            ? "All Saved to Drive"
-                            : "No Photos Yet"}
-                    </button>
-                  </div>
-                </div>
-
-                {driveStatusMsg && (
-                  <div
-                    className={`px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 ${
-                      driveStatusMsg.type === "success"
-                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                        : driveStatusMsg.type === "error"
-                          ? "bg-red-500/10 border-red-500/30 text-red-300"
-                          : "bg-slate-800 border-slate-700 text-slate-300"
-                    }`}
-                  >
-                    <span>{driveStatusMsg.text}</span>
-                    <button
-                      type="button"
-                      onClick={() => setDriveStatusMsg(null)}
-                      className="opacity-70 hover:opacity-100 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-
-                <div className="p-5 rounded-2xl border bg-slate-900/90 border-slate-800">
-                  {photoSubmissions.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-6">
-                      No student verification photos have been captured yet. Photos captured when students start and submit quizzes will appear here and save to your Google Drive when synced.
-                    </p>
-                  ) : (
-                    <div className="space-y-4 max-h-[420px] overflow-y-auto pr-1">
-                      {photoSubmissions.map(sub => {
-                        const startP = sub.proctoringPhotos?.startPhoto;
-                        const submitP = sub.proctoringPhotos?.submitPhoto;
-                        return (
-                          <div
-                            key={sub.id}
-                            className="p-4 rounded-xl border border-slate-800 bg-slate-950/70 space-y-3"
-                          >
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                              <div>
-                                <p className="text-xs font-bold text-slate-100">{sub.studentEmail}</p>
-                                <p className="text-[11px] text-slate-400">
-                                  Quiz: {quizTitleMap[sub.quizId] || sub.quizId}
-                                </p>
-                              </div>
-                              <span className="text-[10px] font-mono text-slate-500">
-                                {format(new Date(sub.submittedAt), "MMM d, yyyy h:mm a")}
-                              </span>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                              {([
-                                { label: "Start Photo", photo: startP },
-                                { label: "Submission Photo", photo: submitP }
-                              ]).map(({ label, photo }) => (
-                                <div key={label} className="border border-slate-800 rounded-lg p-2.5 bg-black/60 space-y-2">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">{label}</span>
-                                    {photo?.driveWebViewLink ? (
-                                      <a
-                                        href={photo.driveWebViewLink}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-300 hover:text-indigo-200"
-                                      >
-                                        Open in Drive
-                                        <ExternalLink className="w-3 h-3" />
-                                      </a>
-                                    ) : photo?.dataUrl ? (
-                                      <span className="text-[10px] text-amber-300 font-semibold">Pending Sync</span>
-                                    ) : (
-                                      <span className="text-[10px] text-slate-500">Not captured</span>
-                                    )}
-                                  </div>
-                                  {photo?.dataUrl && (
-                                    <img
-                                      src={photo.dataUrl}
-                                      alt={`${label} for ${sub.studentEmail}`}
-                                      className="w-full h-36 object-cover rounded border border-slate-800"
-                                    />
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
 
           {/* SECTION 1.5: Super Admin Account Access Control (Block / Unblock) */}
           <div id="account-block-control-section" className="space-y-4 pt-6">

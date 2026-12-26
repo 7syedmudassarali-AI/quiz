@@ -15,6 +15,7 @@ export default function Navbar({ user, currentTab, onOpenMobileMenu }: Props) {
     "average-cheating": "Average & Cheating Analytics",
     "accounts": "Account Totals & Role Headcount",
     "access": "Access Management & Protocol Matrix",
+    "image-verification": "Image Verification",
     "logs": "System Audit & Security Logs",
     "monthly-records": "Monthly Quizzes Taken Record Check",
     "complaints": "Complaints & Support Resolution Center",
