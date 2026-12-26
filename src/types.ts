@@ -78,6 +78,25 @@ export interface ProctoringPhotos {
   submitPhoto?: ProctoringPhotoMeta;
 }
 
+export type EvidenceStage = "START" | "END";
+export type EvidenceUploadStatus = "pending" | "uploaded" | "failed";
+
+export interface EvidenceRecord {
+  evidence_id: string;
+  submission_id: string;
+  student_id: string;
+  studentEmail?: string;
+  studentName?: string;
+  rollNo: string;
+  quiz_id: string;
+  quizTitle: string;
+  hasStartPhoto: boolean;
+  hasEndPhoto: boolean;
+  start_photo_uploaded_at: number | null;
+  end_photo_uploaded_at: number | null;
+  upload_status: EvidenceUploadStatus;
+}
+
 export interface Submission {
   id: string;
   quizId: string;

@@ -5,6 +5,15 @@ import Database from "better-sqlite3";
 import path from "path";
 import { sendBrevoResolutionEmail, sendBrevoMonthlyReportEmail, sendBrevoComplaintSubmittedEmail } from "./email.js";
 import { sendSystemeWelcomeEmail, checkSystemeStatus } from "./systeme.js";
+import { createFirebaseAuthMiddleware, type AuthenticatedRequest } from "./auth.js";
+import {
+  detectImageMimeType,
+  downloadEvidenceFromGoogleDrive,
+  DriveNotConfiguredError,
+  getDriveConfigStatus,
+  MAX_EVIDENCE_IMAGE_BYTES,
+  uploadEvidenceToGoogleDrive
+} from "./driveEvidence.js";
 
 dotenv.config({ override: true });
 
@@ -420,7 +429,7 @@ export async function initD1Tables(): Promise<void> {
       const versionRows = await queryD1("SELECT version FROM _schema_migrations ORDER BY version DESC LIMIT 1");
       const currentVersion = versionRows.results?.[0]?.version || 0;
 
-      if (currentVersion >= 5) {
+      if (currentVersion >= 8) {
         console.log(`Cloudflare D1 Schema is up-to-date (version ${currentVersion}). Skipping table creation and alterations.`);
         ensureLocalFallbackSchema();
         isInitialized = true;
@@ -579,6 +588,30 @@ export async function initD1Tables(): Promise<void> {
           [5, "v5_section_attendance_table", Date.now()]
         );
         console.log("Cloudflare D1 Migration version 5 applied and recorded successfully!");
+      }
+
+      if (currentVersion < 8) {
+        console.log("Applying Cloudflare D1 Migration version 8 (quiz_evidence metadata table)...");
+        await queryD1(`CREATE TABLE IF NOT EXISTS quiz_evidence (
+          evidence_id TEXT PRIMARY KEY,
+          submission_id TEXT,
+          student_id TEXT NOT NULL,
+          quiz_id TEXT NOT NULL,
+          start_photo_drive_file_id TEXT,
+          end_photo_drive_file_id TEXT,
+          start_photo_uploaded_at INTEGER,
+          end_photo_uploaded_at INTEGER,
+          upload_status TEXT NOT NULL DEFAULT 'pending'
+        )`);
+        await queryD1(`CREATE INDEX IF NOT EXISTS idx_evidence_quiz_id ON quiz_evidence(quiz_id)`);
+        await queryD1(`CREATE INDEX IF NOT EXISTS idx_evidence_student_id ON quiz_evidence(student_id)`);
+        await queryD1(`CREATE INDEX IF NOT EXISTS idx_evidence_submission_id ON quiz_evidence(submission_id)`);
+        await queryD1(`CREATE INDEX IF NOT EXISTS idx_evidence_status ON quiz_evidence(upload_status)`);
+        await queryD1(
+          "INSERT OR REPLACE INTO _schema_migrations (version, name, appliedAt) VALUES (?, ?, ?)",
+          [8, "v8_quiz_evidence_drive_metadata", Date.now()]
+        );
+        console.log("Cloudflare D1 Migration version 8 applied and recorded successfully!");
       }
 
       ensureLocalFallbackSchema();
@@ -770,6 +803,30 @@ app.post("/api/quiz/set-status", async (req, res) => {
   }
 });
 
+// --- Helpers to keep Base64 image blobs out of Cloudflare D1 ---
+function stripEmbeddedPhotosFromSubmissionParams(sql: string, params: any[]): any[] {
+  if (!Array.isArray(params) || params.length === 0) return params;
+  const upperSql = String(sql || "").toUpperCase();
+  if (!upperSql.includes("SUBMISSIONS") || (!upperSql.includes("INSERT") && !upperSql.includes("UPDATE"))) {
+    return params;
+  }
+  return params.map((param) => {
+    if (typeof param !== "string" || !param.includes("__proctoringPhotos")) {
+      return param;
+    }
+    try {
+      const parsed = JSON.parse(param);
+      if (parsed && typeof parsed === "object" && "__proctoringPhotos" in parsed) {
+        const { __proctoringPhotos: _removed, ...cleanAnswers } = parsed;
+        return JSON.stringify(cleanAnswers);
+      }
+    } catch {
+      // Leave non-JSON strings untouched
+    }
+    return param;
+  });
+}
+
 // --- Cloudflare D1 Query Proxy ---
 app.post(["/api/d1/query", "/d1/query"], async (req, res) => {
   try {
@@ -777,11 +834,470 @@ app.post(["/api/d1/query", "/d1/query"], async (req, res) => {
       await initD1Tables();
     }
     const { sql, params } = req.body;
-    const result = await queryD1(sql, params || []);
+    const sanitizedParams = stripEmbeddedPhotosFromSubmissionParams(sql, params || []);
+    const result = await queryD1(sql, sanitizedParams);
     res.json({ success: true, result });
   } catch (err: any) {
     console.error("D1 Proxy Error:", err);
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// --- Secure Google Drive Quiz Evidence API (D1 stores ONLY Drive file IDs & metadata) ---
+const requireFirebaseAuth = createFirebaseAuthMiddleware(queryD1);
+
+function parseQuizSections(quiz: any): string[] {
+  if (!quiz) return ["All"];
+  if (quiz.targetSections) {
+    try {
+      const parsed = typeof quiz.targetSections === "string" ? JSON.parse(quiz.targetSections) : quiz.targetSections;
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed.map((s) => String(s).trim()).filter(Boolean);
+    } catch {
+      // fall through
+    }
+  }
+  if (quiz.targetSection) return [String(quiz.targetSection).trim()];
+  return ["All"];
+}
+
+function professorCanAccessQuiz(
+  portalUser: NonNullable<AuthenticatedRequest["portalUser"]>,
+  quiz: any
+): boolean {
+  if (portalUser.role === "admin") return true;
+  if (portalUser.role !== "professor" || !quiz) return false;
+  if (quiz.professorId && quiz.professorId === portalUser.uid) return true;
+  const quizSections = parseQuizSections(quiz);
+  if (quizSections.includes("All")) {
+    return portalUser.assignedSections.length > 0;
+  }
+  return portalUser.assignedSections.some((sec) => quizSections.includes(sec));
+}
+
+function studentCanAccessQuiz(
+  portalUser: NonNullable<AuthenticatedRequest["portalUser"]>,
+  quiz: any
+): boolean {
+  if (portalUser.role === "admin" || portalUser.role === "professor") return true;
+  if (!quiz) return false;
+  const quizSections = parseQuizSections(quiz);
+  if (quizSections.includes("All")) return true;
+  if (portalUser.sections.length === 0) return true;
+  return portalUser.sections.some((sec) => quizSections.includes(sec));
+}
+
+function formatEvidencePublicRow(row: any, quizTitle?: string, studentEmail?: string, displayName?: string) {
+  const email = studentEmail || "";
+  const rollNo = email.includes("@")
+    ? email.split("@")[0].toUpperCase()
+    : String(row.student_id || "UNKNOWN").toUpperCase();
+  return {
+    evidence_id: String(row.evidence_id),
+    submission_id: row.submission_id ? String(row.submission_id) : `${row.quiz_id}_${row.student_id}`,
+    student_id: String(row.student_id),
+    studentEmail: email || undefined,
+    studentName: displayName || undefined,
+    rollNo,
+    quiz_id: String(row.quiz_id),
+    quizTitle: quizTitle || String(row.quiz_id),
+    hasStartPhoto: Boolean(row.start_photo_drive_file_id),
+    hasEndPhoto: Boolean(row.end_photo_drive_file_id),
+    start_photo_uploaded_at: row.start_photo_uploaded_at ? Number(row.start_photo_uploaded_at) : null,
+    end_photo_uploaded_at: row.end_photo_uploaded_at ? Number(row.end_photo_uploaded_at) : null,
+    upload_status: String(row.upload_status || "pending")
+  };
+}
+
+// 1. Check whether backend Google Drive storage is configured (never exposes secrets)
+app.get("/api/evidence/status", requireFirebaseAuth, (req: AuthenticatedRequest, res) => {
+  const portalUser = req.portalUser;
+  if (!portalUser || (portalUser.role !== "admin" && portalUser.role !== "professor")) {
+    return res.status(403).json({ success: false, error: "Forbidden." });
+  }
+  const status = getDriveConfigStatus();
+  return res.json({
+    success: true,
+    configured: status.configured,
+    mode: status.mode,
+    rootFolderName: status.rootFolderName
+  });
+});
+
+// 2. Upload START or END evidence photo directly to Google Drive; store ONLY file ID + metadata in D1
+app.post("/api/evidence/upload", requireFirebaseAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!isInitialized) await initD1Tables();
+    const portalUser = req.portalUser!;
+    const studentId = portalUser.uid; // Always derived from verified Firebase ID token
+
+    const quizId = String(req.body?.quizId || "").trim();
+    const requestedSubmissionId = req.body?.submissionId ? String(req.body.submissionId).trim() : "";
+    const stage = String(req.body?.stage || "").trim().toUpperCase();
+    const capturedAtRaw = Number(req.body?.capturedAt);
+    const capturedAt = Number.isFinite(capturedAtRaw) && capturedAtRaw > 0 ? capturedAtRaw : Date.now();
+    const imageDataUrl = String(req.body?.imageBase64 || "").trim();
+
+    if (!quizId || quizId.length > 160 || !/^[a-zA-Z0-9._-]+$/.test(quizId)) {
+      return res.status(400).json({ success: false, error: "Invalid quizId." });
+    }
+    if (stage !== "START" && stage !== "END") {
+      return res.status(400).json({ success: false, error: "Stage must be START or END." });
+    }
+
+    const evidenceId = `${quizId}_${studentId}`;
+    const submissionId = requestedSubmissionId || evidenceId;
+
+    // Verify quiz exists and student is authorized for this quiz
+    const quizRes = await queryD1(
+      "SELECT id, title, professorId, targetSection, targetSections FROM quizzes WHERE id = ? LIMIT 1",
+      [quizId]
+    );
+    const quiz = quizRes?.results?.[0];
+    if (!quiz) {
+      return res.status(404).json({ success: false, error: "Quiz not found." });
+    }
+    if (!studentCanAccessQuiz(portalUser, quiz)) {
+      return res.status(403).json({ success: false, error: "You are not authorized for this quiz." });
+    }
+
+    // If a submission already exists for requestedSubmissionId, verify ownership
+    if (submissionId) {
+      const subRes = await queryD1(
+        "SELECT id, studentId, quizId FROM submissions WHERE id = ? LIMIT 1",
+        [submissionId]
+      );
+      const existingSub = subRes?.results?.[0];
+      if (existingSub && existingSub.studentId !== studentId) {
+        return res.status(403).json({ success: false, error: "You do not own this quiz submission." });
+      }
+    }
+
+    // Check existing evidence record to prevent duplicate uploads
+    const existingRes = await queryD1(
+      "SELECT evidence_id, submission_id, student_id, quiz_id, start_photo_drive_file_id, end_photo_drive_file_id, start_photo_uploaded_at, end_photo_uploaded_at, upload_status FROM quiz_evidence WHERE evidence_id = ? LIMIT 1",
+      [evidenceId]
+    );
+    const existingRow = existingRes?.results?.[0];
+
+    if (stage === "START" && existingRow?.start_photo_drive_file_id) {
+      return res.json({
+        success: true,
+        alreadyUploaded: true,
+        evidence: formatEvidencePublicRow(existingRow, quiz.title, portalUser.email)
+      });
+    }
+    if (stage === "END" && existingRow?.end_photo_drive_file_id) {
+      return res.json({
+        success: true,
+        alreadyUploaded: true,
+        evidence: formatEvidencePublicRow(existingRow, quiz.title, portalUser.email)
+      });
+    }
+
+    // Validate base64 data URL & strict MIME + magic bytes + size
+    if (!imageDataUrl) {
+      return res.status(400).json({ success: false, error: "Missing image payload." });
+    }
+
+    let declaredMime = "image/jpeg";
+    let base64Part = imageDataUrl;
+    if (imageDataUrl.startsWith("data:")) {
+      const match = imageDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
+      if (!match) {
+        return res.status(400).json({ success: false, error: "Only JPEG, PNG, and WebP images are permitted." });
+      }
+      declaredMime = match[1].toLowerCase();
+      base64Part = match[2];
+    }
+
+    const imageBytes = Buffer.from(base64Part.replace(/\s+/g, ""), "base64");
+    if (imageBytes.length < 100) {
+      return res.status(400).json({ success: false, error: "Captured image file is empty or corrupted." });
+    }
+    if (imageBytes.length > MAX_EVIDENCE_IMAGE_BYTES) {
+      return res.status(413).json({ success: false, error: "Image exceeds maximum allowed size of 2 MB." });
+    }
+
+    const detectedMime = detectImageMimeType(imageBytes);
+    if (!detectedMime || (imageDataUrl.startsWith("data:") && detectedMime !== declaredMime)) {
+      return res.status(400).json({ success: false, error: "Invalid image file content or mismatched image type." });
+    }
+
+    // Upload directly to private Google Drive (never stores image bytes in D1)
+    try {
+      const uploaded = await uploadEvidenceToGoogleDrive({
+        studentId,
+        quizId,
+        stage: stage as "START" | "END",
+        capturedAt,
+        imageBytes,
+        mimeType: detectedMime
+      });
+
+      const nextStartId = stage === "START" ? uploaded.fileId : (existingRow?.start_photo_drive_file_id || null);
+      const nextEndId = stage === "END" ? uploaded.fileId : (existingRow?.end_photo_drive_file_id || null);
+      const nextStartAt = stage === "START" ? uploaded.uploadedAt : (existingRow?.start_photo_uploaded_at || null);
+      const nextEndAt = stage === "END" ? uploaded.uploadedAt : (existingRow?.end_photo_uploaded_at || null);
+
+      const uploadStatus = "uploaded";
+
+      await queryD1(
+        `INSERT INTO quiz_evidence (
+          evidence_id, submission_id, student_id, quiz_id,
+          start_photo_drive_file_id, end_photo_drive_file_id,
+          start_photo_uploaded_at, end_photo_uploaded_at, upload_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(evidence_id) DO UPDATE SET
+          submission_id = excluded.submission_id,
+          start_photo_drive_file_id = COALESCE(excluded.start_photo_drive_file_id, quiz_evidence.start_photo_drive_file_id),
+          end_photo_drive_file_id = COALESCE(excluded.end_photo_drive_file_id, quiz_evidence.end_photo_drive_file_id),
+          start_photo_uploaded_at = COALESCE(excluded.start_photo_uploaded_at, quiz_evidence.start_photo_uploaded_at),
+          end_photo_uploaded_at = COALESCE(excluded.end_photo_uploaded_at, quiz_evidence.end_photo_uploaded_at),
+          upload_status = excluded.upload_status`,
+        [evidenceId, submissionId, studentId, quizId, nextStartId, nextEndId, nextStartAt, nextEndAt, uploadStatus]
+      );
+
+      return res.json({
+        success: true,
+        alreadyUploaded: false,
+        evidence: formatEvidencePublicRow(
+          {
+            evidence_id: evidenceId,
+            submission_id: submissionId,
+            student_id: studentId,
+            quiz_id: quizId,
+            start_photo_drive_file_id: nextStartId,
+            end_photo_drive_file_id: nextEndId,
+            start_photo_uploaded_at: nextStartAt,
+            end_photo_uploaded_at: nextEndAt,
+            upload_status: uploadStatus
+          },
+          quiz.title,
+          portalUser.email
+        )
+      });
+    } catch (driveErr: any) {
+      // Track failed upload status in D1 WITHOUT writing any image data
+      await queryD1(
+        `INSERT INTO quiz_evidence (
+          evidence_id, submission_id, student_id, quiz_id,
+          start_photo_drive_file_id, end_photo_drive_file_id,
+          start_photo_uploaded_at, end_photo_uploaded_at, upload_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'failed')
+        ON CONFLICT(evidence_id) DO UPDATE SET
+          submission_id = excluded.submission_id,
+          upload_status = 'failed'`,
+        [
+          evidenceId,
+          submissionId,
+          studentId,
+          quizId,
+          existingRow?.start_photo_drive_file_id || null,
+          existingRow?.end_photo_drive_file_id || null,
+          existingRow?.start_photo_uploaded_at || null,
+          existingRow?.end_photo_uploaded_at || null
+        ]
+      ).catch(() => {});
+
+      const isConfigErr = driveErr instanceof DriveNotConfiguredError;
+      return res.status(isConfigErr ? 503 : 502).json({
+        success: false,
+        retryable: true,
+        notConfigured: isConfigErr,
+        upload_status: "failed",
+        error: driveErr?.message || "Failed to upload evidence photo to Google Drive."
+      });
+    }
+  } catch (err: any) {
+    console.error("Evidence upload error:", err);
+    return res.status(500).json({
+      success: false,
+      retryable: true,
+      error: err?.message || "Unexpected error during evidence upload."
+    });
+  }
+});
+
+// 3. Record failed/pending metadata status without storing image bytes in D1
+app.post("/api/evidence/mark-status", requireFirebaseAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!isInitialized) await initD1Tables();
+    const studentId = req.portalUser!.uid;
+    const quizId = String(req.body?.quizId || "").trim();
+    const status = req.body?.status === "pending" ? "pending" : "failed";
+    if (!quizId || quizId.length > 160) {
+      return res.status(400).json({ success: false, error: "Invalid quizId." });
+    }
+    const evidenceId = `${quizId}_${studentId}`;
+    await queryD1(
+      `INSERT INTO quiz_evidence (
+        evidence_id, submission_id, student_id, quiz_id, upload_status
+      ) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(evidence_id) DO UPDATE SET
+        upload_status = CASE
+          WHEN quiz_evidence.start_photo_drive_file_id IS NOT NULL AND quiz_evidence.end_photo_drive_file_id IS NOT NULL
+            THEN 'uploaded'
+          ELSE excluded.upload_status
+        END`,
+      [evidenceId, evidenceId, studentId, quizId, status]
+    );
+    return res.json({ success: true, evidence_id: evidenceId, upload_status: status });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || "Failed to update evidence status." });
+  }
+});
+
+// 4. Student can check their own evidence upload status for a specific quiz
+app.get("/api/evidence/mine/:quizId", requireFirebaseAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!isInitialized) await initD1Tables();
+    const studentId = req.portalUser!.uid;
+    const quizId = String(req.params.quizId || "").trim();
+    if (!quizId) return res.status(400).json({ success: false, error: "Invalid quizId." });
+
+    const rowRes = await queryD1(
+      "SELECT evidence_id, submission_id, student_id, quiz_id, start_photo_drive_file_id, end_photo_drive_file_id, start_photo_uploaded_at, end_photo_uploaded_at, upload_status FROM quiz_evidence WHERE evidence_id = ? AND student_id = ? LIMIT 1",
+      [`${quizId}_${studentId}`, studentId]
+    );
+    const row = rowRes?.results?.[0];
+    if (!row) {
+      return res.json({ success: true, evidence: null });
+    }
+    return res.json({
+      success: true,
+      evidence: formatEvidencePublicRow(row, undefined, req.portalUser!.email)
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || "Failed to fetch evidence status." });
+  }
+});
+
+// 5. Admin & Professor evidence list (strictly role/section-scoped; NO public Drive URLs or Base64)
+app.get("/api/evidence/list", requireFirebaseAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!isInitialized) await initD1Tables();
+    const portalUser = req.portalUser!;
+    if (portalUser.role !== "admin" && portalUser.role !== "professor") {
+      return res.status(403).json({ success: false, error: "Only administrators and professors can view evidence." });
+    }
+
+    const filterQuizId = req.query.quizId ? String(req.query.quizId).trim() : "";
+
+    const [quizzesRes, usersRes] = await Promise.all([
+      queryD1("SELECT id, title, professorId, targetSection, targetSections FROM quizzes"),
+      queryD1("SELECT uid, email, displayName FROM users")
+    ]);
+
+    const quizMap = new Map<string, any>();
+    for (const q of quizzesRes?.results || []) {
+      quizMap.set(String(q.id), q);
+    }
+
+    const userMap = new Map<string, { email: string; displayName: string }>();
+    for (const u of usersRes?.results || []) {
+      userMap.set(String(u.uid), {
+        email: String(u.email || ""),
+        displayName: String(u.displayName || "")
+      });
+    }
+
+    if (filterQuizId) {
+      const targetQuiz = quizMap.get(filterQuizId);
+      if (targetQuiz && !professorCanAccessQuiz(portalUser, targetQuiz)) {
+        return res.status(403).json({
+          success: false,
+          error: "You do not have permission to view evidence for this quiz."
+        });
+      }
+    }
+
+    let evidenceSql =
+      "SELECT evidence_id, submission_id, student_id, quiz_id, start_photo_drive_file_id, end_photo_drive_file_id, start_photo_uploaded_at, end_photo_uploaded_at, upload_status FROM quiz_evidence";
+    const evidenceParams: any[] = [];
+    if (filterQuizId) {
+      evidenceSql += " WHERE quiz_id = ?";
+      evidenceParams.push(filterQuizId);
+    }
+    evidenceSql += " ORDER BY COALESCE(end_photo_uploaded_at, start_photo_uploaded_at, 0) DESC";
+
+    const evRes = await queryD1(evidenceSql, evidenceParams);
+    const items = [];
+    for (const row of evRes?.results || []) {
+      const quiz = quizMap.get(String(row.quiz_id));
+      if (!professorCanAccessQuiz(portalUser, quiz)) continue;
+      const u = userMap.get(String(row.student_id));
+      items.push(formatEvidencePublicRow(row, quiz?.title, u?.email, u?.displayName));
+    }
+
+    const driveStatus = getDriveConfigStatus();
+    return res.json({
+      success: true,
+      configured: driveStatus.configured,
+      items
+    });
+  } catch (err: any) {
+    console.error("Evidence list error:", err);
+    return res.status(500).json({ success: false, error: err?.message || "Failed to load evidence records." });
+  }
+});
+
+// 6. Secure backend proxy stream for a single private evidence photo (NO public Drive URLs)
+app.get("/api/evidence/image/:evidenceId/:stage", requireFirebaseAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!isInitialized) await initD1Tables();
+    const portalUser = req.portalUser!;
+    if (portalUser.role !== "admin" && portalUser.role !== "professor") {
+      return res.status(403).json({ success: false, error: "Forbidden." });
+    }
+
+    const evidenceId = String(req.params.evidenceId || "").trim();
+    const stage = String(req.params.stage || "").trim().toUpperCase();
+    if (!evidenceId || (stage !== "START" && stage !== "END")) {
+      return res.status(400).json({ success: false, error: "Invalid evidence request." });
+    }
+
+    const evRes = await queryD1(
+      "SELECT evidence_id, quiz_id, student_id, start_photo_drive_file_id, end_photo_drive_file_id FROM quiz_evidence WHERE evidence_id = ? LIMIT 1",
+      [evidenceId]
+    );
+    const row = evRes?.results?.[0];
+    if (!row) {
+      return res.status(404).json({ success: false, error: "Evidence record not found." });
+    }
+
+    const quizRes = await queryD1(
+      "SELECT id, professorId, targetSection, targetSections FROM quizzes WHERE id = ? LIMIT 1",
+      [row.quiz_id]
+    );
+    const quiz = quizRes?.results?.[0];
+    if (!professorCanAccessQuiz(portalUser, quiz)) {
+      return res.status(403).json({
+        success: false,
+        error: "You do not have permission to view this student's photograph."
+      });
+    }
+
+    const fileId = stage === "START" ? row.start_photo_drive_file_id : row.end_photo_drive_file_id;
+    if (!fileId) {
+      return res.status(404).json({ success: false, error: "Photograph not available." });
+    }
+
+    const { bytes, contentType } = await downloadEvidenceFromGoogleDrive(String(fileId));
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.send(bytes);
+  } catch (err: any) {
+    const statusCode =
+      err instanceof DriveNotConfiguredError
+        ? 503
+        : typeof err?.statusCode === "number"
+          ? err.statusCode
+          : 502;
+    return res.status(statusCode).json({
+      success: false,
+      error: err?.message || "Failed to retrieve photograph from Google Drive."
+    });
   }
 });
 

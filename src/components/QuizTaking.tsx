@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { api, calculateEarnedQuizScore, getRealViolations } from "../lib/api";
 import { offlineStorage } from "../lib/offlineStorage";
-import { UserProfile, Quiz, Submission, ProctoringPhotos } from "../types";
+import { UserProfile, Quiz, Submission } from "../types";
 import { audioActivityDetector, AudioMonitoringState } from "../lib/audioMonitoring";
 import { captureWebcamPhoto } from "../lib/cameraCapture";
-import { getDriveAccessToken, uploadQuizPhotoToDrive } from "../lib/googleDrive";
+import { uploadEvidencePhoto, retryPendingEvidenceForQuiz } from "../lib/evidenceClient";
 import { 
   Loader2, 
   Clock, 
@@ -103,15 +103,19 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
   const [globalAudioAllowed, setGlobalAudioAllowed] = useState<boolean>(true);
   const lastAudioActivityLogRef = useRef<number>(0);
 
-  // Verification Photo Capture State (Start & Submit -> Saved + Google Drive Upload)
-  const proctoringPhotosRef = useRef<ProctoringPhotos>({});
-  const startDriveUploadPromiseRef = useRef<Promise<void> | null>(null);
+  // Verification Photo Capture State (Start & Submit -> Uploaded directly to Google Drive via backend)
+  const startUploadPromiseRef = useRef<Promise<boolean> | null>(null);
+  const startCapturedRef = useRef<boolean>(false);
+  const startUploadedRef = useRef<boolean>(false);
   const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
+  const [isRetryingPhotos, setIsRetryingPhotos] = useState(false);
   const [cameraNotice, setCameraNotice] = useState<string | null>(null);
   const [photoSummary, setPhotoSummary] = useState<{
     startCaptured: boolean;
     submitCaptured: boolean;
     driveSavedCount: number;
+    failedCount: number;
+    lastError?: string;
   } | null>(null);
 
   // Audio monitoring is active only when enabled on the quiz AND available globally
@@ -407,56 +411,39 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
       audioActivityDetector.stop();
 
       // Wait briefly if start photo Drive upload is still finishing
-      if (startDriveUploadPromiseRef.current) {
+      if (startUploadPromiseRef.current) {
         await Promise.race([
-          startDriveUploadPromiseRef.current.catch(() => {}),
-          new Promise((resolve) => setTimeout(resolve, 4000))
+          startUploadPromiseRef.current.catch(() => false),
+          new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 6000))
         ]);
       }
 
-      // Capture student submission verification photo
+      const submissionId = `${quizId}_${user.uid}`;
+
+      // Capture student submission (END) verification photo
       setIsCapturingPhoto(true);
       const submitCapture = await captureWebcamPhoto();
       setIsCapturingPhoto(false);
 
-      if (submitCapture.ok && submitCapture.dataUrl) {
-        proctoringPhotosRef.current = {
-          ...proctoringPhotosRef.current,
-          submitPhoto: {
-            dataUrl: submitCapture.dataUrl,
-            capturedAt: submitCapture.capturedAt || Date.now()
-          }
-        };
+      let submitCaptured = false;
+      let submitUploaded = false;
+      let lastUploadError: string | undefined;
 
-        // Upload immediately to Google Drive if user has an active Drive token in memory
-        if (navigator.onLine && getDriveAccessToken() && quiz) {
-          try {
-            const uploaded = await uploadQuizPhotoToDrive({
-              dataUrl: submitCapture.dataUrl,
-              quizTitle: quiz.title,
-              quizId: quiz.id,
-              studentEmail: user.email,
-              stage: "SUBMIT",
-              capturedAt: submitCapture.capturedAt
-            });
-            proctoringPhotosRef.current.submitPhoto = {
-              ...proctoringPhotosRef.current.submitPhoto,
-              driveFileId: uploaded.fileId,
-              driveWebViewLink: uploaded.webViewLink,
-              driveUploadedBy: uploaded.uploadedBy
-            };
-          } catch (driveErr) {
-            console.warn("Google Drive submit photo upload skipped:", driveErr);
-          }
+      if (submitCapture.ok && submitCapture.dataUrl && quiz) {
+        submitCaptured = true;
+        const endRes = await uploadEvidencePhoto({
+          quizId: quiz.id,
+          submissionId,
+          studentId: user.uid,
+          stage: "END",
+          imageBase64: submitCapture.dataUrl,
+          capturedAt: submitCapture.capturedAt || Date.now()
+        });
+        if (endRes.ok) {
+          submitUploaded = true;
+        } else {
+          lastUploadError = endRes.error;
         }
-      } else {
-        proctoringPhotosRef.current = {
-          ...proctoringPhotosRef.current,
-          submitPhoto: {
-            capturedAt: Date.now(),
-            error: submitCapture.error || "Camera unavailable"
-          }
-        };
       }
 
       if (document.fullscreenElement) {
@@ -470,17 +457,22 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
 
       setCalculatedScore({ score, total: totalMarks });
 
-      const finalPhotos = { ...proctoringPhotosRef.current };
-      const driveSavedCount =
-        (finalPhotos.startPhoto?.driveFileId ? 1 : 0) +
-        (finalPhotos.submitPhoto?.driveFileId ? 1 : 0);
+      const startCaptured = startCapturedRef.current;
+      const startUploaded = startUploadedRef.current;
+      const driveSavedCount = (startUploaded ? 1 : 0) + (submitUploaded ? 1 : 0);
+      const failedCount =
+        (startCaptured && !startUploaded ? 1 : 0) +
+        (submitCaptured && !submitUploaded ? 1 : 0);
+
       setPhotoSummary({
-        startCaptured: Boolean(finalPhotos.startPhoto?.dataUrl),
-        submitCaptured: Boolean(finalPhotos.submitPhoto?.dataUrl),
-        driveSavedCount
+        startCaptured,
+        submitCaptured,
+        driveSavedCount,
+        failedCount,
+        lastError: lastUploadError
       });
 
-      const submissionId = `${quizId}_${user.uid}`;
+      // Submission record contains NO Base64 images — photos live strictly in Google Drive
       const submission: Submission = {
         id: submissionId,
         quizId,
@@ -491,8 +483,7 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
         submittedAt: Date.now(),
         violations: violationsRef.current,
         score,
-        totalMCQs: totalMarks,
-        proctoringPhotos: finalPhotos
+        totalMCQs: totalMarks
       };
 
       let savedOffline = false;
@@ -522,53 +513,56 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
     }
   };
 
+  const handleRetryEvidenceUpload = async () => {
+    if (!quiz || isRetryingPhotos) return;
+    setIsRetryingPhotos(true);
+    try {
+      const result = await retryPendingEvidenceForQuiz(quiz.id, user.uid);
+      setPhotoSummary((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          driveSavedCount: prev.driveSavedCount + result.uploaded,
+          failedCount: Math.max(0, prev.failedCount - result.uploaded),
+          lastError: result.failed > 0 ? result.lastError : undefined
+        };
+      });
+    } finally {
+      setIsRetryingPhotos(false);
+    }
+  };
+
   const startQuiz = async () => {
-    // Capture student start verification photo before entering lockdown fullscreen
+    // Capture student START verification photo before entering lockdown fullscreen
     setIsCapturingPhoto(true);
     try {
       const startCapture = await captureWebcamPhoto();
-      if (startCapture.ok && startCapture.dataUrl) {
-        proctoringPhotosRef.current = {
-          ...proctoringPhotosRef.current,
-          startPhoto: {
-            dataUrl: startCapture.dataUrl,
-            capturedAt: startCapture.capturedAt || Date.now()
-          }
-        };
-
-        // Upload start photo immediately to Google Drive if Drive access is active in memory
-        if (navigator.onLine && getDriveAccessToken() && quiz) {
-          startDriveUploadPromiseRef.current = uploadQuizPhotoToDrive({
-            dataUrl: startCapture.dataUrl,
-            quizTitle: quiz.title,
-            quizId: quiz.id,
-            studentEmail: user.email,
-            stage: "START",
-            capturedAt: startCapture.capturedAt
+      if (startCapture.ok && startCapture.dataUrl && quiz) {
+        startCapturedRef.current = true;
+        const submissionId = `${quiz.id}_${user.uid}`;
+        // Upload directly to backend -> Google Drive (non-blocking so quiz starts smoothly)
+        startUploadPromiseRef.current = uploadEvidencePhoto({
+          quizId: quiz.id,
+          submissionId,
+          studentId: user.uid,
+          stage: "START",
+          imageBase64: startCapture.dataUrl,
+          capturedAt: startCapture.capturedAt || Date.now()
+        })
+          .then((res) => {
+            if (res.ok) {
+              startUploadedRef.current = true;
+              return true;
+            }
+            console.warn("Google Drive start photo upload queued for retry:", res.error);
+            return false;
           })
-            .then((uploaded) => {
-              proctoringPhotosRef.current = {
-                ...proctoringPhotosRef.current,
-                startPhoto: {
-                  ...proctoringPhotosRef.current.startPhoto,
-                  driveFileId: uploaded.fileId,
-                  driveWebViewLink: uploaded.webViewLink,
-                  driveUploadedBy: uploaded.uploadedBy
-                }
-              };
-            })
-            .catch((driveErr) => {
-              console.warn("Google Drive start photo upload skipped:", driveErr);
-            });
-        }
+          .catch((driveErr) => {
+            console.warn("Google Drive start photo upload queued for retry:", driveErr);
+            return false;
+          });
       } else {
-        proctoringPhotosRef.current = {
-          ...proctoringPhotosRef.current,
-          startPhoto: {
-            capturedAt: Date.now(),
-            error: startCapture.error || "Camera unavailable"
-          }
-        };
+        startCapturedRef.current = false;
         setCameraNotice(`Start photo skipped: ${startCapture.error || "Camera permission unavailable."}`);
         setTimeout(() => setCameraNotice(null), 6000);
       }
@@ -717,12 +711,30 @@ export default function QuizTaking({ quizId, user, onFinish }: Props) {
           )}
 
           {photoSummary && (
-            <div className="mb-8 p-4 bg-neutral-900/70 border border-neutral-800 rounded-2xl flex items-center justify-center gap-2.5 text-[11px] text-neutral-300 font-medium">
-              <Camera className="w-4 h-4 text-white shrink-0" />
-              <span>
-                Verification photos: Start {photoSummary.startCaptured ? "captured" : "skipped"} • Submit {photoSummary.submitCaptured ? "captured" : "skipped"}
-                {photoSummary.driveSavedCount > 0 ? ` • ${photoSummary.driveSavedCount} saved to Google Drive` : ""}
-              </span>
+            <div className="mb-8 p-4 bg-neutral-900/70 border border-neutral-800 rounded-2xl space-y-2.5 text-[11px] text-neutral-300 font-medium">
+              <div className="flex items-center justify-center gap-2.5">
+                <Camera className="w-4 h-4 text-white shrink-0" />
+                <span>
+                  Evidence photos: Start {photoSummary.startCaptured ? "captured" : "skipped"} • End {photoSummary.submitCaptured ? "captured" : "skipped"}
+                  {photoSummary.driveSavedCount > 0 ? ` • ${photoSummary.driveSavedCount} uploaded to Google Drive` : ""}
+                </span>
+              </div>
+              {photoSummary.failedCount > 0 && (
+                <div className="flex flex-col items-center gap-2 pt-1">
+                  <span className="text-[10px] text-amber-300">
+                    {photoSummary.failedCount} photo{photoSummary.failedCount !== 1 ? "s" : ""} pending upload ({photoSummary.lastError || "saved locally for retry"}). Your quiz submission is safely recorded.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleRetryEvidenceUpload}
+                    disabled={isRetryingPhotos}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-[10px] font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  >
+                    {isRetryingPhotos ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                    {isRetryingPhotos ? "Retrying Upload..." : "Retry Photo Upload"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

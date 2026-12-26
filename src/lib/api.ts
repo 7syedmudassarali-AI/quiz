@@ -268,10 +268,9 @@ function mapSubmission(row: any): Submission {
     answersObj = { ...row.answers };
   }
 
-  let proctoringPhotos: ProctoringPhotos | undefined = undefined;
-  if (answersObj && typeof answersObj === "object" && answersObj.__proctoringPhotos) {
-    proctoringPhotos = answersObj.__proctoringPhotos as ProctoringPhotos;
-    const { __proctoringPhotos, ...cleanAnswers } = answersObj;
+  // Strip any legacy embedded photo blobs so answers remain lightweight text/MCQ only
+  if (answersObj && typeof answersObj === "object" && "__proctoringPhotos" in answersObj) {
+    const { __proctoringPhotos: _legacy, ...cleanAnswers } = answersObj;
     answersObj = cleanAnswers;
   }
 
@@ -294,8 +293,7 @@ function mapSubmission(row: any): Submission {
     totalMCQs: row.totalMCQs !== null && row.totalMCQs !== undefined && row.totalMCQs !== "" ? Number(row.totalMCQs) : undefined,
     gradedScore: row.gradedScore !== null && row.gradedScore !== undefined && row.gradedScore !== "" ? Number(row.gradedScore) : undefined,
     gradedFeedback: row.gradedFeedback || undefined,
-    violations: violationsList,
-    ...(proctoringPhotos ? { proctoringPhotos } : {})
+    violations: violationsList
   };
 }
 
@@ -839,10 +837,8 @@ export const api = {
     await writeWithSync(
       async () => {},
       async () => {
-        const answersPayload: Record<string, any> = { ...(submission.answers || {}) };
-        if (submission.proctoringPhotos && (submission.proctoringPhotos.startPhoto || submission.proctoringPhotos.submitPhoto)) {
-          answersPayload.__proctoringPhotos = submission.proctoringPhotos;
-        }
+        // Never store Base64 images or data URLs in Cloudflare D1 — photos go strictly to Google Drive
+        const { __proctoringPhotos: _stripped, ...answersPayload } = { ...(submission.answers || {}) } as Record<string, any>;
         await d1Query(
           "INSERT OR REPLACE INTO submissions (id, quizId, professorId, studentId, studentEmail, answers, submittedAt, score, totalMCQs, gradedScore, gradedFeedback, violations) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
           [

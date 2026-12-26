@@ -1,25 +1,18 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { api, isSuperAdminEmail } from "../lib/api";
-import { UserProfile, Quiz, Submission, ProctoringPhotoMeta } from "../types";
-import {
-  connectGoogleDrive,
-  DriveAuthError,
-  getDriveAccessToken,
-  getDriveConnectedEmail,
-  getDriveRootFolderUrl,
-  uploadQuizPhotoToDrive
-} from "../lib/googleDrive";
+import { fetchEvidenceList } from "../lib/evidenceClient";
+import { UserProfile, EvidenceRecord, EvidenceStage } from "../types";
+import SecureEvidenceImage from "./SecureEvidenceImage";
 import {
   Camera,
   Folder,
   ArrowLeft,
   Search,
-  CloudUpload,
-  ExternalLink,
   Loader2,
   RefreshCw,
   X,
-  ShieldAlert
+  ShieldAlert,
+  Lock,
+  AlertTriangle
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { format } from "date-fns";
@@ -29,57 +22,34 @@ interface ImageVerificationViewProps {
 }
 
 interface ActivePhotoModal {
-  submission: Submission;
-  rollNo: string;
-  quizTitle: string;
-  stage: "START" | "SUBMIT";
-  photo: ProctoringPhotoMeta;
-}
-
-function getRollNo(sub: Submission): string {
-  if (sub.studentEmail && sub.studentEmail.includes("@")) {
-    return sub.studentEmail.split("@")[0].toUpperCase();
-  }
-  return (sub.studentEmail || sub.studentId || "UNKNOWN").toUpperCase();
+  record: EvidenceRecord;
+  stage: EvidenceStage;
 }
 
 export default function ImageVerificationView({ currentUser }: ImageVerificationViewProps) {
-  const isSuperAdmin = isSuperAdminEmail(currentUser.email);
+  const isAuthorizedAdmin = currentUser.role === "admin";
   const [loading, setLoading] = useState(true);
-  const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [quizTitleMap, setQuizTitleMap] = useState<Record<string, string>>({});
+  const [driveConfigured, setDriveConfigured] = useState(true);
+  const [records, setRecords] = useState<EvidenceRecord[]>([]);
   const [selectedQuizId, setSelectedQuizId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activePhoto, setActivePhoto] = useState<ActivePhotoModal | null>(null);
-
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [driveFolderUrl, setDriveFolderUrl] = useState<string | null>(getDriveRootFolderUrl());
-  const [statusBanner, setStatusBanner] = useState<{ text: string; type: "success" | "error" | "info" } | null>(null);
+  const [statusBanner, setStatusBanner] = useState<{ text: string; type: "error" | "info" } | null>(null);
 
   const loadData = async () => {
-    if (!isSuperAdmin) {
+    if (!isAuthorizedAdmin) {
       setLoading(false);
       return;
     }
     try {
       setLoading(true);
-      const [quizzesList, subsList] = await Promise.all([
-        api.getQuizzes(undefined, true),
-        api.getSubmissions({}, true)
-      ]);
-      const titles: Record<string, string> = {};
-      quizzesList.forEach((q: Quiz) => {
-        titles[q.id] = q.title;
-      });
-      setQuizTitleMap(titles);
-      setSubmissions(
-        subsList.filter((s) =>
-          Boolean(s.proctoringPhotos?.startPhoto?.dataUrl || s.proctoringPhotos?.submitPhoto?.dataUrl)
-        )
-      );
-    } catch (err) {
-      console.error("Failed to load image verification records:", err);
-      setStatusBanner({ text: "Failed to load verification photos.", type: "error" });
+      setStatusBanner(null);
+      const data = await fetchEvidenceList();
+      setDriveConfigured(data.configured);
+      setRecords(data.items);
+    } catch (err: any) {
+      console.error("Failed to load evidence records:", err);
+      setStatusBanner({ text: err?.message || "Failed to load verification records.", type: "error" });
     } finally {
       setLoading(false);
     }
@@ -87,7 +57,7 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
 
   useEffect(() => {
     loadData();
-  }, [isSuperAdmin]);
+  }, [isAuthorizedAdmin]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -97,51 +67,39 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const activeDriveEmail = (getDriveConnectedEmail() || currentUser.email || "").trim().toLowerCase();
-
-  const countPendingForSub = (sub: Submission, targetEmail: string): number => {
-    const p = sub.proctoringPhotos;
-    if (!p) return 0;
-    const owner = targetEmail.trim().toLowerCase();
-    let count = 0;
-    if (p.startPhoto?.dataUrl && !(p.startPhoto.driveFileId && p.startPhoto.driveUploadedBy === owner)) count++;
-    if (p.submitPhoto?.dataUrl && !(p.submitPhoto.driveFileId && p.submitPhoto.driveUploadedBy === owner)) count++;
-    return count;
-  };
-
-  // Group submissions by quizId into folders
+  // Group evidence metadata records by quiz_id into folders
   const quizFolders = useMemo(() => {
     const map = new Map<
       string,
       {
         quizId: string;
         quizTitle: string;
-        items: Submission[];
+        items: EvidenceRecord[];
         latestAt: number;
-        totalPhotos: number;
-        pendingCount: number;
+        uploadedCount: number;
+        failedCount: number;
       }
     >();
 
-    for (const sub of submissions) {
-      const existing = map.get(sub.quizId);
-      const startOk = sub.proctoringPhotos?.startPhoto?.dataUrl ? 1 : 0;
-      const submitOk = sub.proctoringPhotos?.submitPhoto?.dataUrl ? 1 : 0;
-      const pending = countPendingForSub(sub, activeDriveEmail);
+    for (const rec of records) {
+      const latest = Math.max(rec.end_photo_uploaded_at || 0, rec.start_photo_uploaded_at || 0);
+      const isFailed = rec.upload_status === "failed";
+      const uploadedDelta = (rec.hasStartPhoto ? 1 : 0) + (rec.hasEndPhoto ? 1 : 0);
 
+      const existing = map.get(rec.quiz_id);
       if (existing) {
-        existing.items.push(sub);
-        existing.latestAt = Math.max(existing.latestAt, sub.submittedAt || 0);
-        existing.totalPhotos += startOk + submitOk;
-        existing.pendingCount += pending;
+        existing.items.push(rec);
+        existing.latestAt = Math.max(existing.latestAt, latest);
+        existing.uploadedCount += uploadedDelta;
+        existing.failedCount += isFailed ? 1 : 0;
       } else {
-        map.set(sub.quizId, {
-          quizId: sub.quizId,
-          quizTitle: quizTitleMap[sub.quizId] || sub.quizId,
-          items: [sub],
-          latestAt: sub.submittedAt || 0,
-          totalPhotos: startOk + submitOk,
-          pendingCount: pending
+        map.set(rec.quiz_id, {
+          quizId: rec.quiz_id,
+          quizTitle: rec.quizTitle || rec.quiz_id,
+          items: [rec],
+          latestAt: latest,
+          uploadedCount: uploadedDelta,
+          failedCount: isFailed ? 1 : 0
         });
       }
     }
@@ -149,10 +107,10 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
     return Array.from(map.values())
       .map((folder) => ({
         ...folder,
-        items: folder.items.sort((a, b) => getRollNo(a).localeCompare(getRollNo(b)))
+        items: folder.items.sort((a, b) => a.rollNo.localeCompare(b.rollNo))
       }))
       .sort((a, b) => b.latestAt - a.latestAt);
-  }, [submissions, quizTitleMap, activeDriveEmail]);
+  }, [records]);
 
   const filteredFolders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -172,127 +130,11 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
     const q = searchQuery.trim().toLowerCase();
     if (!q) return selectedFolder.items;
     return selectedFolder.items.filter(
-      (s) => getRollNo(s).toLowerCase().includes(q) || (s.studentEmail || "").toLowerCase().includes(q)
+      (r) => r.rollNo.toLowerCase().includes(q) || (r.studentEmail || "").toLowerCase().includes(q)
     );
   }, [selectedFolder, searchQuery]);
 
-  const totalPendingGlobal = useMemo(
-    () => submissions.reduce((sum, s) => sum + countPendingForSub(s, activeDriveEmail), 0),
-    [submissions, activeDriveEmail]
-  );
-
-  const syncListToDrive = async (targetSubs: Submission[], singleStage?: "START" | "SUBMIT") => {
-    try {
-      setIsSyncing(true);
-      setStatusBanner(null);
-
-      const existingToken = getDriveAccessToken();
-      const { accessToken, email: driveEmail } = existingToken
-        ? { accessToken: existingToken, email: getDriveConnectedEmail() || activeDriveEmail }
-        : await connectGoogleDrive();
-
-      let uploadedCount = 0;
-      let latestFolderUrl: string | undefined;
-      const updatedMap = new Map<string, Submission>();
-
-      for (const sub of targetSubs) {
-        const photos = { ...(sub.proctoringPhotos || {}) };
-        const quizTitle = quizTitleMap[sub.quizId] || sub.quizId;
-        let changed = false;
-
-        if (
-          (!singleStage || singleStage === "START") &&
-          photos.startPhoto?.dataUrl &&
-          !(photos.startPhoto.driveFileId && photos.startPhoto.driveUploadedBy === driveEmail)
-        ) {
-          const uploaded = await uploadQuizPhotoToDrive({
-            dataUrl: photos.startPhoto.dataUrl,
-            quizTitle,
-            quizId: sub.quizId,
-            studentEmail: sub.studentEmail || sub.studentId,
-            stage: "START",
-            capturedAt: photos.startPhoto.capturedAt,
-            accessToken
-          });
-          latestFolderUrl = uploaded.folderUrl;
-          photos.startPhoto = {
-            ...photos.startPhoto,
-            driveFileId: uploaded.fileId,
-            driveWebViewLink: uploaded.webViewLink,
-            driveUploadedBy: uploaded.uploadedBy || driveEmail
-          };
-          uploadedCount++;
-          changed = true;
-        }
-
-        if (
-          (!singleStage || singleStage === "SUBMIT") &&
-          photos.submitPhoto?.dataUrl &&
-          !(photos.submitPhoto.driveFileId && photos.submitPhoto.driveUploadedBy === driveEmail)
-        ) {
-          const uploaded = await uploadQuizPhotoToDrive({
-            dataUrl: photos.submitPhoto.dataUrl,
-            quizTitle,
-            quizId: sub.quizId,
-            studentEmail: sub.studentEmail || sub.studentId,
-            stage: "SUBMIT",
-            capturedAt: photos.submitPhoto.capturedAt,
-            accessToken
-          });
-          latestFolderUrl = uploaded.folderUrl || latestFolderUrl;
-          photos.submitPhoto = {
-            ...photos.submitPhoto,
-            driveFileId: uploaded.fileId,
-            driveWebViewLink: uploaded.webViewLink,
-            driveUploadedBy: uploaded.uploadedBy || driveEmail
-          };
-          uploadedCount++;
-          changed = true;
-        }
-
-        if (changed) {
-          const updatedSub: Submission = { ...sub, proctoringPhotos: photos };
-          await api.saveSubmission(updatedSub);
-          updatedMap.set(updatedSub.id, updatedSub);
-
-          if (activePhoto && activePhoto.submission.id === updatedSub.id) {
-            const nextPhoto =
-              activePhoto.stage === "START" ? updatedSub.proctoringPhotos?.startPhoto : updatedSub.proctoringPhotos?.submitPhoto;
-            if (nextPhoto) {
-              setActivePhoto({ ...activePhoto, submission: updatedSub, photo: nextPhoto });
-            }
-          }
-        }
-      }
-
-      if (updatedMap.size > 0) {
-        setSubmissions((prev) => prev.map((s) => updatedMap.get(s.id) || s));
-      }
-
-      const rootUrl = latestFolderUrl || getDriveRootFolderUrl();
-      if (rootUrl) setDriveFolderUrl(rootUrl);
-
-      setStatusBanner({
-        text:
-          uploadedCount > 0
-            ? `Saved ${uploadedCount} photo${uploadedCount !== 1 ? "s" : ""} to Google Drive (${driveEmail}).`
-            : `All selected photos are already saved in Google Drive (${driveEmail}).`,
-        type: uploadedCount > 0 ? "success" : "info"
-      });
-    } catch (err: any) {
-      if (err?.code === "auth/popup-closed-by-user" || err?.code === "auth/cancelled-popup-request") {
-        return;
-      }
-      setStatusBanner({
-        text: err instanceof DriveAuthError ? err.message : err?.message || "Failed to save photos to Google Drive.",
-        type: "error"
-      });
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
-  if (!isSuperAdmin) {
+  if (!isAuthorizedAdmin) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4 p-8 text-center bg-neutral-900/60 border border-neutral-800 rounded-2xl">
         <div className="p-4 bg-white/10 text-white rounded-2xl border border-white/20">
@@ -300,7 +142,7 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
         </div>
         <h3 className="text-lg font-bold text-white">Access Restricted</h3>
         <p className="text-xs text-neutral-400 max-w-md">
-          Image Verification folders are restricted to the Super Administrator.
+          Image Verification folders are restricted to authorized administrators.
         </p>
       </div>
     );
@@ -341,10 +183,11 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
             <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight truncate">
               {selectedFolder ? selectedFolder.quizTitle : "Image Verification"}
             </h1>
-            <p className="text-neutral-400 text-xs mt-0.5">
+            <p className="text-neutral-400 text-xs mt-0.5 flex items-center gap-1.5">
+              <Lock className="w-3 h-3 shrink-0" />
               {selectedFolder
-                ? `${selectedFolder.items.length} student${selectedFolder.items.length !== 1 ? "s" : ""} • Click Start or Submit to view photo`
-                : "Select a quiz folder to view student start and submission photos"}
+                ? `${selectedFolder.items.length} student${selectedFolder.items.length !== 1 ? "s" : ""} • Private Google Drive evidence`
+                : "Quiz folders stored privately in Google Drive"}
             </p>
           </div>
         </div>
@@ -358,48 +201,30 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
             <RefreshCw className="w-3.5 h-3.5" />
             Refresh
           </button>
-
-          {driveFolderUrl && (
-            <a
-              href={driveFolderUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3.5 py-2 bg-neutral-900 hover:bg-neutral-800 text-white border border-neutral-700 rounded-xl text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              Open Drive
-            </a>
-          )}
-
-          <button
-            type="button"
-            onClick={() => syncListToDrive(selectedFolder ? selectedFolder.items : submissions)}
-            disabled={isSyncing || (selectedFolder ? selectedFolder.totalPhotos === 0 : submissions.length === 0)}
-            className="px-4 py-2 bg-white hover:bg-neutral-200 disabled:bg-neutral-900 disabled:text-neutral-500 disabled:border-neutral-800 text-black border border-white rounded-xl text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed"
-          >
-            {isSyncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CloudUpload className="w-3.5 h-3.5" />}
-            {isSyncing
-              ? "Saving..."
-              : selectedFolder
-                ? selectedFolder.pendingCount > 0
-                  ? `Save Folder to Drive (${selectedFolder.pendingCount})`
-                  : "Saved to Drive"
-                : totalPendingGlobal > 0
-                  ? `Save All to Drive (${totalPendingGlobal})`
-                  : "All Saved"}
-          </button>
         </div>
       </div>
+
+      {/* Backend Drive configuration notice */}
+      {!driveConfigured && (
+        <div className="px-4 py-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-3">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold">Google Drive server storage is not connected yet.</p>
+            <p className="text-amber-200/80">
+              Configure your server-side Google Drive credentials in environment secrets so student start and end photos upload directly to{" "}
+              <span className="font-mono text-white">UET Quiz Portal Evidence / Student ID / Quiz ID</span>.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Status Banner */}
       {statusBanner && (
         <div
           className={`px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 ${
-            statusBanner.type === "success"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-              : statusBanner.type === "error"
-                ? "bg-red-500/10 border-red-500/30 text-red-300"
-                : "bg-neutral-900 border-neutral-700 text-neutral-300"
+            statusBanner.type === "error"
+              ? "bg-red-500/10 border-red-500/30 text-red-300"
+              : "bg-neutral-900 border-neutral-700 text-neutral-300"
           }`}
         >
           <span>{statusBanner.text}</span>
@@ -432,7 +257,7 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
             <Folder className="w-10 h-10 text-neutral-600 mx-auto" />
             <p className="text-sm font-semibold text-neutral-300">No quiz photo folders found</p>
             <p className="text-xs text-neutral-500">
-              Folders will appear automatically when students start and submit quizzes with photo capture.
+              Folders appear here automatically once students start and submit quizzes with camera capture.
             </p>
           </div>
         ) : (
@@ -453,8 +278,8 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-white truncate">{folder.quizTitle}</p>
                   <p className="text-[11px] text-neutral-400 mt-0.5">
-                    {folder.items.length} student{folder.items.length !== 1 ? "s" : ""}
-                    {folder.pendingCount > 0 ? ` • ${folder.pendingCount} pending Drive` : " • Saved"}
+                    {folder.items.length} student{folder.items.length !== 1 ? "s" : ""} • {folder.uploadedCount} photo{folder.uploadedCount !== 1 ? "s" : ""}
+                    {folder.failedCount > 0 ? ` • ${folder.failedCount} failed` : ""}
                   </p>
                 </div>
               </button>
@@ -469,66 +294,40 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
               No student roll number matches your search.
             </div>
           ) : (
-            filteredStudentRows.map((sub) => {
-              const rollNo = getRollNo(sub);
-              const startPhoto = sub.proctoringPhotos?.startPhoto;
-              const submitPhoto = sub.proctoringPhotos?.submitPhoto;
-              const hasStart = Boolean(startPhoto?.dataUrl);
-              const hasSubmit = Boolean(submitPhoto?.dataUrl);
+            filteredStudentRows.map((rec) => (
+              <div
+                key={rec.evidence_id}
+                className="px-5 py-3.5 rounded-xl border border-neutral-800 bg-neutral-950 hover:border-neutral-700 transition-colors flex items-center justify-between gap-4"
+              >
+                <span className="font-mono text-sm font-bold text-white tracking-wider truncate">
+                  {rec.rollNo}
+                </span>
 
-              return (
-                <div
-                  key={sub.id}
-                  className="px-5 py-3.5 rounded-xl border border-neutral-800 bg-neutral-950 hover:border-neutral-700 transition-colors flex items-center justify-between gap-4"
-                >
-                  <span className="font-mono text-sm font-bold text-white tracking-wider truncate">
-                    {rollNo}
-                  </span>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={!hasStart}
-                      onClick={() =>
-                        startPhoto &&
-                        setActivePhoto({
-                          submission: sub,
-                          rollNo,
-                          quizTitle: selectedFolder.quizTitle,
-                          stage: "START",
-                          photo: startPhoto
-                        })
-                      }
-                      className="px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-white hover:bg-neutral-200 disabled:bg-neutral-900 disabled:text-neutral-600 disabled:border-neutral-800 text-black border border-white transition-all cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      Start
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!hasSubmit}
-                      onClick={() =>
-                        submitPhoto &&
-                        setActivePhoto({
-                          submission: sub,
-                          rollNo,
-                          quizTitle: selectedFolder.quizTitle,
-                          stage: "SUBMIT",
-                          photo: submitPhoto
-                        })
-                      }
-                      className="px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-neutral-800 hover:bg-neutral-700 disabled:bg-neutral-900 disabled:text-neutral-600 disabled:border-neutral-800 text-white border border-neutral-700 transition-all cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      Submit
-                    </button>
-                  </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={!rec.hasStartPhoto}
+                    onClick={() => setActivePhoto({ record: rec, stage: "START" })}
+                    className="px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-white hover:bg-neutral-200 disabled:bg-neutral-900 disabled:text-neutral-600 disabled:border-neutral-800 text-black border border-white transition-all cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Start
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!rec.hasEndPhoto}
+                    onClick={() => setActivePhoto({ record: rec, stage: "END" })}
+                    className="px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-neutral-800 hover:bg-neutral-700 disabled:bg-neutral-900 disabled:text-neutral-600 disabled:border-neutral-800 text-white border border-neutral-700 transition-all cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Submit
+                  </button>
                 </div>
-              );
-            })
+              </div>
+            ))
           )}
         </div>
       )}
 
-      {/* Photo Preview Modal */}
+      {/* Secure Backend-Proxied Photo Preview Modal */}
       <AnimatePresence>
         {activePhoto && (
           <div
@@ -545,12 +344,12 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
               <div className="px-5 py-4 border-b border-neutral-800 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-white">{activePhoto.rollNo}</span>
+                    <span className="font-mono text-sm font-bold text-white">{activePhoto.record.rollNo}</span>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-white/10 text-white border border-white/20">
-                      {activePhoto.stage}
+                      {activePhoto.stage === "START" ? "START" : "SUBMIT"}
                     </span>
                   </div>
-                  <p className="text-[11px] text-neutral-400 truncate mt-0.5">{activePhoto.quizTitle}</p>
+                  <p className="text-[11px] text-neutral-400 truncate mt-0.5">{activePhoto.record.quizTitle}</p>
                 </div>
                 <button
                   type="button"
@@ -561,48 +360,29 @@ export default function ImageVerificationView({ currentUser }: ImageVerification
                 </button>
               </div>
 
-              <div className="p-4 bg-black flex items-center justify-center">
-                {activePhoto.photo.dataUrl ? (
-                  <img
-                    src={activePhoto.photo.dataUrl}
-                    alt={`${activePhoto.rollNo} ${activePhoto.stage} photo`}
-                    className="max-h-[65vh] w-auto rounded-xl border border-neutral-800 object-contain"
-                  />
-                ) : (
-                  <p className="text-xs text-neutral-500 py-12">Photo not available.</p>
-                )}
+              <div className="p-4 bg-black flex items-center justify-center min-h-[220px]">
+                <SecureEvidenceImage
+                  evidenceId={activePhoto.record.evidence_id}
+                  stage={activePhoto.stage}
+                  alt={`${activePhoto.record.rollNo} ${activePhoto.stage} evidence`}
+                  className="max-h-[65vh] w-auto rounded-xl border border-neutral-800 object-contain"
+                />
               </div>
 
               <div className="px-5 py-3.5 border-t border-neutral-800 flex items-center justify-between gap-3 flex-wrap">
                 <span className="text-[11px] font-mono text-neutral-400">
-                  {activePhoto.photo.capturedAt
-                    ? format(new Date(activePhoto.photo.capturedAt), "MMM d, yyyy h:mm:ss a")
-                    : "Captured"}
+                  {(() => {
+                    const ts =
+                      activePhoto.stage === "START"
+                        ? activePhoto.record.start_photo_uploaded_at
+                        : activePhoto.record.end_photo_uploaded_at;
+                    return ts ? format(new Date(ts), "MMM d, yyyy h:mm:ss a") : "Uploaded";
+                  })()}
                 </span>
-
-                <div className="flex items-center gap-2">
-                  {activePhoto.photo.driveWebViewLink ? (
-                    <a
-                      href={activePhoto.photo.driveWebViewLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-neutral-800 hover:bg-neutral-700 text-white border border-neutral-700 inline-flex items-center gap-1.5"
-                    >
-                      Open in Drive
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={isSyncing}
-                      onClick={() => syncListToDrive([activePhoto.submission], activePhoto.stage)}
-                      className="px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-white hover:bg-neutral-200 text-black border border-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      {isSyncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CloudUpload className="w-3.5 h-3.5" />}
-                      Save to Drive
-                    </button>
-                  )}
-                </div>
+                <span className="text-[10px] uppercase tracking-wider font-bold text-neutral-400 inline-flex items-center gap-1">
+                  <Lock className="w-3 h-3" />
+                  Private Drive Proxy
+                </span>
               </div>
             </motion.div>
           </div>
